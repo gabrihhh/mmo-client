@@ -69,5 +69,7 @@ func show_options(id: String, title: String, options: Array[Option]) -> void:
 		var label: String = option.text if option.note.is_empty() else "%s (%s)" % [option.text, option.note]
 		var button: Button = PixelMenuPanel.make_button(label)
 		button.disabled = not option.enabled
+		# Cada opção manda um pedido ao servidor (convite, amizade, troca...): dois toques rápidos não mandam dois.
+		UiFx.guard(button)
 		button.pressed.connect(option_chosen.emit.bind(option.id))
 		_buttons.add_child(button)

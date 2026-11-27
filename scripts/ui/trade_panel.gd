@@ -71,6 +71,8 @@ func _init() -> void:
 	back_button.visible = false
 	close_pressed.connect(cancel_pressed.emit)
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
@@ -129,6 +131,8 @@ func _init() -> void:
 	body.add_child(buttons)
 	_confirm_button = PixelMenuPanel.make_button("Confirmar")
 	_confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Confirmar a troca vai ao servidor: toque duplo não manda duas confirmações.
+	UiFx.guard(_confirm_button)
 	_confirm_button.pressed.connect(confirm_pressed.emit)
 	buttons.add_child(_confirm_button)
 	var cancel: Button = PixelMenuPanel.make_button("Cancelar")

@@ -101,6 +101,8 @@ func _ready() -> void:
 	_bag_label = _label("Mochila", 24, Color.WHITE)
 	column.add_child(_bag_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
@@ -166,13 +168,16 @@ func _refresh() -> void:
 	for i: int in range(tabs):
 		var tab: Button = PixelMenuPanel.make_button(str(i + 1))
 		tab.custom_minimum_size = Vector2(72.0, 64.0)
-		tab.modulate = Color(1, 1, 1) if i == _tab else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(tab, i == _tab)
 		tab.pressed.connect(_open_tab.bind(i))
 		_tabs_row.add_child(tab)
 	var buy: Button = PixelMenuPanel.make_button(("Confirmar: %s moedas?" if _confirm_buy else "+ Aba · %s") % InventoryView.format_gold(tab_cost))
 	buy.custom_minimum_size = Vector2(0.0, 64.0)
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.disabled = _gold < tab_cost
+	if _confirm_buy:
+		# Nasce no lugar do "+ Aba": o 2º toque de um toque duplo não pode confirmar a compra.
+		UiFx.hold_off(buy)
 	buy.pressed.connect(_on_buy_pressed)
 	_tabs_row.add_child(buy)
 

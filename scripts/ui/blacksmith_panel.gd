@@ -49,6 +49,8 @@ const PICK_SLOT_PX: float = 104.0
 const SELECTED_SLOT_PX: float = 128.0
 ## Altura (px) dos botões de atributo e do "Melhorar".
 const ATTRIBUTE_BUTTON_PX: float = 64.0
+## Altura (px) de cada botão de atributo na grade (duas linhas de texto).
+const ATTRIBUTE_GRID_BUTTON_PX: float = 84.0
 const UPGRADE_BUTTON_PX: float = 88.0
 ## Cores do resultado.
 const SUCCESS_COLOR: Color = Color(0.5, 1.0, 0.5)
@@ -71,7 +73,8 @@ var _gold_label: Label = null
 var _selected_slot: ItemSlot = null
 var _selected_name: Label = null
 var _selected_attrs: Label = null
-var _attribute_box: VBoxContainer = null
+## Botões dos atributos em grade de 2 colunas (o ferreiro aceita os 10 em qualquer peça desde 2026-11-27).
+var _attribute_box: GridContainer = null
 var _upgrade_button: Button = null
 var _result_label: Label = null
 var _pick_grid: GridContainer = null
@@ -173,8 +176,10 @@ func _ready() -> void:
 	_upgrade_section.add_theme_constant_override("separation", 12)
 	column.add_child(_upgrade_section)
 	_upgrade_section.add_child(_label("Escolha o que melhorar (novo = +1, reforçar = +2):", 20, Color(1, 1, 1, 0.6)))
-	_attribute_box = VBoxContainer.new()
-	_attribute_box.add_theme_constant_override("separation", 8)
+	_attribute_box = GridContainer.new()
+	_attribute_box.columns = 2
+	_attribute_box.add_theme_constant_override("h_separation", 8)
+	_attribute_box.add_theme_constant_override("v_separation", 8)
 	_upgrade_section.add_child(_attribute_box)
 	_upgrade_button = PixelMenuPanel.make_button("Melhorar")
 	_upgrade_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
@@ -229,6 +234,8 @@ func _ready() -> void:
 	_pick_label = _label("Seus itens:", 20, Color(1, 1, 1, 0.6))
 	column.add_child(_pick_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
@@ -409,10 +416,13 @@ func _refresh_selected() -> void:
 	_refresh_fuse()
 	for id: String in item.upgrade_attributes:
 		var have: int = item.attrs.get(id, 0)
-		var text: String = ("%s   %d → %d   (+2)" % [ItemAttributes.title(id), have, have + 2]) if have > 0 else ("%s   novo   (+1)" % ItemAttributes.title(id))
-		var button: Button = PixelMenuPanel.make_button(text, true)
-		button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_BUTTON_PX)
-		button.add_theme_font_size_override("font_size", 26)
+		# Duas linhas (nome em cima, ganho embaixo): cabe "Velocidade de ataque" em meia largura.
+		var text: String = ("%s\n%d → %d  (+2)" % [ItemAttributes.title(id), have, have + 2]) if have > 0 else ("%s\nnovo  (+1)" % ItemAttributes.title(id))
+		var button: Button = PixelMenuPanel.make_button(text)
+		button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_GRID_BUTTON_PX)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_constant_override("line_spacing", -2)
 		button.toggle_mode = true
 		button.button_pressed = id == _selected_attribute
 		if id == _selected_attribute:
@@ -494,8 +504,8 @@ func _set_mode(mode: String) -> void:
 	_result_label.text = ""
 	for key: String in _tab_buttons.keys():
 		var tab: Button = _tab_buttons[key]
-		tab.modulate = Color(1, 1, 1) if key == mode else Color(1, 1, 1, 0.5)
-		tab.text = ("✓ " if key == mode else "") + _tab_title(key)
+		tab.text = _tab_title(key)
+		PixelMenuPanel.mark_tab(tab, key == mode)
 	_upgrade_section.visible = mode == "upgrade"
 	_fuse_section.visible = mode == "fuse"
 	_shop_section.visible = mode == "shop"
@@ -557,7 +567,7 @@ func _set_shop_buy(buy: bool) -> void:
 	for key: bool in _shop_tabs.keys():
 		var tab: Button = _shop_tabs[key]
 		tab.button_pressed = key == buy
-		tab.modulate = Color(1, 1, 1) if key == buy else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(tab, key == buy)
 	_refresh()
 
 
@@ -598,8 +608,10 @@ func _on_shop_pressed() -> void:
 		_result_label.text = ""
 		shop_buy_requested.emit(item.item_id)
 	elif item.level > 0 and _sell_confirm_uid != item.uid:
-		# Item melhorado: o primeiro toque só pede confirmação ([JOGO-23]).
+		# Item melhorado: o primeiro toque só pede confirmação ([JOGO-23]). O mesmo botão vira "Confirmar": ignora
+		# toques por um instante (o 2º toque de um toque duplo vendia o item melhorado sem querer).
 		_sell_confirm_uid = item.uid
+		UiFx.hold_off(_shop_button)
 	else:
 		_waiting = true
 		_result_label.text = ""

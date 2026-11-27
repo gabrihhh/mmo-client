@@ -18,8 +18,6 @@ signal history_requested
 
 ## Altura do painel (px).
 const HEIGHT_PX: float = 1180.0
-## Fonte (px) das abas (6 abas em 2 linhas no painel de 640 px).
-const TAB_FONT_PX: int = 26
 const NAME_COLOR: Color = Color(1.0, 0.84, 0.3)
 const DIM_COLOR: Color = Color(1, 1, 1, 0.7)
 const DIAMOND_COLOR: Color = Color(0.55, 0.9, 1.0)
@@ -39,6 +37,14 @@ var _tab: String = PremiumState.CATEGORY_VIP
 ## Produto com a compra "armada" (1º toque); vazio = nenhum.
 var _confirm_id: String = ""
 var _history: Array[PremiumState.HistoryEntry] = []
+## false = o histórico foi pedido e ainda não chegou (mostra o esqueleto, não "Nenhuma compra ainda").
+var _history_loaded: bool = false
+## Compra enviada e sem resposta ainda: os botões de compra ficam apagados (uma por vez). Solta com a resposta, ao
+## reabrir a Loja ou depois de [constant BUSY_TIMEOUT] s (resposta perdida não trava a Loja).
+var _busy: bool = false
+var _busy_serial: int = 0
+## Segundos até soltar uma compra sem resposta.
+const BUSY_TIMEOUT: float = 10.0
 var _tab_buttons: Dictionary[String, Button] = {}
 var _balance: Button = null
 var _status: Label = null
@@ -63,9 +69,7 @@ func _init() -> void:
 	_message = PixelMenuPanel.make_label("", OK_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_message)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -75,6 +79,7 @@ func _init() -> void:
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_confirm_id = ""
+			_busy = false
 			_message.text = ""
 			open_requested.emit()
 			if _tab == "history":
@@ -90,6 +95,7 @@ func show_state(state: PremiumState) -> void:
 ## Chegou o histórico de compras.
 func show_history(entries: Array[PremiumState.HistoryEntry]) -> void:
 	_history = entries
+	_history_loaded = true
 	if _tab == "history":
 		_refresh()
 
@@ -97,6 +103,8 @@ func show_history(entries: Array[PremiumState.HistoryEntry]) -> void:
 ## Compra feita: mensagem verde ([param kind] "pack" = ganhou [param diamonds]; "product" = gastou).
 func show_result(kind: String, item_name: String, diamonds: int) -> void:
 	_confirm_id = ""
+	_busy = false
+	_refresh()
 	if kind == "pack":
 		_message.text = "+%s Diamantes!" % InventoryView.format_gold(diamonds)
 	else:
@@ -109,6 +117,7 @@ func show_result(kind: String, item_name: String, diamonds: int) -> void:
 ## O servidor recusou por falta de Diamantes: leva aos pacotes.
 func show_not_enough() -> void:
 	_confirm_id = ""
+	_busy = false
 	_message.text = "Diamantes insuficientes."
 	_message.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 	_set_tab("packs")
@@ -118,10 +127,9 @@ func _make_tab_row(ids: Array[String]) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	for id: String in ids:
-		var button: Button = PixelMenuPanel.make_button(_TABS[id])
+		var button: Button = PixelMenuPanel.make_tab(_TABS[id])
 		button.add_theme_font_size_override("font_size", TAB_FONT_PX)
 		button.custom_minimum_size = Vector2(0.0, 72.0)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_set_tab.bind(id))
 		row.add_child(button)
 		_tab_buttons[id] = button
@@ -135,6 +143,7 @@ func _set_tab(id: String) -> void:
 	_confirm_id = ""
 	if id == "history":
 		_history = []
+		_history_loaded = false
 		history_requested.emit()
 	_refresh()
 
@@ -142,13 +151,16 @@ func _set_tab(id: String) -> void:
 ## Redesenha saldo, abas e a lista da aba aberta.
 func _refresh() -> void:
 	for id: String in _tab_buttons.keys():
-		var on: bool = id == _tab
-		_tab_buttons[id].modulate = Color(1, 1, 1) if on else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(_tab_buttons[id], id == _tab)
 	for child: Node in _list.get_children():
 		child.queue_free()
 	if _state == null:
 		_balance.text = "… Diamantes"
-		_status.text = "Carregando…"
+		_status.text = " "
+		# Esqueleto dos produtos até o estado chegar (sem resposta em 8 s: "Tentar de novo" pede de novo).
+		var loader: SkeletonLoader = SkeletonLoader.new(SkeletonLoader.Layout.CARDS, 4)
+		loader.retry_pressed.connect(open_requested.emit)
+		_list.add_child(loader)
 		return
 	_balance.text = "%s Diamantes" % InventoryView.format_gold(_state.diamonds)
 	_status.text = _status_text()
@@ -190,18 +202,36 @@ func _add_product(product: PremiumState.Product) -> void:
 	if product.owned:
 		button.text = "Comprado"
 		button.disabled = true
+	elif _busy:
+		# Uma compra por vez: espera a resposta da anterior.
+		button.text = "Aguarde…"
+		button.disabled = true
 	elif _state.diamonds < product.price:
 		button.text = "%s · faltam %s" % [InventoryView.format_gold(product.price), InventoryView.format_gold(product.price - _state.diamonds)]
 		button.pressed.connect(_set_tab.bind("packs"))
 	elif _confirm_id == product.id:
 		button.text = "Confirmar: gastar %s?" % InventoryView.format_gold(product.price)
 		button.add_theme_color_override("font_color", NAME_COLOR)
+		# Nasce no lugar do "Comprar": o 2º toque de um toque duplo não pode confirmar a compra.
+		UiFx.hold_off(button)
 		button.pressed.connect(_buy.bind(product.id))
 	else:
 		button.text = "Comprar · %s" % InventoryView.format_gold(product.price)
 		button.pressed.connect(_arm.bind(product.id))
 	card.add_child(button)
 	_list.add_child(card)
+
+
+## Marca a compra em andamento e programa a soltura depois de [constant BUSY_TIMEOUT] s (se a resposta se perder).
+func _set_busy() -> void:
+	_busy = true
+	_busy_serial += 1
+	var serial: int = _busy_serial
+	if is_inside_tree():
+		get_tree().create_timer(BUSY_TIMEOUT).timeout.connect(func() -> void:
+			if _busy and serial == _busy_serial:
+				_busy = false
+				_refresh())
 
 
 func _arm(product_id: String) -> void:
@@ -211,6 +241,9 @@ func _arm(product_id: String) -> void:
 
 
 func _buy(product_id: String) -> void:
+	if _busy:
+		return
+	_set_busy()
 	_confirm_id = ""
 	_message.text = "Comprando…"
 	_message.add_theme_color_override("font_color", DIM_COLOR)
@@ -232,10 +265,15 @@ func _fill_packs() -> void:
 			title += " · 1ª compra: %s!" % InventoryView.format_gold(pack.diamonds * 2)
 		card.add_child(PixelMenuPanel.make_label(title, DIAMOND_COLOR))
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(pack.price_label), "icon_diamond", 40)
-		button.disabled = not _state.test_purchases
+		button.disabled = not _state.test_purchases or _busy
 		if not _state.test_purchases:
 			button.text = "%s · em breve" % pack.price_label
 		button.pressed.connect(func() -> void:
+			# Um pacote por vez (quando for dinheiro de verdade, toque duplo = cobrança dupla).
+			if _busy:
+				return
+			_set_busy()
+			_refresh()
 			_message.text = "Comprando…"
 			_message.add_theme_color_override("font_color", DIM_COLOR)
 			pack_requested.emit(pack.id))
@@ -245,8 +283,13 @@ func _fill_packs() -> void:
 
 ## Histórico: "18/11 14:03 · VIP 30 dias · −300" (mais nova primeiro).
 func _fill_history() -> void:
+	if not _history_loaded:
+		var loader: SkeletonLoader = SkeletonLoader.new(SkeletonLoader.Layout.LIST, 5)
+		loader.retry_pressed.connect(history_requested.emit)
+		_list.add_child(loader)
+		return
 	if _history.is_empty():
-		_add_text("Nenhuma compra ainda.", DIM_COLOR)
+		_list.add_child(PixelMenuPanel.make_empty_state("Nenhuma compra ainda.", "icon_diamond"))
 		return
 	var bias_s: int = int(Time.get_time_zone_from_system().get("bias", 0)) * 60
 	for entry: PremiumState.HistoryEntry in _history:

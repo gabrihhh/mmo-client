@@ -330,7 +330,7 @@ func _set_tab(tab: String) -> void:
 	_tab = tab
 	_confirm_id = ""
 	for key: String in _tab_buttons:
-		_tab_buttons[key].modulate = Color(1, 1, 1) if key == tab else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(_tab_buttons[key], key == tab)
 		_sections[key].visible = key == tab
 	if tab == "sell":
 		_refresh_sell()
@@ -350,7 +350,7 @@ func _request_page() -> void:
 
 func _refresh_filters() -> void:
 	for slot: String in _slot_buttons:
-		_slot_buttons[slot].modulate = Color(1, 1, 1) if slot == _slot else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(_slot_buttons[slot], slot == _slot)
 	_sort_button.text = "Ordem: menor preço" if _sort == "price" else "Ordem: mais novos"
 
 
@@ -364,6 +364,9 @@ func _refresh_buy_list() -> void:
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Confirmar?" if _confirm_id == listing.id else _fmt(listing.price)), "icon_coin", 32)
 		button.custom_minimum_size = Vector2(220.0, 72.0)
 		button.disabled = _gold < listing.price or listing.seller_name == Network.instance.username
+		if _confirm_id == listing.id:
+			# Nasce no lugar do preço: o 2º toque de um toque duplo não pode confirmar a compra.
+			UiFx.hold_off(button)
 		button.pressed.connect(_on_buy_pressed.bind(listing.id))
 		_buy_list.add_child(_row(listing.item, subtitle, button))
 
@@ -509,6 +512,8 @@ static func _clear(node: Node) -> void:
 
 static func _scroll(content: Control) -> ScrollContainer:
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL

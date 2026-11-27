@@ -128,6 +128,10 @@ signal colosseum_point_requested(slot: String, attribute: String, count: int)
 const CARD_COUNT: int = 6
 ## Tempo (s) que um aviso fica na tela.
 const _TOAST_SECONDS: float = 1.8
+## Teto (s) do aviso: o tempo cresce com o tamanho do texto ([method show_toast]).
+const _TOAST_MAX_SECONDS: float = 5.0
+## Espaço mínimo (px) entre a pílula do aviso e cada lado da tela.
+const _TOAST_SIDE_PX: float = 24.0
 ## Cores da linha de XP e do quadrado do nível ([CLI-08]): fundo cinza, preenchimento e número ciano, quadrado preto.
 const XP_BACK_COLOR: Color = Color(0.35, 0.35, 0.38)
 const XP_FILL_COLOR: Color = Color(0.0, 0.9, 1.0)
@@ -332,6 +336,10 @@ func _ready() -> void:
 	_xp_row.resized.connect(play_area_changed.emit)
 	_controls_frame.resized.connect(play_area_changed.emit)
 	_toast.text = ""
+	_toast.visible = false
+	# Pílula dourada (variação `Toast` do tema), centrada no topo; a largura segue o texto ([method _fit_toast]).
+	_toast.theme_type_variation = &"Toast"
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(delta: float) -> void:
@@ -339,7 +347,10 @@ func _process(delta: float) -> void:
 	_process_arena_bar()
 	if _toast_left > 0.0:
 		_toast_left -= delta
-		_toast.modulate.a = clampf(_toast_left / 0.4, 0.0, 1.0)
+		if _toast_left < 0.4:
+			_toast.modulate.a = clampf(_toast_left / 0.4, 0.0, 1.0)
+		# Apagado = escondido (a faixa escura do fundo não fica desenhada transparente por cima do jogo).
+		_toast.visible = _toast_left > 0.0
 
 
 ## Guarda as posições da cena e encosta a HUD nas bordas da área segura; refaz quando a tela muda de tamanho.
@@ -527,9 +538,34 @@ func show_toast(text: String) -> void:
 		_storage_panel.show_notice(text)
 	if _market_panel.visible:
 		_market_panel.show_notice(text)
+	var fresh: bool = _toast_left <= 0.0
 	_toast.text = text
+	_fit_toast()
+	_toast.visible = true
 	_toast.modulate.a = 1.0
-	_toast_left = _TOAST_SECONDS
+	# Texto longo fica mais tempo (dá para ler): 1,8 s + 0,05 s por letra, até 5 s.
+	_toast_left = minf(_TOAST_SECONDS + text.length() * 0.05, _TOAST_MAX_SECONDS)
+	if fresh:
+		UiFx.fade_in(_toast, 0.12)
+
+
+## Ajusta a pílula do aviso ao texto: uma linha da largura do texto, centrada; texto que não cabe na tela
+## (menos [constant _TOAST_SIDE_PX] de cada lado) quebra em linhas com a largura máxima.
+func _fit_toast() -> void:
+	var font: Font = _toast.get_theme_font(&"font")
+	var font_size: int = _toast.get_theme_font_size(&"font_size")
+	var box: StyleBox = _toast.get_theme_stylebox(&"normal")
+	var padding: float = box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT)
+	var max_width: float = maxf(_toast.get_parent_area_size().x - _TOAST_SIDE_PX * 2.0, 120.0)
+	var text_width: float = font.get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	# + 2 px: folga do arredondamento, para a última letra não pular de linha.
+	var width: float = minf(ceilf(text_width + padding) + 2.0, max_width)
+	_toast.autowrap_mode = TextServer.AUTOWRAP_OFF if width < max_width else TextServer.AUTOWRAP_WORD_SMART
+	_toast.offset_left = -width / 2.0
+	_toast.offset_right = width / 2.0
+	_toast.size.x = width
+	# Volta à altura mínima (texto de 2 linhas antes não deixa a pílula alta depois).
+	_toast.size.y = 0.0
 
 
 ## true com algum painel do menu aberto.
@@ -573,6 +609,8 @@ func _build_social_panels() -> void:
 	_nearby_panel.back_pressed.connect(_open_panel.bind(_menu_panel))
 	_actions_panel.back_pressed.connect(func() -> void: _open_panel(_actions_origin))
 	_attributes_panel.back_pressed.connect(_open_panel.bind(_actions_panel))
+	# Resposta não chegou no tempo limite: "Tentar de novo" refaz o pedido.
+	_attributes_panel.retry_requested.connect(inspect_requested.emit)
 	_nearby_panel.player_chosen.connect(_on_nearby_player_chosen)
 	_actions_panel.option_chosen.connect(_on_player_option)
 	_actions_origin = _nearby_panel
@@ -1388,7 +1426,7 @@ func _on_guild_member_chosen(player_id: String, title: String) -> void:
 
 
 ## Configuração ([SOC-04]): "Solicitações de amizade" e "Convites de grupo", cada uma com os botões Sempre/Ocultar, e
-## "Perfil" com Público/Amigos/Ninguém ([SOC-08]); o escolhido aceso com ✓, os outros apagados. Acima do "Voltar".
+## "Perfil" com Público/Amigos/Ninguém ([SOC-08]); o escolhido aceso (filete e texto dourados, [method PixelMenuPanel.mark_tab]), os outros apagados. Acima do "Voltar".
 func _build_social_settings() -> void:
 	var back: Button = %SettingsBackButton
 	var column: VBoxContainer = back.get_parent() as VBoxContainer
@@ -1452,8 +1490,8 @@ func _refresh_perf_buttons() -> void:
 		var selected: bool = _perf_overlay.visible == value
 		var text: String = "Mostrar" if value else "Ocultar"
 		var button: Button = _perf_buttons[value]
-		button.text = ("✓ " + text) if selected else text
-		button.modulate = Color(1, 1, 1) if selected else Color(1, 1, 1, 0.5)
+		button.text = text
+		PixelMenuPanel.mark_tab(button, selected)
 
 
 ## Tocou em Sempre/Ocultar: manda a Configuração nova ao servidor (a tela muda quando ele confirmar).
@@ -1482,8 +1520,8 @@ func _refresh_social_buttons() -> void:
 		var options: Dictionary = _SOCIAL_OPTIONS[parts[0]]
 		var text: String = str(options[parts[1]])
 		var button: Button = _social_buttons[key]
-		button.text = ("✓ " + text) if selected else text
-		button.modulate = Color(1, 1, 1) if selected else Color(1, 1, 1, 0.5)
+		button.text = text
+		PixelMenuPanel.mark_tab(button, selected)
 
 
 ## Altura do Menu: os botões da cena + "Amigos" + "Guilda" + "Ranking" + "Loja" + "Grupo" (só com grupo), centralizado.
@@ -1685,10 +1723,17 @@ func _open_panel(panel: PanelContainer) -> void:
 	if _trade_panel != null and _trade_panel.visible and panel != _trade_panel and _trade_panel.is_active():
 		_trade_panel.clear()
 		trade_cancel_requested.emit()
+	var was_playing: bool = not _menu_dimmer.visible
 	for candidate: PanelContainer in _all_panels():
+		var opening: bool = candidate == panel and not candidate.visible
 		candidate.visible = candidate == panel
+		# Entrada curta (cresce e aparece, [CLI-07]); só ao abrir, não quando o mesmo painel é "reaberto" para atualizar.
+		if opening:
+			UiFx.pop_in(candidate)
 	var playing: bool = panel == null
 	_menu_dimmer.visible = not playing
+	if was_playing and not playing:
+		UiFx.fade_in(_menu_dimmer)
 	joystick.set_process_input(playing)
 	attack_button.enabled = playing
 	_menu_button.enabled = playing

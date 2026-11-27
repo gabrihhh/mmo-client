@@ -37,6 +37,9 @@ const COLORS: Dictionary[String, Color] = {
 const MAX_MESSAGES: int = 100
 ## Tamanho máximo da mensagem. ATENÇÃO: = CHAT_MAX_LENGTH em mmo-server/src/social/chat.ts.
 const MAX_LENGTH: int = 200
+## Folga de linhas no log antes de redesenhar só as últimas [constant MAX_MESSAGES] (redesenhar a cada mensagem
+## custaria mais que deixar crescer um pouco).
+const LOG_SLACK: int = 25
 
 var _messages: Array[ChatMessage] = []
 var _tab: String = "all"
@@ -45,6 +48,8 @@ var _log: RichTextLabel = null
 var _to_field: LineEdit = null
 var _text_field: LineEdit = null
 var _notice: Label = null
+## Quantas linhas o log mostra agora (ver [constant LOG_SLACK]).
+var _log_count: int = 0
 
 
 func _init() -> void:
@@ -127,7 +132,13 @@ func add_message(message: ChatMessage) -> void:
 	if _messages.size() > MAX_MESSAGES:
 		_messages.pop_front()
 	if is_node_ready() and (_tab == "all" or _tab == message.channel):
-		_log.append_text(_line(message) + "\n")
+		_log_count += 1
+		# O log não pode crescer para sempre (memória e custo de desenho numa sessão longa): passou do limite com
+		# folga, redesenha só as últimas [constant MAX_MESSAGES].
+		if _log_count > MAX_MESSAGES + LOG_SLACK:
+			_render_log()
+		else:
+			_log.append_text(_line(message) + "\n")
 
 
 ## Sua mensagem foi recusada ([param reason] do servidor; [param seconds] = espera).
@@ -170,13 +181,20 @@ func _set_tab(tab: String) -> void:
 	_tab = tab
 	_notice.text = ""
 	for key: String in _tab_buttons.keys():
-		_tab_buttons[key].modulate = Color(1, 1, 1) if key == tab else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(_tab_buttons[key], key == tab)
 	_to_field.visible = tab == "private"
 	_text_field.placeholder_text = "Mensagem no %s…" % TAB_TITLES["zone" if tab == "all" else tab]
+	_render_log()
+
+
+## Redesenha o log com as mensagens guardadas da aba atual.
+func _render_log() -> void:
 	_log.clear()
+	_log_count = 0
 	for message: ChatMessage in _messages:
-		if tab == "all" or tab == message.channel:
+		if _tab == "all" or _tab == message.channel:
 			_log.append_text(_line(message) + "\n")
+			_log_count += 1
 
 
 func _send() -> void:

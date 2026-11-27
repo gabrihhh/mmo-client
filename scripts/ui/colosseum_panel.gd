@@ -32,6 +32,7 @@ var _role: Label = null
 var _status: Label = null
 var _queue_button: Button = null
 var _message: Label = null
+var _loader: SkeletonLoader = null
 
 
 func _init() -> void:
@@ -40,11 +41,14 @@ func _init() -> void:
 	_status = PixelMenuPanel.make_label("", DIM_COLOR)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_status)
+	# Até o estado chegar: esqueleto no lugar das linhas de ranking/fila (sem resposta: "Tentar de novo").
+	_loader = SkeletonLoader.new(SkeletonLoader.Layout.KEY_VALUE, 2)
+	_loader.retry_pressed.connect(open_requested.emit)
+	body.add_child(_loader)
 	var modes: HBoxContainer = HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 12)
 	for mode: String in ColosseumData.MODES:
-		var button: Button = PixelMenuPanel.make_button(mode)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var button: Button = PixelMenuPanel.make_tab(mode)
 		button.pressed.connect(_set_mode.bind(mode))
 		modes.add_child(button)
 		_mode_buttons[mode] = button
@@ -59,6 +63,8 @@ func _init() -> void:
 	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_role)
 	_queue_button = PixelMenuPanel.make_button("Entrar na fila")
+	# Entrar/sair da fila vai ao servidor: toque duplo entraria e sairia na hora.
+	UiFx.guard(_queue_button)
 	_queue_button.pressed.connect(_on_queue_pressed)
 	body.add_child(_queue_button)
 	_message = PixelMenuPanel.make_label("", OK_COLOR)
@@ -125,7 +131,7 @@ func _refresh() -> void:
 	for mode: String in _mode_buttons:
 		var waiting: int = 0 if _info == null else _info.waiting.get(mode, 0)
 		var rating: int = 0 if _info == null else _info.rating.get(mode, 0)
-		_mode_buttons[mode].text = ("✓ " if mode == _mode else "") + "%s" % mode
+		PixelMenuPanel.mark_tab(_mode_buttons[mode], mode == _mode)
 		_mode_buttons[mode].tooltip_text = "Ranking %d · %d na fila" % [rating, waiting]
 		_mode_buttons[mode].disabled = queued and mode != _mode
 	for slot: String in _slot_buttons:
@@ -136,8 +142,10 @@ func _refresh() -> void:
 	if _mode == "1x1" and role == "healer":
 		_role.text += " (o 1x1 não aceita healer)"
 	_queue_button.text = "Sair da fila" if queued else "Entrar na fila"
+	_loader.visible = _info == null
+	_status.visible = _info != null
 	if _info == null:
-		_status.text = "Carregando…"
+		_loader.restart()
 		return
 	var lines: Array[String] = []
 	lines.append("Ranking %s: %d  ·  Pontos de Coliseu: %d" % [_mode, _info.rating.get(_mode, 0), _info.points])

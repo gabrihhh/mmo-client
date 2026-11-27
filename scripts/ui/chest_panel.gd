@@ -33,6 +33,8 @@ func _init() -> void:
 	set_title("Baú")
 	back_button.text = "Fechar"
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
@@ -66,6 +68,8 @@ func show_loot(chest: ChestInfo, entries: Array[LootEntry]) -> void:
 			button.add_theme_color_override("font_color", ItemIcons.set_color(entry.item.set_name).lightened(0.35))
 		else:
 			button.add_theme_color_override("font_color", GOLD_COLOR)
+		# Pegar vai ao servidor: toque duplo não manda o pedido duas vezes.
+		UiFx.guard(button)
 		button.pressed.connect(take_requested.emit.bind(chest.id, entry.loot_id))
 		_list.add_child(button)
 	_hint.text = "Nada para você neste baú." if entries.is_empty() else "Toque para pegar."

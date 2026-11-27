@@ -11,7 +11,7 @@ signal player_chosen(player_id: String, title: String)
 ## Altura do painel (px): cabe ~6 nomes; mais que isso a lista rola.
 const HEIGHT_PX: float = 980.0
 
-var _empty_label: Label = null
+var _empty_label: Control = null
 var _list: VBoxContainer = null
 ## O que a lista mostra agora ("id|título" por linha): só remonta os botões quando muda (20 vezes por segundo
 ## remontando, o toque no meio de uma troca se perderia).
@@ -21,12 +21,12 @@ var _shown: PackedStringArray = PackedStringArray()
 func _init() -> void:
 	super(HEIGHT_PX)
 	set_title("Jogadores Próximos")
-	_empty_label = PixelMenuPanel.make_label("Ninguém por perto (até %d m)." % roundi(Network.NEARBY_RADIUS), Color(1, 1, 1, 0.7))
-	_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_empty_label = PixelMenuPanel.make_empty_state(
+		"Ninguém por perto (até %d m).\nA lista se atualiza sozinha." % roundi(Network.NEARBY_RADIUS), "icon_players")
 	body.add_child(_empty_label)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
+	# Começa vazia: só o aviso de lista vazia aparece (centralizado).
+	scroll.visible = false
 	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -51,3 +51,4 @@ func show_players(players: Array[PlayerState]) -> void:
 		button.pressed.connect(player_chosen.emit.bind(state.id, state.title()))
 		_list.add_child(button)
 	_empty_label.visible = players.is_empty()
+	(_list.get_parent() as Control).visible = not _empty_label.visible

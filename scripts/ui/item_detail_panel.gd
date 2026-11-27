@@ -64,6 +64,8 @@ func show_item(item: InventoryState.Item, equipped: bool, replaces: InventorySta
 
 	_content.add_child(_header(item))
 	var scroll: ScrollContainer = ScrollContainer.new()
+	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
+	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list: VBoxContainer = VBoxContainer.new()
@@ -117,6 +119,9 @@ func _ask_destroy() -> void:
 	buttons.add_theme_constant_override("separation", 16)
 	var yes: Button = _button("Sim")
 	yes.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
+	# Aparece onde estava o "Destruir": o 2º toque de um toque duplo não pode destruir o item para sempre.
+	UiFx.hold_off(yes)
+	UiFx.guard(yes)
 	yes.pressed.connect(func() -> void: destroy_confirmed.emit(_item))
 	var no: Button = _button("Não")
 	no.pressed.connect(_show_buttons)

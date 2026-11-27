@@ -62,9 +62,7 @@ var _results: VBoxContainer = null
 func _init() -> void:
 	super(HEIGHT_PX)
 	set_title("Guilda")
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	body.add_child(scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -162,7 +160,7 @@ func _render() -> void:
 		Screen.BROWSE:
 			_render_browse()
 		Screen.INFO:
-			_add_label("Carregando…", KEY_COLOR)
+			_add_loader(SkeletonLoader.Layout.KEY_VALUE, 7, _content, func() -> void: info_requested.emit(_info_id))
 		Screen.GUILD:
 			_render_guild()
 		Screen.REQUESTS:
@@ -188,7 +186,7 @@ func _render_choice() -> void:
 		list_requested.emit(_query))
 
 
-## Procurar guilda: campo de busca + "Buscar" e, embaixo, a lista ("Carregando…" até chegar).
+## Procurar guilda: campo de busca + "Buscar" e, embaixo, a lista (esqueleto de carregamento até chegar).
 func _render_browse() -> void:
 	set_title("Procurar guilda")
 	_search_field = _make_field("Nome ou tag da guilda", 20)
@@ -198,7 +196,7 @@ func _render_browse() -> void:
 	_results = VBoxContainer.new()
 	_results.add_theme_constant_override("separation", 12)
 	_content.add_child(_results)
-	_results.add_child(_wrap(PixelMenuPanel.make_label("Carregando…", KEY_COLOR)))
+	_add_loader(SkeletonLoader.Layout.LIST, 4, _results, func() -> void: list_requested.emit(_query))
 
 
 ## Busca o texto do campo (vazio = lista normal).
@@ -206,7 +204,7 @@ func _search() -> void:
 	_query = _search_field.text.strip_edges()
 	for child: Node in _results.get_children():
 		child.queue_free()
-	_results.add_child(_wrap(PixelMenuPanel.make_label("Carregando…", KEY_COLOR)))
+	_add_loader(SkeletonLoader.Layout.LIST, 4, _results, func() -> void: list_requested.emit(_query))
 	list_requested.emit(_query)
 
 
@@ -224,8 +222,19 @@ func _render_create() -> void:
 	_tag_field = _make_field("Ex.: ODL", 3)
 	_add_label("Descrição breve (até %d)" % GuildState.DESCRIPTION_MAX)
 	_description_field = _make_field("Ex.: Caçamos zumbis toda noite", GuildState.DESCRIPTION_MAX)
-	_add_button("Criar guilda · %s moedas" % InventoryView.format_gold(Protocol.GUILD_CREATE_COST), func() -> void:
-		create_pressed.emit(_name_field.text, _tag_field.text, _description_field.text))
+	# Erro de preenchimento aparece aqui, na hora, sem esperar o servidor.
+	var error: Label = _add_label("", Color(1, 0.55, 0.5))
+	error.visible = false
+	var create: Button = PixelMenuPanel.set_icon(
+		_add_button("Criar guilda · %s moedas" % InventoryView.format_gold(Protocol.GUILD_CREATE_COST), Callable()), "icon_coin", 40)
+	# Custa moedas: dois toques rápidos não podem virar dois pedidos.
+	UiFx.guard(create, 1.0)
+	create.pressed.connect(func() -> void:
+		var problem: String = validate_create(_name_field.text, _tag_field.text)
+		error.text = problem
+		error.visible = not problem.is_empty()
+		if problem.is_empty():
+			create_pressed.emit(_name_field.text, _tag_field.text, _description_field.text))
 
 
 func _render_guild() -> void:
@@ -235,23 +244,36 @@ func _render_guild() -> void:
 	_add_label(_guild.description if not _guild.description.is_empty() else "Sem descrição.", KEY_COLOR)
 	_add_label("%d de %d membros" % [_guild.members.size(), GuildState.MAX_MEMBERS], KEY_COLOR)
 	if _can_manage():
-		_add_button("Solicitações (%d)" % _guild.requests.size(), func() -> void:
+		var requests: Button = PixelMenuPanel.set_icon(_add_button("Solicitações (%d)" % _guild.requests.size(), func() -> void:
 			_screen = Screen.REQUESTS
-			_render())
+			_render()), "icon_list", 40)
+		# Tem pedido esperando: botão em dourado (chama a atenção de quem pode aceitar).
+		if not _guild.requests.is_empty():
+			requests.add_theme_color_override("font_color", VALUE_COLOR)
 	if _guild.role_of(_own_id) == GuildState.ROLE_LEADER:
 		_add_button("Editar descrição", func() -> void:
 			_screen = Screen.EDIT
 			_render())
+	var online: int = 0
+	for member: GuildState.Member in _guild.members:
+		if member.online:
+			online += 1
+	_content.add_child(PixelMenuPanel.make_section("Membros · %d online" % online))
 	for member: GuildState.Member in _guild.members:
 		var level: String = "" if member.level < 0 else "[%s] " % LevelText.short(member.level)
 		var role: String = GuildState.ROLE_LABELS.get(member.role, member.role)
 		var me: bool = member.id == _own_id
 		var text: String = "%s · %s%s · %s" % [role, level, member.name, "você" if me else ("online" if member.online else "offline")]
 		var button: Button = _add_button(text, member_chosen.emit.bind(member.id, "%s%s" % [level, member.name]), true)
+		PixelMenuPanel.set_presence(button, member.online or me)
+		button.add_theme_constant_override("h_separation", 16)
 		if not member.online and not me:
 			button.add_theme_color_override("font_color", OFFLINE_COLOR)
 		button.disabled = me
-	var leave: Button = _add_button(LEAVE_TEXT, Callable())
+	_content.add_child(PixelMenuPanel.make_divider())
+	var leave: Button = PixelMenuPanel.set_icon(_add_button(LEAVE_TEXT, Callable()), "icon_exit", 40)
+	leave.add_theme_color_override("font_color", Color(1, 0.6, 0.55))
+	UiFx.guard(leave)
 	leave.pressed.connect(func() -> void:
 		if not _leave_armed:
 			_leave_armed = true
@@ -265,7 +287,7 @@ func _render_guild() -> void:
 func _render_requests() -> void:
 	set_title("Solicitações")
 	if _guild == null or _guild.requests.is_empty():
-		_add_label("Nenhum pedido esperando.", KEY_COLOR)
+		_content.add_child(PixelMenuPanel.make_empty_state("Nenhum pedido esperando.", "icon_list"))
 		return
 	var now: float = Time.get_unix_time_from_system()
 	for request: GuildState.Request in _guild.requests:
@@ -277,7 +299,12 @@ func _render_requests() -> void:
 			var button: Button = PixelMenuPanel.make_button("Aceitar" if accept else "Recusar")
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.mouse_filter = Control.MOUSE_FILTER_PASS
-			button.pressed.connect(request_answered.emit.bind(request.id, accept))
+			button.add_theme_color_override("font_color", Color(0.6, 1, 0.6) if accept else Color(1, 0.65, 0.6))
+			# Respondido: os dois botões do pedido apagam até a lista nova chegar (sem resposta dupla).
+			button.pressed.connect(func() -> void:
+				for sibling: Node in row.get_children():
+					(sibling as Button).disabled = true
+				request_answered.emit(request.id, accept))
 			row.add_child(button)
 
 
@@ -354,6 +381,41 @@ func _add_row(key: String, value: String) -> void:
 	value_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(value_label)
 	_content.add_child(row)
+
+
+## Padrão do nome da guilda (letras com acento, números e espaços), compilado uma vez.
+static var _name_pattern: RegEx = null
+
+
+## Esqueleto de carregamento em [param parent] ([param on_retry] = refazer o pedido no "Tentar de novo").
+func _add_loader(layout: SkeletonLoader.Layout, rows: int, parent: Container, on_retry: Callable) -> void:
+	var loader: SkeletonLoader = SkeletonLoader.new(layout, rows)
+	loader.retry_pressed.connect(on_retry)
+	parent.add_child(loader)
+
+
+## Confere os campos de "Criar guilda" antes de mandar (as mesmas regras do servidor, que continua decidindo):
+## devolve o problema em português ou "" se está tudo certo. Só evita ida e volta à toa e mostra o erro na hora.
+## ATENÇÃO: espelho de `normalizeGuildName`/`normalizeGuildTag` em `mmo-server/src/social/guilds.ts`.
+static func validate_create(guild_name: String, tag: String) -> String:
+	var clean_name: String = guild_name.strip_edges()
+	if clean_name.length() < 3 or clean_name.length() > 20:
+		return "O nome precisa ter de 3 a 20 letras."
+	if _name_pattern == null:
+		_name_pattern = RegEx.create_from_string("^[\\p{L}\\p{N} ]+$")
+	if _name_pattern.search(clean_name) == null:
+		return "O nome só aceita letras, números e espaços."
+	var clean_tag: String = tag.strip_edges()
+	if clean_tag.length() != 3:
+		return "A tag precisa ter exatamente 3 letras ou números."
+	for i: int in range(clean_tag.length()):
+		var code: int = clean_tag.unicode_at(i)
+		var is_digit: bool = code >= 48 and code <= 57
+		var is_upper: bool = code >= 65 and code <= 90
+		var is_lower: bool = code >= 97 and code <= 122
+		if not (is_digit or is_upper or is_lower):
+			return "A tag só aceita letras (sem acento) e números."
+	return ""
 
 
 ## Campo de texto no estilo pixel art ([CLI-07]).

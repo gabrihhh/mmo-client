@@ -44,6 +44,21 @@ var _info: Label = null
 var _list: VBoxContainer = null
 var _me_label: Label = null
 
+## Quanto tempo (ms) uma tabela recebida vale sem pedir de novo ([method _request]).
+const CACHE_MSEC: int = 30000
+
+
+## Uma tabela recebida e quando chegou.
+class CacheEntry:
+	extends RefCounted
+	var ranking: RankingData = null
+	var has_guild: bool = false
+	var received_msec: int = 0
+
+
+## Últimas tabelas por "categoria|período".
+var _cache: Dictionary[String, CacheEntry] = {}
+
 
 func _init() -> void:
 	super(HEIGHT_PX)
@@ -58,18 +73,20 @@ func _init() -> void:
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_info)
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	body.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 8)
+	_list.add_theme_constant_override("separation", 4)
 	scroll.add_child(_list)
 	_me_label = PixelMenuPanel.make_label("", VALUE_COLOR)
 	_me_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_me_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_me_label)
+	# Sua posição numa faixa fixa embaixo da lista (não rola junto): carta pixel art com o texto dourado.
+	var me_box: PanelContainer = PanelContainer.new()
+	me_box.theme_type_variation = &"PixelCard"
+	me_box.add_child(_me_label)
+	body.add_child(me_box)
 	_refresh_tabs()
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -89,6 +106,13 @@ func current_category() -> String:
 func show_ranking(ranking: RankingData, has_guild: bool) -> void:
 	if ranking.category != current_category() or ranking.period != _period:
 		return
+	var key: String = "%s|%s" % [ranking.category, ranking.period]
+	if not _cache.has(key) or _cache[key].ranking != ranking:
+		var entry: CacheEntry = CacheEntry.new()
+		entry.ranking = ranking
+		entry.has_guild = has_guild
+		entry.received_msec = Time.get_ticks_msec()
+		_cache[key] = entry
 	_clear_list()
 	var guild: bool = RankingData.is_guild(ranking.category)
 	var xp: bool = ranking.category == RankingData.CATEGORY_MONSTERS or ranking.category == RankingData.CATEGORY_GUILD_MONSTERS
@@ -98,11 +122,11 @@ func show_ranking(ranking: RankingData, has_guild: bool) -> void:
 		measure = "Pontos de ranking" if ranking.period == RankingData.PERIOD_GLOBAL else "Pontos ganhos"
 	_info.text = "%s · %s" % [measure, _reset_text(ranking.resets_in)]
 	if ranking.rows.is_empty():
-		var empty: Label = PixelMenuPanel.make_label("Ninguém pontuou ainda.", KEY_COLOR)
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_list.add_child(empty)
+		_list.add_child(PixelMenuPanel.make_empty_state("Ninguém pontuou ainda.\nSeja o primeiro!", "icon_list"))
+	# Minha linha (ou a da minha guilda) fica destacada na lista quando está no top.
+	var my_rank: int = ranking.me.rank if ranking.me != null and not (guild and not has_guild) else -1
 	for row: RankingData.Row in ranking.rows:
-		_add_row(row)
+		_add_row(row, row.rank == my_rank)
 	if guild and not has_guild:
 		_me_label.text = "Você não está numa guilda."
 	elif ranking.me == null:
@@ -111,10 +135,20 @@ func show_ranking(ranking: RankingData, has_guild: bool) -> void:
 		_me_label.text = "%s: %dº · %s" % ["Sua guilda" if guild else "Você", ranking.me.rank, _value_text(ranking.me.value)]
 
 
+## Pede a tabela da aba atual; até chegar, o esqueleto das linhas (sem resposta em 8 s: "Tentar de novo").
+## Tabela recebida há menos de [constant CACHE_MSEC] aparece na hora, sem pedir de novo (o servidor só recalcula a
+## cada minuto: ir e voltar entre abas não precisa de rede).
 func _request() -> void:
+	var key: String = "%s|%s" % [current_category(), _period]
+	if _cache.has(key) and Time.get_ticks_msec() - _cache[key].received_msec < CACHE_MSEC:
+		show_ranking(_cache[key].ranking, _cache[key].has_guild)
+		return
 	_clear_list()
-	_info.text = "Carregando…"
-	_me_label.text = ""
+	_info.text = " "
+	_me_label.text = "—"
+	var loader: SkeletonLoader = SkeletonLoader.new(SkeletonLoader.Layout.KEY_VALUE, 12)
+	loader.retry_pressed.connect(func() -> void: ranking_requested.emit(current_category(), _period))
+	_list.add_child(loader)
 	ranking_requested.emit(current_category(), _period)
 
 
@@ -147,45 +181,86 @@ func _make_tabs(tabs: Dictionary[String, String], store: Dictionary[String, Butt
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	for id: String in tabs.keys():
-		var button: Button = PixelMenuPanel.make_button(tabs[id])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var button: Button = PixelMenuPanel.make_tab(tabs[id])
 		button.pressed.connect(on_pressed.bind(id))
 		row.add_child(button)
 		store[id] = button
 	return row
 
 
-## Acende a aba escolhida de cada linha (✓) e apaga as outras; sub-abas da guilda só com "Guilda".
+## Acende a aba escolhida de cada linha ([method PixelMenuPanel.mark_tab]) e apaga as outras; sub-abas da guilda só com "Guilda".
 func _refresh_tabs() -> void:
-	_mark(_top_buttons, _TOP_TABS, _top)
-	_mark(_guild_buttons, _GUILD_TABS, _guild_kind)
-	_mark(_period_buttons, _PERIOD_TABS, _period)
-	_mark(_colosseum_buttons, _COLOSSEUM_TABS, _colosseum_kind)
+	_mark(_top_buttons, _top)
+	_mark(_guild_buttons, _guild_kind)
+	_mark(_period_buttons, _period)
+	_mark(_colosseum_buttons, _colosseum_kind)
 	_guild_row.visible = _top == "guild"
 	_colosseum_row.visible = _top == "colosseum"
 
 
-func _mark(buttons: Dictionary[String, Button], texts: Dictionary[String, String], selected: String) -> void:
+func _mark(buttons: Dictionary[String, Button], selected: String) -> void:
 	for id: String in buttons.keys():
-		var on: bool = id == selected
-		buttons[id].text = ("✓ " + texts[id]) if on else texts[id]
-		buttons[id].modulate = Color(1, 1, 1) if on else Color(1, 1, 1, 0.5)
+		PixelMenuPanel.mark_tab(buttons[id], id == selected)
 
 
-## Linha "posição. nome ........ valor" (pódio colorido).
-func _add_row(row: RankingData.Row) -> void:
+## Linha "posição  nome ........ valor": fundo alternado, pódio colorido (com faixa na cor da medalha) e a minha
+## linha ([param mine]) com contorno dourado. Os fundos são compartilhados entre as 100 linhas ([method _row_style]).
+func _add_row(row: RankingData.Row, mine: bool = false) -> void:
+	var podium: bool = row.rank >= 1 and row.rank <= PODIUM_COLORS.size()
+	var color: Color = PODIUM_COLORS[row.rank - 1] if podium else Color(1, 1, 1)
+	var box: PanelContainer = PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	var style_key: String = "mine" if mine else ("podium%d" % row.rank if podium else ("odd" if row.rank % 2 == 1 else "even"))
+	box.add_theme_stylebox_override("panel", _row_style(style_key, color))
 	var line: HBoxContainer = HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
 	line.mouse_filter = Control.MOUSE_FILTER_PASS
-	var color: Color = PODIUM_COLORS[row.rank - 1] if row.rank >= 1 and row.rank <= PODIUM_COLORS.size() else Color(1, 1, 1)
-	var name_label: Label = PixelMenuPanel.make_label("%d. %s" % [row.rank, row.name], color)
+	var rank_label: Label = PixelMenuPanel.make_label("%d" % row.rank, color)
+	rank_label.custom_minimum_size = Vector2(64.0, 0.0)
+	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.add_child(rank_label)
+	var name_label: Label = PixelMenuPanel.make_label(row.name, color)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	line.add_child(name_label)
 	var value_label: Label = PixelMenuPanel.make_label(_value_text(row.value), VALUE_COLOR)
 	value_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	line.add_child(value_label)
-	_list.add_child(line)
+	box.add_child(line)
+	_list.add_child(box)
+
+
+## Fundos das linhas, feitos uma vez ("odd"/"even" = listras, "podiumN" = faixa da medalha, "mine" = contorno dourado).
+static var _row_styles: Dictionary[String, StyleBoxFlat] = {}
+
+
+static func _row_style(key: String, accent: Color) -> StyleBoxFlat:
+	if _row_styles.has(key):
+		return _row_styles[key]
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.content_margin_left = 8.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	match key:
+		"odd":
+			style.bg_color = Color(1, 1, 1, 0.05)
+		"even":
+			style.bg_color = Color(0, 0, 0, 0)
+		"mine":
+			style.bg_color = Color(1, 0.85, 0.6, 0.14)
+			style.set_border_width_all(2)
+			style.border_color = Color(1, 0.85, 0.6, 0.9)
+		_:
+			# Pódio: fundo leve na cor da medalha e uma faixa grossa à esquerda.
+			style.bg_color = Color(accent, 0.12)
+			style.border_width_left = 6
+			style.border_color = accent
+	_row_styles[key] = style
+	return style
 
 
 ## Valor inteiro com ponto de milhar (XP vem com 1 casa; o ranking mostra sem).

@@ -5,21 +5,22 @@ extends RefCounted
 ## ATENÇÃO: ids e contas espelham mmo-server/src/items/attributes.ts (ATTRIBUTE_IDS, LINEAR_PER_POINT, DIMINISHING_K).
 
 ## Ordem de exibição (a mesma do servidor).
-const IDS: Array[String] = ["damage", "healing", "shield", "health", "mana", "defense", "cooldown", "crit", "attackSpeed", "lifesteal"]
+const IDS: Array[String] = ["damage", "healing", "shield", "health", "mana", "defense", "cooldown", "crit", "attackSpeed", "lifesteal", "healingReceived", "armorPen"]
 ## Nome de cada atributo.
 const TITLES: Dictionary[String, String] = {
 	"damage": "Dano", "healing": "Cura", "shield": "Escudo", "health": "Vida", "mana": "Mana", "defense": "Defesa",
 	"cooldown": "Recarga", "crit": "Crítico", "attackSpeed": "Velocidade de ataque", "lifesteal": "Roubo de vida",
+	"healingReceived": "Cura recebida", "armorPen": "Penetração de armadura",
 }
 ## Cor da etiqueta de cada atributo.
 const COLORS: Dictionary[String, Color] = {
 	"damage": Color(0.62, 0.18, 0.14), "healing": Color(0.18, 0.5, 0.2), "shield": Color(0.2, 0.36, 0.62),
 	"health": Color(0.55, 0.2, 0.3), "mana": Color(0.22, 0.3, 0.7), "defense": Color(0.35, 0.38, 0.42),
 	"cooldown": Color(0.32, 0.3, 0.28), "crit": Color(0.7, 0.42, 0.1), "attackSpeed": Color(0.5, 0.4, 0.12),
-	"lifesteal": Color(0.45, 0.1, 0.18),
+	"lifesteal": Color(0.45, 0.1, 0.18), "healingReceived": Color(0.2, 0.55, 0.45), "armorPen": Color(0.48, 0.3, 0.5),
 }
 ## Atributos com retorno decrescente (os outros: +1% por ponto, sem teto).
-const DIMINISHING: Array[String] = ["defense", "cooldown", "crit", "lifesteal"]
+const DIMINISHING: Array[String] = ["defense", "cooldown", "crit", "lifesteal", "armorPen"]
 ## +1% por ponto. ATENÇÃO: = LINEAR_PER_POINT no servidor.
 const LINEAR_PER_POINT: float = 0.01
 ## 1 − 1 / (1 + k × pontos). ATENÇÃO: = DIMINISHING_K no servidor.
@@ -54,6 +55,10 @@ static func effect_text(id: String, points: int) -> String:
 			return "%s do dano vira vida" % percent
 		"attackSpeed":
 			return "+%s de velocidade de ataque" % percent
+		"healingReceived":
+			return "+%s de cura recebida (cartas e roubo de vida)" % percent
+		"armorPen":
+			return "ignora %s da defesa do alvo" % percent
 		_:
 			return "+%s de %s" % [percent, title(id).to_lower()]
 

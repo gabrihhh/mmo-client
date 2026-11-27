@@ -6,6 +6,10 @@ extends PanelContainer
 ##
 ## Usado pelos painéis sociais ([SOC-02]: Jogadores Próximos, opções do jogador, Atributos); as próximas etapas
 ## (Grupo, Amigos) reaproveitam. A [Hud] abre/fecha (um painel por vez, fundo escurecido atrás).
+##
+## Também é a caixa de peças da interface ([CLI-07]): botões, abas ([method make_tab] / [method mark_tab]), lista que
+## rola ([method make_scroll]), seção, divisória, estado vazio e o quadradinho de online. Carregando = [SkeletonLoader];
+## animações e travas contra toque duplo = [UiFx].
 
 ## Tocou no X: fechar o menu inteiro.
 signal close_pressed
@@ -23,6 +27,20 @@ const BUTTON_FONT_PX: int = 34
 const TITLE_FONT_PX: int = 44
 ## Tamanho da fonte dos textos de conteúdo (px).
 const TEXT_FONT_PX: int = 28
+## Fonte (px) e altura (px) das abas ([method make_tab]).
+const TAB_FONT_PX: int = 24
+const TAB_HEIGHT_PX: float = 72.0
+## Cor do título (dourado das mensagens de status, [CLI-07]) e dos textos secundários/apagados.
+const TITLE_COLOR: Color = Color(1, 0.85, 0.6)
+const MUTED_COLOR: Color = Color(1, 1, 1, 0.7)
+## Cor do filete dourado da divisória (sob o título e entre seções).
+const DIVIDER_COLOR: Color = Color(0.85, 0.66, 0.32, 0.55)
+## Cores do quadradinho de online/offline ([method set_presence]).
+const PRESENCE_ON_COLOR: Color = Color(0.35, 0.9, 0.45)
+const PRESENCE_OFF_COLOR: Color = Color(0.45, 0.45, 0.5)
+## Zona morta da rolagem (px): o dedo precisa andar isso antes de a lista rolar; abaixo disso é um toque no botão.
+## Sem ela, um toque um pouco torto numa lista virava rolagem (e o botão não respondia) ou o contrário.
+const SCROLL_DEADZONE_PX: int = 18
 
 ## Onde o painel filho põe o conteúdo (entre o cabeçalho e o "Voltar").
 var body: VBoxContainer = null
@@ -59,6 +77,11 @@ func _init(height_px: float = 0.0) -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.clip_text = true
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.add_theme_color_override("font_color", TITLE_COLOR)
+	_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_title.add_theme_constant_override("shadow_offset_x", 0)
+	_title.add_theme_constant_override("shadow_offset_y", 3)
 	# Não cobre o X.
 	_title.offset_left = 76.0
 	_title.offset_right = -76.0
@@ -69,13 +92,14 @@ func _init(height_px: float = 0.0) -> void:
 	close.offset_bottom = 72.0
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
+	column.add_child(make_divider())
 
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 16)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(body)
 
-	back_button = make_button("Voltar")
+	back_button = set_icon(make_button("Voltar"), "icon_arrow_left", 36)
 	back_button.pressed.connect(back_pressed.emit)
 	column.add_child(back_button)
 
@@ -97,6 +121,9 @@ static func make_button(text: String, align_left: bool = false) -> Button:
 	if align_left:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.clip_text = true
+	# Texto que não cabe termina em "…" (antes era cortado no meio da letra).
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UiFx.add_press_feedback(button)
 	return button
 
 
@@ -105,21 +132,25 @@ static func make_button(text: String, align_left: bool = false) -> Button:
 ## imagem. A textura já sai ampliada (em vez de `expand_icon`) para o botão contar o ícone na largura mínima: com
 ## `expand_icon`, um botão do tamanho do texto (filtros do Mercado, abas do chat) espremia o ícone até sumir.
 static func set_icon(button: Button, file_name: String, size_px: int = 40) -> Button:
+	button.icon = icon_texture(file_name, size_px)
+	return button
+
+
+## O ícone pixel art [param file_name] ampliado pixel a pixel para [param size_px] de lado (feito uma vez e guardado).
+static func icon_texture(file_name: String, size_px: int) -> Texture2D:
 	var key: String = "%s@%d" % [file_name, size_px]
 	if not _icon_cache.has(key):
 		var source: Texture2D = load("res://assets/ui/pixel/%s.png" % file_name) as Texture2D
 		var image: Image = source.get_image()
 		image.resize(size_px, size_px, Image.INTERPOLATE_NEAREST)
 		_icon_cache[key] = ImageTexture.create_from_image(image)
-	button.icon = _icon_cache[key]
-	return button
+	return _icon_cache[key]
 
 
 ## Ícones já ampliados por [method set_icon] ("nome@tamanho" → textura): cada um é feito uma vez só.
 static var _icon_cache: Dictionary[String, Texture2D] = {}
 
 
-## Texto de conteúdo (quebra linha se não couber).
 ## Botão de fechar (72×72 px) com o X vermelho em pixel art (`icon_close.png`, gerado por
 ## `tools/ui/make_pixel_ui.gd`). A fonte pixel art não tem o caractere "✕" (o botão aparecia vazio).
 static func make_close_button() -> Button:
@@ -140,6 +171,7 @@ static func style_close_button(button: Button) -> void:
 	button.custom_minimum_size = Vector2(72.0, 72.0)
 
 
+## Texto de conteúdo (quebra linha se não couber).
 static func make_label(text: String, color: Color = Color(1, 1, 1)) -> Label:
 	var label: Label = Label.new()
 	label.text = text
@@ -147,3 +179,90 @@ static func make_label(text: String, color: Color = Color(1, 1, 1)) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
+
+
+## Filete dourado de 2 px de ponta a ponta (sob o título, entre seções).
+static func make_divider() -> ColorRect:
+	var line: ColorRect = ColorRect.new()
+	line.color = DIVIDER_COLOR
+	line.custom_minimum_size = Vector2(0.0, 2.0)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return line
+
+
+## Título de seção dentro do painel: texto dourado pequeno e o filete embaixo (ex.: "Equipado", "Membros").
+static func make_section(text: String) -> VBoxContainer:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	var label: Label = make_label(text, TITLE_COLOR)
+	label.add_theme_font_size_override("font_size", 24)
+	box.add_child(label)
+	box.add_child(make_divider())
+	return box
+
+
+## Lista que rola na vertical (sem rolagem lateral), com a zona morta de toque ([constant SCROLL_DEADZONE_PX]) e a
+## barra fina do tema. Os botões dentro dela usam `MOUSE_FILTER_PASS` para o arrasto chegar até aqui.
+static func make_scroll() -> ScrollContainer:
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = SCROLL_DEADZONE_PX
+	return scroll
+
+
+## Botão de aba (linha de abas: Ranking, Loja, Chat...). Marcar a escolhida com [method mark_tab].
+## Fonte menor e pouco espaço nas laterais (variação `PixelTab`): "Monstros", "Semanal" cabem em 4 abas por linha.
+static func make_tab(text: String) -> Button:
+	var button: Button = make_button(text)
+	button.theme_type_variation = &"PixelTab"
+	button.add_theme_font_size_override("font_size", TAB_FONT_PX)
+	button.custom_minimum_size = Vector2(0.0, TAB_HEIGHT_PX)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return button
+
+
+## Aba escolhida = fundo de carta apertada com filete e texto dourados (variação `PixelTabOn` do tema); as outras
+## ficam apagadas. Não mexe no texto (antes o "✓ " na frente fazia as abas mudarem de largura a cada troca).
+static func mark_tab(button: Button, selected: bool) -> void:
+	button.theme_type_variation = &"PixelTabOn" if selected else &"PixelTab"
+	button.modulate = Color(1, 1, 1) if selected else Color(1, 1, 1, 0.6)
+
+
+## Estado vazio de uma lista: ícone pixel art apagado + frase centralizada (ex.: "Ninguém por perto").
+## [param icon_name] = arquivo em `assets/ui/pixel/` sem ".png" (vazio = só o texto).
+static func make_empty_state(text: String, icon_name: String = "") -> VBoxContainer:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Ocupa a sobra do painel: o aviso fica no meio, não colado no título.
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not icon_name.is_empty():
+		var icon: TextureRect = TextureRect.new()
+		icon.texture = load("res://assets/ui/pixel/%s.png" % icon_name) as Texture2D
+		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size = Vector2(0.0, 96.0)
+		icon.modulate = Color(1, 1, 1, 0.35)
+		box.add_child(icon)
+	var label: Label = make_label(text, MUTED_COLOR)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(label)
+	return box
+
+
+## Põe no [param button] o quadradinho verde (online) ou cinza (offline) como ícone à esquerda.
+static func set_presence(button: Button, online: bool) -> void:
+	var key: String = "presence@%s" % online
+	if not _icon_cache.has(key):
+		# 6×6 pixels do desenho (contorno escuro + miolo + brilho), ampliado 4× = 24 px.
+		var image: Image = Image.create(6, 6, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0.08, 0.06, 0.05))
+		var core: Color = PRESENCE_ON_COLOR if online else PRESENCE_OFF_COLOR
+		image.fill_rect(Rect2i(1, 1, 4, 4), core)
+		image.fill_rect(Rect2i(1, 1, 2, 1), core.lightened(0.45))
+		image.resize(24, 24, Image.INTERPOLATE_NEAREST)
+		_icon_cache[key] = ImageTexture.create_from_image(image)
+	button.icon = _icon_cache[key]
