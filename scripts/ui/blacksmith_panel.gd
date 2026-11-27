@@ -216,9 +216,9 @@ func _ready() -> void:
 	var shop_tabs: HBoxContainer = HBoxContainer.new()
 	shop_tabs.add_theme_constant_override("separation", 12)
 	for buy: bool in [true, false]:
-		var shop_tab: Button = PixelMenuPanel.make_button("Comprar" if buy else "Vender", true)
+		# Aba de texto centralizado (antes `make_button(..., true)` alinhava "Comprar"/"Vender" à esquerda).
+		var shop_tab: Button = PixelMenuPanel.make_tab("Comprar" if buy else "Vender")
 		shop_tab.custom_minimum_size = Vector2(0.0, ATTRIBUTE_BUTTON_PX)
-		shop_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		shop_tab.pressed.connect(_set_shop_buy.bind(buy))
 		shop_tabs.add_child(shop_tab)
 		_shop_tabs[buy] = shop_tab
