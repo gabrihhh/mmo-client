@@ -4,7 +4,9 @@ extends RefCounted
 ##
 ## O servidor roda esta conta para valer (ele é a autoridade). O cliente roda a mesma conta para
 ## PREVER o próprio movimento na hora (sem esperar a rede) e para refazer os inputs ainda não
-## confirmados quando chega um snapshot (reconciliação). Por isso tem que dar o mesmo resultado.
+## confirmados quando chega um snapshot (reconciliação). Por isso tem que dar o mesmo resultado: a posição sai
+## idêntica bit a bit; a rotação pode diferir no último bit (o atan2 do Node e o do Godot arredondam diferente),
+## o que é invisível. Conferido por tests/test_runner.gd contra casos gerados pelo servidor ([CLI-12]).
 ##
 ## ATENÇÃO: espelho de mmo-server/src/sim/movement.ts. Mesma ordem de operações e tudo em float
 ## (64 bits, igual ao number do JS) — nada de Vector3 aqui, que é 32 bits.

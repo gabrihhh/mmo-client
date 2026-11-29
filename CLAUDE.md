@@ -30,7 +30,8 @@ Seções-chave deste repo: [CLI-02] câmera, [CLI-03] estrutura do cliente, [CLI
 - Não existe seção → crie uma (seguindo `../mmo-docs/CLAUDE.md`) e registre no `INDICE.md`.
 - Removeu algo → remova/atualize a doc no código e no `mmo-docs` no mesmo passo. Documentação desatualizada é bug.
 - Mudou `scripts/network/protocol.gd` ou mensagens em `network.gd` → espelhe em `mmo-server/src/net/protocol.ts` e atualize [INFRA-04].
-- Mudou `scripts/sim/movement.gd` → mesma conta e ordem em `mmo-server/src/sim/movement.ts` e [INFRA-09].
+- Mudou `scripts/sim/movement.gd` → mesma conta e ordem em `mmo-server/src/sim/movement.ts` e [INFRA-09];
+  no servidor `npm run fixtures:client` e `comandos/run-tests/linux.sh` aqui ([CLI-12]).
 - **Servidor é a autoridade** ([INFRA-09]): o cliente manda intenção (`input`) e prevê; nunca decide posição/resultado.
 
 ### 4. Atualizador (o jogo chega por um .pck — [INFRA-08])
@@ -47,7 +48,8 @@ Seções-chave deste repo: [CLI-02] câmera, [CLI-03] estrutura do cliente, [CLI
 ```
 scenes/            .tscn por domínio (boot/, ui/, world/, player/)
 scripts/           .gd por domínio (boot/, network/, player/, camera/, ui/, input/, world/)
-comandos/          atalhos por sistema: setup-*, run-game/, open-editor/ (linux.sh + windows.bat, [PAD-05])
+comandos/          atalhos por sistema: setup-*, run-game/, run-tests/, open-editor/ (linux.sh + windows.bat, [PAD-05])
+tests/             test_runner.gd + fixtures/ (testes headless, fora do .pck, [CLI-12])
 tools/             publish_update.sh (publica o .pck no servidor), build_apk.sh (gera o APK), placeholders/ ([ART-02])
 assets/            modelos/materiais exportados do Blender (corpos, ícones, UI, placeholders)
 assets/itens/      um item por pasta: <slot>/<nome>/{index.md, male/, female/, animation-*} ([ART-08])
@@ -60,6 +62,7 @@ assets/itens/      um item por pasta: <slot>/<nome>/{index.md, male/, female/, a
 comandos/setup-linux.sh                           # máquina nova: Godot 4.7.2 + GODOT_PATH + import (Windows: setup-windows.bat)
 comandos/run-game/linux.sh [Nome] [args]          # abre o jogo; com Nome entra direto como conta de teste (perfil próprio)
 comandos/open-editor/linux.sh                     # abre o editor do Godot
+comandos/run-tests/linux.sh                       # testes sem janela: scripts, cenas, paridade do movimento ([CLI-12])
 godot --path . --headless --editor --quit         # importa e acusa erros de script
 godot --path .                                    # roda o jogo (servidor precisa estar no ar)
 godot --path . --headless --quit-after 300 -- --dev-user=Teste   # valida conexão sem clicar ([CLI-05])
