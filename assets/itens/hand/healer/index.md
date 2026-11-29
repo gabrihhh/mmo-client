@@ -25,7 +25,7 @@ animação genérica indicada. Os dois corpos usam os mesmos tempos. Animação 
 
 - `tome_attack` · mira direção (linha). Raio de luz que voa reto e fere o primeiro inimigo (passa pelos aliados).
 - Números: **Dano 4** · alcance 9 m · meia-largura 0,35 m · projétil 16 m/s (dá para desviar) · sai na hora · execução **0,6 s** · sem mana.
-- Como funciona: Toque no ⚔: golpe na direção do **inimigo mais perto** (ou para a frente). Arrastar mostra o formato do golpe na direção do dedo e solta ao largar. Sem carregamento: o golpe sai na hora — um projétil a 16 m/s voa reto até 9 m e para no PRIMEIRO inimigo que tocar (tira 4 de vida); aliados no caminho não o seguram. Depois, 0,6 s de execução em que outro golpe não sai. Dá para andar batendo.
+- Como funciona: Toque no ⚔: golpe na direção do **inimigo mais perto** (ou para a frente). Arrastar mostra o formato do golpe na direção do dedo e solta ao largar. Sem carregamento: o golpe sai na hora — um projétil a 16 m/s voa reto até 9 m e para no PRIMEIRO que tocar (inimigo) (tira 4 de vida). Depois, 0,6 s de execução em que outro golpe não sai. Dá para andar batendo.
 - Ao segurar (prévia): faixa dourada translúcida saindo do personagem na direção do dedo: 9 m de comprimento × 0,7 m de largura.
 - Os outros veem: o personagem virado para a direção do golpe; projétil voando de verdade. Animação: `cast_heal` (Meshy; genérica, também em 2 outras).
 - **Tempo da animação (Blender, 30 fps):**

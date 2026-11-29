@@ -26,6 +26,8 @@ var _npcs: Dictionary[String, RemotePlayer] = {}
 ## NPCs de serviço desenhados como cena fixa (o Ferreiro, [JOGO-16]), por id.
 var _stations: Dictionary[String, Node3D] = {}
 var _aim_preview: AimPreview = null
+## "Entrando no mundo…" até tudo estar pronto ([ZoneLoadingScreen]); null depois que some.
+var _loading_screen: ZoneLoadingScreen = null
 var _combat: CombatController = null
 ## Projéteis do servidor na tela, por id do evento "projectile" ([JOGO-08]).
 var _projectiles: Dictionary[int, ProjectileVisual] = {}
@@ -57,6 +59,9 @@ func _ready() -> void:
 	if not scene_file_path.is_empty() and scene_file_path != Network.instance.zone_scene():
 		_on_zone_changed(Network.instance.player_id)
 		return
+	# Tela de entrada por cima de tudo enquanto o mundo monta (sem T-pose nem bonecos surgindo, [CLI-05]).
+	_loading_screen = ZoneLoadingScreen.new()
+	add_child(_loading_screen)
 	# Modelos dos itens em segundo plano: sem engasgo quando alguém (ou o atirador de teste) veste um item novo.
 	ItemModels.preload_all()
 	Network.instance.player_added.connect(_on_player_added)
@@ -420,6 +425,31 @@ func _spawn_npcs_in_view(limit: int) -> void:
 		created += 1
 
 
+## true enquanto a tela de entrada cobre o mundo.
+func _is_loading() -> bool:
+	return _loading_screen != null and is_instance_valid(_loading_screen) and _loading_screen.is_covering()
+
+
+## Mundo pronto para aparecer: meu personagem existe, todo NPC à vista já tem boneco e os modelos dos itens chegaram.
+func _world_ready() -> bool:
+	if _local_player == null or not ItemModels.is_preloaded():
+		return false
+	for npc: PlayerState in Network.instance.get_npcs():
+		if (npc.in_view or not npc.service.is_empty()) and not _npcs.has(npc.id) and not _stations.has(npc.id):
+			return false
+	return true
+
+
+func _process(delta: float) -> void:
+	if _loading_screen == null:
+		return
+	if not is_instance_valid(_loading_screen):
+		_loading_screen = null
+		return
+	if _loading_screen.is_covering():
+		_loading_screen.update(_world_ready(), delta)
+
+
 func _spawn_npc(state: PlayerState) -> void:
 	if _npcs.has(state.id) or _stations.has(state.id):
 		return
@@ -757,7 +787,8 @@ func _character_of(id: String) -> CharacterModel:
 ## A cada snapshot: barras de vida/mana/XP do jogador local e o aviso de morte.
 func _on_snapshot(_tick: int, _ack: int) -> void:
 	var network: Network = Network.instance
-	_spawn_npcs_in_view(_NPC_SPAWNS_PER_SNAPSHOT)
+	# Com a tela de entrada cobrindo, cria todos de uma vez (ninguém vê o engasgo); depois, aos poucos.
+	_spawn_npcs_in_view(-1 if _is_loading() else _NPC_SPAWNS_PER_SNAPSHOT)
 	var own: PlayerState = network.get_player(network.player_id)
 	if own == null:
 		return

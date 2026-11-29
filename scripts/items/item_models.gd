@@ -121,6 +121,21 @@ static func preload_all() -> void:
 			var path: String = model_path(item_id, body)
 			if not path.is_empty() and not ResourceLoader.has_cached(path):
 				ResourceLoader.load_threaded_request(path)
+				_preloading.append(path)
+
+
+## Caminhos pedidos por [method preload_all] que podem ainda estar carregando.
+static var _preloading: Array[String] = []
+
+
+## true quando todos os modelos pedidos por [method preload_all] terminaram de carregar (ou falharam). A tela de
+## entrada ([ZoneLoadingScreen]) espera isto.
+static func is_preloaded() -> bool:
+	while not _preloading.is_empty():
+		if ResourceLoader.load_threaded_get_status(_preloading.back()) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+		_preloading.pop_back()
+	return true
 
 
 ## Pasta do item [param item_id] (res://assets/itens/<slot>/<nome>), ou "" se ele não tiver pasta.

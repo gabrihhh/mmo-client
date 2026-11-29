@@ -23,27 +23,26 @@ animação genérica indicada. Os dois corpos usam os mesmos tempos. Animação 
 
 ### Ataque simples: Ataque — pasta `animation-attack/`
 
-- `dagger_attack` · mira direção (linha). Estocada com um passo à frente (um alvo).
-- Números: **Dano 4** · **Avança 1 m** em 0,15 s · alcance 2,2 m · leque **45°** · **1 alvo** · sai na hora · execução **0,35 s** · sem mana.
-- Como funciona: Toque no ⚔: golpe na direção do **inimigo mais perto** (ou para a frente). Arrastar mostra o formato do golpe na direção do dedo e solta ao largar. Sem carregamento: o golpe sai na hora — dá um passo de 1 m na direção e golpeia em leque de 45° com 2,2 m de alcance centrado na direção: acerta o inimigo mais perto dentro dele (tira 4 de vida, leva você 1 m na direção, percorrendo o caminho em 0,15 s). Depois, 0,35 s de execução em que outro golpe não sai. Dá para andar batendo.
+- `dagger_attack` · mira direção (linha). Estocada rápida à frente (um alvo).
+- Números: **Dano 4** · alcance 2,2 m · leque **45°** · **1 alvo** · sai na hora · execução **0,35 s** · sem mana.
+- Como funciona: Toque no ⚔: golpe na direção do **inimigo mais perto** (ou para a frente). Arrastar mostra o formato do golpe na direção do dedo e solta ao largar. Sem carregamento: o golpe sai na hora — leque de 45° com 2,2 m de alcance centrado na direção: acerta o inimigo mais perto dentro dele (tira 4 de vida). Depois, 0,35 s de execução em que outro golpe não sai. Dá para andar batendo.
 - Ao segurar (prévia): leque dourado translúcido de 45° e 2,2 m saindo do personagem na direção do dedo.
 - Os outros veem: o personagem virado para a direção do golpe; clarão do leque (45°, 2,2 m) na hora do golpe. Animação: `attack_daggers` (Meshy; genérica, também em 1 outra).
 - **Tempo da animação (Blender, 30 fps):**
   - **Sai na hora** (sem carregamento): o jogo toca a animação acelerada para o golpe cair a ~0,15 s do toque.
   - Tempo de execução **0,35 s = quadro 10**: a animação inteira deve caber nisso para emendar no próximo golpe (o jogador pode tocar de novo assim que acabar).
-  - O passo dura **0,15 s = quadro 4** (1 m): o jogo move o personagem; a animação fica no lugar.
 
 ### Habilidade 1: Salto sombrio — pasta `animation-skill-1/`
 
-- `shadow_leap` · mira direção (linha). Salta até o inimigo num instante.
-- Números: **Avança 9 m** em 0,2 s · alcance 9 m · meia-largura 0,6 m · lançamento **instantâneo** · recarga **14 s** · mana **10**.
-- Como funciona: Arraste para escolher a direção e solte (toque = para a frente/para o alvo): leva você 9 m na direção, percorrendo o caminho em 0,2 s. Começa na hora.
-- Ao segurar (prévia): faixa dourada translúcida saindo do personagem na direção do dedo: 9 m de comprimento × 1,2 m de largura.
+- `shadow_leap` · mira direção (linha). Salta à frente num instante e corta todos os inimigos no caminho.
+- Números: **Dano 12** · **Avança 6 m** em 0,15 s · alcance 6 m · meia-largura 0,8 m · lançamento **instantâneo** · recarga **14 s** · mana **10**.
+- Como funciona: Arraste para escolher a direção e solte (toque = para a frente/para o alvo): tira 12 de vida, leva você 6 m na direção, percorrendo o caminho em 0,15 s. Começa na hora.
+- Ao segurar (prévia): faixa dourada translúcida saindo do personagem na direção do dedo: 6 m de comprimento × 1,6 m de largura.
 - Os outros veem: só a animação. Animação: `dash` (Meshy; genérica, também em 3 outras).
 - Desenho da carta: ✅ `assets/icons/abilities/shadow_leap.png`.
 - **Tempo da animação (Blender, 30 fps):**
   - **Instantânea:** o efeito acontece no toque (quadro 0); a animação acompanha o efeito, sem preparação.
-  - O deslocamento dura **0,2 s = quadro 6** (9 m): o movimento do corpo deve caber nisso (o jogo move o personagem; a animação fica no lugar).
+  - O deslocamento dura **0,15 s = quadro 4** (6 m): o movimento do corpo deve caber nisso (o jogo move o personagem; a animação fica no lugar).
   - Recarga 14 s (não repete em seguida): depois do efeito, uma volta curta ao repouso (~0,3–0,6 s) basta.
   - Hoje usa a genérica `dash`: dura 1,8 s (quadro 54), sem momento de golpe (toca na velocidade normal).
   - Toca sempre na velocidade normal (×1): a duração é livre, mas curta (o personagem já pode agir).
