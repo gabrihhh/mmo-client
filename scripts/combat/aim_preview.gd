@@ -3,7 +3,8 @@ extends Node3D
 ## Prévia translúcida da mira no chão, a partir do personagem ([JOGO-02]): linha (direção/alvo),
 ## leque (golpe do ⚔, [JOGO-05]), círculo num ponto (área), anel ao redor (área própria) e o marcador de quem está
 ## sob a mira.
-## Só visual: não decide nada.
+## Só visual: não decide nada. Desenhada por cima de tudo (sem teste de profundidade), como o [GroundWarning], para não
+## sumir atrás de morro, fogueira ou monstro.
 
 ## Altura acima do chão para não piscar com ele (z-fighting), em metros.
 const _GROUND_OFFSET: float = 0.04
@@ -91,6 +92,8 @@ func _make_mesh(mesh: Mesh, color: Color) -> MeshInstance3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.no_depth_test = true
+	material.render_priority = GroundWarning.PRIORITY_FILL
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
