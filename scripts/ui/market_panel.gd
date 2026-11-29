@@ -167,7 +167,8 @@ func _build_buy() -> Control:
 		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		# No HFlowContainer: largura do texto + folga (antes sobrava só o ícone com o texto escondido).
-		PixelMenuPanel.fit_text_width(button)
+		# Já nasce marcado como aba (6 px de margem, _refresh_filters no _init): folga de 14 px de cada lado.
+		PixelMenuPanel.fit_text_width(button, 28.0)
 		button.pressed.connect(func() -> void:
 			_slot = slot
 			_page = 0

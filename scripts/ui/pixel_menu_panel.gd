@@ -218,7 +218,8 @@ static func make_scroll() -> ScrollContainer:
 
 
 ## Botão dentro de um HFlowContainer (filtros do Mercado, abas do chat): largura = texto + ícone + margens do estilo
-## de botão (24 px de cada lado) + [param extra_px]. Sem isto o Godot não conta o texto com corte/"…" ligado (sobrava só o ícone) e, com o estilo de aba
+## que o botão tem ao entrar na árvore (botão: 24 px de cada lado; aba já marcada, [method mark_tab]: só 6 px) +
+## [param extra_px]. Sem isto o Godot não conta o texto com corte/"…" ligado (sobrava só o ícone) e, com o estilo de aba
 ## (6 px de margem), as letras encostavam na moldura. A largura é medida quando o botão entra na árvore (antes o tema
 ## não está resolvido); texto que muda depois não remede.
 static func fit_text_width(button: Button, extra_px: float = 0.0) -> void:
