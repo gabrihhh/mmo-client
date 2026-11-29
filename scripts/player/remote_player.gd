@@ -223,6 +223,11 @@ func is_monster() -> bool:
 	return _state != null and _state.monster
 
 
+## Tamanho do corpo (1 = normal; chefe maior, [JOGO-18]): textos em cima dele sobem junto ([JOGO-32]).
+func body_scale() -> float:
+	return _body.scale.y
+
+
 ## true se é chefe ([JOGO-18]): golpe dele treme mais a tela ([JOGO-30]).
 func is_boss() -> bool:
 	return _state != null and _state.boss

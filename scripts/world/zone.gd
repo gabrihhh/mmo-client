@@ -488,7 +488,8 @@ func _spawn_npc(state: PlayerState) -> void:
 	_npcs[state.id] = npc
 
 
-## Eventos de combate: animações, projéteis, avisos no chão ([JOGO-08]), números de dano e mortes ([JOGO-05]).
+## Eventos de combate: animações, projéteis, avisos no chão ([JOGO-08]), números de dano e mortes ([JOGO-05]), "!" do
+## monstro que notou e "Fúria!" do chefe ([JOGO-32]).
 func _on_combat_event(event: Dictionary) -> void:
 	var type: String = Protocol.read_string(event, "type")
 	var me: String = Network.instance.player_id
@@ -548,6 +549,16 @@ func _on_combat_event(event: Dictionary) -> void:
 				_shake_camera(CombatFeedback.TRAUMA_MY_KILL)
 				var victim: RemotePlayer = get_target_node(dead_id)
 				_hud.show_toast("Você derrotou %s" % (victim.display_name if victim != null else dead_id))
+		"monster_alert":
+			# Monstro notou alguém ([JOGO-32]): "!" amarelo em cima; ele ataca em 0,4 s.
+			var alerted: RemotePlayer = get_target_node(Protocol.read_string(event, "id"))
+			if alerted != null and alerted.visible:
+				FloatingText.spawn(self, alerted.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT * alerted.body_scale() + 0.2), "!", Color(1.0, 0.85, 0.2), true)
+		"monster_enrage":
+			# Chefe com raiva abaixo da metade da vida ([JOGO-32]): mais rápido e com o Pisão mais cedo.
+			var raging: RemotePlayer = get_target_node(Protocol.read_string(event, "id"))
+			if raging != null and raging.visible:
+				FloatingText.spawn(self, raging.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT * raging.body_scale() + 0.8), "Fúria!", Color(1.0, 0.25, 0.15), true)
 		"level_up":
 			# Todos veem quem subiu ([JOGO-12]); quem subiu também ganha o aviso no topo.
 			var leveled_id: String = Protocol.read_string(event, "id")
