@@ -989,8 +989,12 @@ func _process(delta: float) -> void:
 			print("Perf: ping %d ms (pior %d) · variação da rede %d ms · margem %d ms · pior quadro %d ms · correção dos outros %d× média %d cm (maior %d)" % [
 				int(ping_ms), int(worst_ping_ms), int(jitter_ms), int(interpolation_delay_ticks * 1000.0 / tick_rate), worst_frame_window_ms,
 				int(corrections.z), int(corrections.x * 100.0), int(corrections.y * 100.0)])
+			print(RenderStats.take_summary(get_tree()))
+		else:
+			RenderStats.take_summary(get_tree())
 		worst_ping_ms = 0.0
 		worst_frame_window_ms = 0
+	RenderStats.sample(get_viewport(), delta)
 	var frame_ms: int = int(delta * 1000.0)
 	worst_frame_window_ms = maxi(worst_frame_window_ms, frame_ms)
 	if frame_ms > _worst_frame_ms:
