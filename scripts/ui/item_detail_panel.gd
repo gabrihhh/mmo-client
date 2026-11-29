@@ -148,7 +148,10 @@ func _header(item: InventoryState.Item) -> Control:
 	var texts: VBoxContainer = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_child(_label(item.display_name(), 34, Color.WHITE))
+	# Raridade ([JOGO-31]): nome na cor dela e, se não for comum, "Raro"/"Épico"... embaixo.
+	texts.add_child(_label(item.display_name(), 34, ItemRarity.color(item.rarity) if not ItemRarity.is_common(item.rarity) else Color.WHITE))
+	if not ItemRarity.is_common(item.rarity):
+		texts.add_child(_label(ItemRarity.title(item.rarity), 24, ItemRarity.color(item.rarity)))
 	texts.add_child(_label("%s · %s" % [item.set_name, AbilityView.SLOT_LABELS.get(item.slot, item.slot)], 22, ItemIcons.set_color(item.set_name).lightened(0.25)))
 	texts.add_child(_label(item.description, 19, Color(1, 1, 1, 0.75)))
 	# Perfil do conjunto (baixo/médio/alto) e vida extra da peça ([JOGO-09]).

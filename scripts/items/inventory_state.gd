@@ -31,6 +31,8 @@ class Item:
 	var abilities: Array[AbilityView] = []
 	## Nível de melhoria no ferreiro ([JOGO-16]): 0 = +0, sem teto.
 	var level: int = 0
+	## Raridade ([JOGO-31], [ItemRarity]): "common" … "legendary". ATENÇÃO: ItemView.rarity (mmo-server protocol.ts).
+	var rarity: String = "common"
 	## Pontos de cada atributo ganhos no ferreiro (id de [ItemAttributes] → pontos; só os que têm).
 	var attrs: Dictionary[String, int] = {}
 	## Atributos que o ferreiro aceita para este item, na ordem da tela.
@@ -72,6 +74,7 @@ class Item:
 		for ability: Dictionary in Protocol.read_dict_array(data, "abilities"):
 			item.abilities.append(AbilityView.from_dict(ability, item.slot))
 		item.level = Protocol.read_int(data, "level")
+		item.rarity = ItemRarity.normalize(Protocol.read_string(data, "rarity"))
 		var attrs: Dictionary = Protocol.read_dict(data, "attrs")
 		for id: String in ItemAttributes.IDS:
 			var points: int = Protocol.read_int(attrs, id)

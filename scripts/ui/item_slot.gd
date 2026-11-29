@@ -23,6 +23,8 @@ signal drag_ended(global_position: Vector2)
 
 ## Espessura da moldura, em px.
 const BORDER_PX: int = 4
+## Espessura (px) do filete da raridade por dentro da moldura ([JOGO-31]).
+const RARITY_LINE_PX: float = 3.0
 ## Margem entre a moldura e o ícone, em px.
 const ICON_MARGIN_PX: float = 10.0
 ## Quanto (px) o dedo pode andar e ainda contar como toque; mais que isso = rolando.
@@ -155,10 +157,17 @@ func _draw() -> void:
 	if drop_highlight != 0:
 		box.border_color = DROP_OK if drop_highlight > 0 else DROP_NO
 		box.bg_color = box.bg_color.lerp(box.border_color, 0.18)
+	# Raridade ([JOGO-31]): fundo puxado para a cor dela (comum fica como antes).
+	var rare: bool = item != null and not ItemRarity.is_common(item.rarity)
+	if rare and drop_highlight == 0:
+		box.bg_color = box.bg_color.lerp(ItemRarity.color(item.rarity), 0.16)
 	# Sombra interna embaixo (parece um encaixe fundo).
 	box.shadow_color = Color(0, 0, 0, 0.35)
 	box.shadow_size = 3
 	draw_style_box(box, rect)
+	# ...e um filete na cor da raridade por dentro da moldura (a moldura continua com a cor do conjunto).
+	if rare:
+		draw_rect(rect.grow(-BORDER_PX - 1.0), ItemRarity.color(item.rarity), false, RARITY_LINE_PX)
 	if item == null:
 		var font: Font = get_theme_default_font()
 		var font_size: int = 18
