@@ -116,7 +116,8 @@ func _nearest_dummy(network: Network) -> PlayerState:
 	var best: PlayerState = null
 	var best_distance: float = INF
 	for npc: PlayerState in network.get_npcs():
-		if npc.dead:
+		# NPC de serviço (ferreiro, mercado, armazém) não apanha: não serve de alvo.
+		if npc.dead or npc.service != "":
 			continue
 		var distance: float = npc.position.distance_to(_player.global_position)
 		if distance < best_distance:

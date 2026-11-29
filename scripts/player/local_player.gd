@@ -86,6 +86,8 @@ var _next_seq: int = 1
 var _pending: Array[PendingInput] = []
 ## Deslocamento visual que esconde correções pequenas; decai até zero.
 var _visual_offset: Vector3 = Vector3.ZERO
+## Clarão e recuo ao apanhar ([JOGO-30]); só no desenho (nó Body), a simulação não sabe dele.
+var _hit_feedback: HitFeedback = HitFeedback.new()
 ## Virar para um ponto (lançamento de golpe/habilidade): enquanto [member _face_until_ms] não passar, o modelo
 ## olha para [member _face_point] em vez da direção do movimento ([JOGO-05]).
 var _face_point: Vector3 = Vector3.ZERO
@@ -128,6 +130,13 @@ func _ready() -> void:
 	# Modelo do corpo escolhido por esta conta ([CharacterBodies]).
 	model = CharacterBodies.swap(model, Network.instance.body)
 	model.set_shirt_color(SHIRT_COLOR)
+
+
+## Apanhei ([JOGO-30]): clarão no corpo, recuo na direção [param away] (do atacante para mim; zero = sem recuo),
+## maior se [param crit], e o tranco da animação (se não estiver no meio de um golpe).
+func react_to_hit(away: Vector3 = Vector3.ZERO, crit: bool = false) -> void:
+	_hit_feedback.hit(_body, away, crit)
+	model.flinch()
 
 
 ## Câmera que segue este jogador.
@@ -178,6 +187,8 @@ func _process(delta: float) -> void:
 			_shown_tag = own.guild_tag
 			_name_label.text = own.title()
 		_death.update(_body, own.dead, delta)
+		if not _hit_feedback.is_resting():
+			_hit_feedback.update(_body, delta)
 		_health_bar.visible = not own.dead
 		_mana_bar.set_ratio(own.mana_ratio())
 		_mana_bar.visible = own.has_mana() and not own.dead

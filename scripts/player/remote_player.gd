@@ -45,6 +45,8 @@ var _death: DeathFall = DeathFall.new()
 ## Balanço do boneco de treino ao apanhar (1 = acabou de apanhar, some em ~0,6 s).
 var _wobble: float = 0.0
 var _wobble_time: float = 0.0
+## Clarão e recuo ao apanhar ([JOGO-30]); só no desenho (nó Body).
+var _hit_feedback: HitFeedback = HitFeedback.new()
 
 ## Deslocamento de correção da extrapolação ([PlayerState.take_correction]) que está sumindo, e a velocidade com que
 ## some (1/s; 25 ≈ some 90% em 0,1 s).
@@ -134,6 +136,8 @@ func _process(delta: float) -> void:
 	_refresh_level()
 	_update_cast_bar(delta)
 	_death.update(_body, _state.dead, delta)
+	if not _hit_feedback.is_resting():
+		_hit_feedback.update(_body, delta)
 	_health_bar.visible = not _state.dead
 	_mana_bar.set_ratio(_state.mana_ratio())
 	_mana_bar.visible = _state.has_mana() and not _state.dead
@@ -219,6 +223,11 @@ func is_monster() -> bool:
 	return _state != null and _state.monster
 
 
+## true se é chefe ([JOGO-18]): golpe dele treme mais a tela ([JOGO-30]).
+func is_boss() -> bool:
+	return _state != null and _state.boss
+
+
 ## Monstro começou a carregar algo que dura [param duration] s: a barra acima da vida enche até sair.
 ## Instantâneo (0 s) não mostra nada. Outros (jogadores, NPCs de teste) ignoram.
 func show_cast(duration: float) -> void:
@@ -259,8 +268,13 @@ func _update_cast_bar(delta: float) -> void:
 		_cast_bar.set_ratio(_cast_elapsed / _cast_duration)
 
 
-## Apanhou: o personagem recua; boneco de treino (sem personagem) balança.
-func react_to_hit() -> void:
+## Apanhou ([JOGO-30]): clarão no corpo e recuo na direção [param away] (do atacante para cá; zero = sem recuo),
+## maior se [param crit]; o personagem faz o tranco (se não estiver no meio de um golpe) e o boneco de treino (sem
+## personagem) balança.
+func react_to_hit(away: Vector3 = Vector3.ZERO, crit: bool = false) -> void:
+	if _state != null and _state.dead:
+		return
+	_hit_feedback.hit(_body, away, crit)
 	if model != null:
 		model.flinch()
 	else:

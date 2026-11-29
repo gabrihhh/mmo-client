@@ -476,21 +476,19 @@ func _on_combat_event(event: Dictionary) -> void:
 			var node: Node3D = get_entity_node(target_id)
 			if node == null:
 				return
-			var hurt: RemotePlayer = get_target_node(target_id)
-			if hurt != null:
-				hurt.react_to_hit()
-			elif target_id == me and _local_player != null:
-				_local_player.model.flinch()
+			var source_id: String = Protocol.read_string(event, "source")
+			var crit_value: Variant = event.get("crit")
+			var crit: bool = crit_value is bool and crit_value == true
+			_play_hit_feedback(target_id, source_id, node, crit, Protocol.read_float(event, "amount"))
 			# Vermelho: dano em mim. Amarelo: dano que eu dei. Branco: entre outros.
 			var color: Color = Color(1, 0.35, 0.3) if target_id == me else (Color(1, 0.85, 0.4) if Protocol.read_string(event, "source") == me else Color(1, 1, 1, 0.85))
 			var above: Vector3 = node.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT
 			var amount: int = roundi(Protocol.read_float(event, "amount"))
 			var absorbed: int = roundi(Protocol.read_float(event, "absorbed"))
 			if amount > 0:
-				# Crítico ([JOGO-16]): laranja com "!".
-				var crit_value: Variant = event.get("crit")
-				if crit_value is bool and crit_value == true:
-					FloatingText.spawn(self, above + Vector3.UP * 0.2, "-%d!" % amount, Color(1.0, 0.55, 0.1))
+				# Crítico ([JOGO-16]): laranja com "!", grande ([JOGO-30]).
+				if crit:
+					FloatingText.spawn(self, above + Vector3.UP * 0.2, "-%d!" % amount, Color(1.0, 0.55, 0.1), true)
 				else:
 					FloatingText.spawn(self, above, "-%d" % amount, color)
 			# Parte do golpe que o escudo segurou, em azul claro.
@@ -512,6 +510,7 @@ func _on_combat_event(event: Dictionary) -> void:
 		"death":
 			var dead_id: String = Protocol.read_string(event, "id")
 			if Protocol.read_string(event, "killer") == me and dead_id != me:
+				_shake_camera(CombatFeedback.TRAUMA_MY_KILL)
 				var victim: RemotePlayer = get_target_node(dead_id)
 				_hud.show_toast("Você derrotou %s" % (victim.display_name if victim != null else dead_id))
 		"level_up":
@@ -520,9 +519,56 @@ func _on_combat_event(event: Dictionary) -> void:
 			var new_level: int = Protocol.read_int(event, "level")
 			var leveled: Node3D = get_entity_node(leveled_id)
 			if leveled != null:
-				FloatingText.spawn(self, leveled.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5), "Nível %d!" % new_level, Color(0.0, 0.9, 1.0))
+				FloatingText.spawn(self, leveled.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5), "Nível %d!" % new_level, Color(0.0, 0.9, 1.0), true)
 			if leveled_id == me:
 				_hud.show_toast("Você subiu para o nível %d!" % new_level)
+
+
+## Sensação do golpe ([JOGO-30], regras em [CombatFeedback]): clarão e recuo em quem apanhou (qualquer luta à vista);
+## tremor de tela e pausa nas animações só se a luta é minha. [param target_node] = nó de quem apanhou.
+func _play_hit_feedback(target_id: String, source_id: String, target_node: Node3D, crit: bool, amount: float) -> void:
+	var me: String = Network.instance.player_id
+	var source_node: Node3D = get_entity_node(source_id)
+	var away: Vector3 = Vector3.ZERO
+	if source_node != null:
+		away = target_node.global_position - source_node.global_position
+	var source_remote: RemotePlayer = source_node as RemotePlayer
+	var boss_source: bool = source_remote != null and source_remote.is_boss()
+	var hurt: RemotePlayer = target_node as RemotePlayer
+	if hurt != null:
+		hurt.react_to_hit(away, crit)
+	elif target_id == me and _local_player != null:
+		_local_player.react_to_hit(away, crit)
+	var mine_source: bool = source_id == me
+	var mine_target: bool = target_id == me
+	if not (mine_source or mine_target):
+		return
+	var lost_ratio: float = 0.0
+	var own: PlayerState = Network.instance.get_player(me)
+	if own != null and own.max_hp > 0.0:
+		lost_ratio = amount / own.max_hp
+	_shake_camera(CombatFeedback.damage_trauma(mine_source, mine_target, crit, boss_source, lost_ratio))
+	var freeze: float = CombatFeedback.freeze_seconds(mine_source, mine_target, crit, boss_source)
+	if freeze > 0.0:
+		_freeze_model(target_node, freeze)
+		_freeze_model(source_node, freeze)
+
+
+## Tremor de tela de [param trauma] (0..1) na câmera do jogador ([ScreenShake]).
+func _shake_camera(trauma: float) -> void:
+	if trauma > 0.0 and _local_player != null:
+		_local_player.get_camera().add_trauma(trauma)
+
+
+## Pausa no impacto na animação do personagem de [param node] (jogador local ou outro; boneco sem personagem: nada).
+func _freeze_model(node: Node3D, seconds: float) -> void:
+	var character: CharacterModel = null
+	if node is RemotePlayer:
+		character = (node as RemotePlayer).model
+	elif node is LocalPlayer:
+		character = (node as LocalPlayer).model
+	if character != null:
+		character.freeze(seconds)
 
 
 ## Alguém começou a lançar: o personagem anima (golpe no fim do lançamento), aparece o aviso no chão das

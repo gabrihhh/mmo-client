@@ -3,7 +3,8 @@ extends Camera3D
 ## Câmera isométrica que segue um alvo (estilo Albion). Ver mmo-docs [CLI-02].
 ##
 ## Fica como filha do jogador na cena, mas usa top_level para não herdar a
-## rotação dele: só a posição acompanha o alvo.
+## rotação dele: só a posição acompanha o alvo. Tremor de tela ([JOGO-30], [ScreenShake]) entra por cima do
+## acompanhamento, sem nunca mexer no ponto seguido.
 
 enum ProjectionMode { PERSPECTIVE, ORTHOGRAPHIC }
 
@@ -40,6 +41,12 @@ enum ProjectionMode { PERSPECTIVE, ORTHOGRAPHIC }
 			apply_settings()
 
 
+## Tremor de tela ([JOGO-30]): o combate soma trauma com [method add_trauma].
+var shake: ScreenShake = ScreenShake.new()
+## Posição suavizada SEM o tremor (o acompanhamento parte daqui, então tremor e seguir não brigam).
+var _follow_position: Vector3 = Vector3.ZERO
+
+
 func _ready() -> void:
 	top_level = true
 	if target == null:
@@ -53,6 +60,7 @@ func _ready() -> void:
 ## janela muda de tamanho).
 func apply_settings() -> void:
 	rotation_degrees = Vector3(pitch_degrees, yaw_degrees, 0.0)
+	_apply_shake_rotation()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = screen.x / screen.y if screen.y > 0.0 else reference_aspect
 	# Mais comprida que a referência: trava a ALTURA da referência (corta os lados).
@@ -85,7 +93,16 @@ func apply_settings() -> void:
 ## Posiciona a câmera no alvo sem suavização (ex.: após teleporte/spawn).
 func snap_to_target() -> void:
 	if target != null:
-		global_position = _desired_position()
+		_follow_position = _desired_position()
+		global_position = _follow_position
+
+
+## Tremor de tela ([ScreenShake]): soma [param amount] (0..1) de trauma. Força do jogador já aplicada.
+func add_trauma(amount: float) -> void:
+	# Lida a cada golpe (fica em memória): mudou na Configuração, vale no próximo golpe.
+	shake.strength = LocalSettings.shake_strength()
+	if shake.strength > 0.0:
+		shake.add_trauma(amount)
 
 
 ## Giro da câmera em radianos; usado para converter input de tela em direção no mundo.
@@ -98,11 +115,24 @@ func _process(delta: float) -> void:
 		return
 	var desired: Vector3 = _desired_position()
 	if follow_smoothing <= 0.0:
-		global_position = desired
+		_follow_position = desired
 	else:
-		global_position = global_position.lerp(desired, 1.0 - exp(-follow_smoothing * delta))
+		_follow_position = _follow_position.lerp(desired, 1.0 - exp(-follow_smoothing * delta))
+	var was_resting: bool = shake.is_resting()
+	shake.step(delta)
+	var basis_now: Basis = global_transform.basis
+	global_position = _follow_position + basis_now.x * shake.offset.x + basis_now.y * shake.offset.y
+	if not (was_resting and shake.is_resting()):
+		_apply_shake_rotation()
+
+
+## Giro do tremor no próprio eixo da câmera (zero em repouso).
+func _apply_shake_rotation() -> void:
+	rotation = Vector3(deg_to_rad(pitch_degrees), deg_to_rad(yaw_degrees), shake.roll)
 
 
 func _desired_position() -> Vector3:
 	var focus: Vector3 = target.global_position + Vector3.UP * focus_height
-	return focus + global_transform.basis.z * distance
+	# Direção "para trás" da câmera SEM o giro do tremor (o ponto seguido não pode tremer).
+	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(pitch_degrees), deg_to_rad(yaw_degrees), 0.0)).z
+	return focus + back * distance

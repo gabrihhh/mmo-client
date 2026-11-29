@@ -66,6 +66,8 @@ const GROUP: StringName = &"character_models"
 var _screen_notifier: VisibleOnScreenNotifier3D = null
 ## false = dormindo (fora da tela + margem).
 var _awake: bool = true
+## Pausa no impacto ([method freeze], [JOGO-30]): segundos que a animação ainda fica parada (≤ 0 = rodando).
+var _freeze_left: float = 0.0
 
 
 func _ready() -> void:
@@ -121,6 +123,24 @@ func _set_awake(awake: bool) -> void:
 	for child: Node in get_children():
 		if child != _screen_notifier:
 			child.process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
+	if awake:
+		_freeze_left = 0.0
+
+
+## Pausa no impacto ([JOGO-30]): congela SÓ a animação por [param seconds] (a pose para no lugar e depois segue de
+## onde estava). Não usa Engine.time_scale: no MMO a câmera lenta global tiraria a previsão de movimento do ritmo do
+## servidor ([INFRA-09]). Movimento, rede e o resto do jogo continuam. Dormindo (fora da tela) não faz nada; pedido
+## durante outra pausa não estica a que está rodando.
+func freeze(seconds: float) -> void:
+	if not _awake or _freeze_left > 0.0 or seconds <= 0.0 or _animator == null:
+		return
+	_freeze_left = seconds
+	_animator.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## true durante a pausa no impacto.
+func is_frozen() -> bool:
+	return _freeze_left > 0.0
 
 
 ## true se está acordado (na tela + margem, [constant SCREEN_MARGIN_M]).
@@ -193,6 +213,12 @@ func hide_cast_glow() -> void:
 
 
 func _process(delta: float) -> void:
+	if _freeze_left > 0.0:
+		_freeze_left -= delta
+		if _freeze_left <= 0.0:
+			_freeze_left = 0.0
+			if _awake:
+				_animator.process_mode = Node.PROCESS_MODE_INHERIT
 	if _glow == null or _glow_left <= 0.0:
 		return
 	_glow_left -= delta

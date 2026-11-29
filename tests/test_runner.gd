@@ -28,6 +28,7 @@ const TESTS: PackedStringArray = [
 	"_test_scripts_compile",
 	"_test_scenes_load",
 	"_test_movement_parity",
+	"_test_combat_feel",
 ]
 
 ## Conferências que deram certo / errado (um teste faz várias).
@@ -201,3 +202,41 @@ func _encode_double(value: float) -> String:
 	bytes.resize(8)
 	bytes.encode_double(0, value)
 	return bytes.hex_encode()
+
+
+## Sensação do combate ([JOGO-30]): todo efeito volta exatamente ao repouso. Tremor some em até 1/DECAY s mesmo com
+## dois golpes seguidos (30 ms) e termina com deslocamento zero; recuo começa e termina em zero; número de dano
+## termina no tamanho final; tremor/pausa só quando a luta é minha.
+func _test_combat_feel() -> bool:
+	var shake: ScreenShake = ScreenShake.new()
+	shake.add_trauma(0.6)
+	shake.step(0.03)
+	shake.add_trauma(0.6)
+	_check(is_equal_approx(shake.trauma, 1.0), "tremor: golpes somam e param em 1")
+	var dt: float = 1.0 / 60.0
+	var elapsed: float = 0.0
+	while not shake.is_resting() and elapsed < 5.0:
+		shake.step(dt)
+		elapsed += dt
+	_check(elapsed <= 1.0 / ScreenShake.DECAY + dt, "tremor some em até 1/DECAY s (levou %.2f s)" % elapsed)
+	_check(shake.offset == Vector2.ZERO and shake.roll == 0.0, "tremor termina sem deslocamento")
+	_check(HitFeedback.knock_curve(0.0) == 0.0, "recuo começa em zero")
+	_check(is_equal_approx(HitFeedback.knock_curve(HitFeedback.KNOCKBACK_OUT_SECONDS), 1.0), "recuo chega ao máximo")
+	_check(HitFeedback.knock_curve(HitFeedback.KNOCKBACK_OUT_SECONDS + HitFeedback.KNOCKBACK_BACK_SECONDS) == 0.0,
+		"recuo termina em zero")
+	var feedback: HitFeedback = HitFeedback.new()
+	feedback.hit(null, Vector3(1.0, 0.0, 0.0), true)
+	var steps: int = 0
+	while not feedback.is_resting() and steps < 600:
+		feedback.update(null, dt)
+		steps += 1
+	_check(feedback.is_resting() and feedback.offset == Vector3.ZERO, "reação ao golpe volta ao repouso")
+	_check(is_equal_approx(FloatingText.pop_scale(0.0, FloatingText.POP_SCALE_BIG), FloatingText.POP_SCALE_BIG),
+		"número nasce grande")
+	_check(FloatingText.pop_scale(FloatingText.POP_SECONDS, FloatingText.POP_SCALE) == 1.0, "número assenta em 1")
+	_check(CombatFeedback.damage_trauma(false, false, true, true, 1.0) == 0.0, "luta dos outros não treme")
+	_check(CombatFeedback.freeze_seconds(false, false, true, true) == 0.0, "luta dos outros não pausa")
+	_check(CombatFeedback.damage_trauma(true, false, true, false, 0.0) == CombatFeedback.TRAUMA_MY_CRIT, "meu crítico treme médio")
+	_check(CombatFeedback.damage_trauma(false, true, false, true, 0.0) == CombatFeedback.TRAUMA_BOSS_HIT_ME, "chefe treme grande")
+	_check(CombatFeedback.freeze_seconds(false, true, false, false) == 0.0, "apanhar normal não pausa meu boneco")
+	return true

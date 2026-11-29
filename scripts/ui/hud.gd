@@ -184,6 +184,13 @@ var _top_base: Dictionary[Control, Vector2] = {}
 ## Medidor de desempenho ([PerfOverlay], [INFRA-12]) e os botões Mostrar/Ocultar dele na Configuração.
 var _perf_overlay: PerfOverlay = null
 var _perf_buttons: Dictionary[bool, Button] = {}
+## Botões da Configuração de sensação do combate ([JOGO-30]): força do tremor → botão; reduzir clarões → botão.
+var _shake_buttons: Dictionary[float, Button] = {}
+## Lista rolável das opções da Configuração ([method _settings_rows]).
+var _settings_rows_box: VBoxContainer = null
+## Altura (px da tela de referência) da lista de opções da Configuração; o resto rola.
+const _SETTINGS_ROWS_HEIGHT: float = 560.0
+var _flash_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
 @onready var _menu_panel: PanelContainer = %MenuPanel
 ## Fundo escurecido atrás dos painéis do menu: bloqueia toques no jogo e, tocado, fecha o menu.
@@ -622,6 +629,7 @@ func _build_social_panels() -> void:
 	_build_colosseum_ui()
 	_build_social_settings()
 	_build_perf_setting()
+	_build_combat_feel_settings()
 	_build_blacksmith_ui()
 	_build_storage_ui()
 	_build_market_ui()
@@ -1428,16 +1436,8 @@ func _on_guild_member_chosen(player_id: String, title: String) -> void:
 ## Configuração ([SOC-04]): "Solicitações de amizade" e "Convites de grupo", cada uma com os botões Sempre/Ocultar, e
 ## "Perfil" com Público/Amigos/Ninguém ([SOC-08]); o escolhido aceso (filete e texto dourados, [method PixelMenuPanel.mark_tab]), os outros apagados. Acima do "Voltar".
 func _build_social_settings() -> void:
-	var back: Button = %SettingsBackButton
-	var column: VBoxContainer = back.get_parent() as VBoxContainer
 	for key: String in _SOCIAL_ROWS.keys():
-		var label: Label = PixelMenuPanel.make_label(_SOCIAL_ROWS[key])
-		column.add_child(label)
-		column.move_child(label, back.get_index())
-		var buttons: HBoxContainer = HBoxContainer.new()
-		buttons.add_theme_constant_override("separation", 16)
-		column.add_child(buttons)
-		column.move_child(buttons, back.get_index())
+		var buttons: HBoxContainer = _add_setting_row(_SOCIAL_ROWS[key])
 		var options: Dictionary = _SOCIAL_OPTIONS[key]
 		for value: String in options.keys():
 			var button: Button = PixelMenuPanel.make_button("")
@@ -1461,15 +1461,7 @@ func _build_perf_setting() -> void:
 	_perf_overlay.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	$Root.add_child(_perf_overlay)
 	_perf_overlay.visible = LocalSettings.show_perf()
-	var back: Button = %SettingsBackButton
-	var column: VBoxContainer = back.get_parent() as VBoxContainer
-	var label: Label = PixelMenuPanel.make_label("Medidor de desempenho")
-	column.add_child(label)
-	column.move_child(label, back.get_index())
-	var buttons: HBoxContainer = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 16)
-	column.add_child(buttons)
-	column.move_child(buttons, back.get_index())
+	var buttons: HBoxContainer = _add_setting_row("Medidor de desempenho")
 	for value: bool in [true, false]:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1492,6 +1484,81 @@ func _refresh_perf_buttons() -> void:
 		var button: Button = _perf_buttons[value]
 		button.text = text
 		PixelMenuPanel.mark_tab(button, selected)
+
+
+## Sensação do combate ([JOGO-30]), salvo só neste aparelho ([LocalSettings]): "Tremor de tela" Normal/Fraco/Desligado
+## e "Reduzir clarões" Sim/Não (o clarão de golpe vira uma tinta fraca). Acima do "Voltar".
+func _build_combat_feel_settings() -> void:
+	var shake_row: HBoxContainer = _add_setting_row("Tremor de tela")
+	for level: float in LocalSettings.SHAKE_LEVELS:
+		var button: Button = PixelMenuPanel.make_button("")
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_on_shake_option.bind(level))
+		shake_row.add_child(button)
+		_shake_buttons[level] = button
+	var flash_row: HBoxContainer = _add_setting_row("Reduzir clarões")
+	for value: bool in [true, false]:
+		var button: Button = PixelMenuPanel.make_button("")
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(_on_flash_option.bind(value))
+		flash_row.add_child(button)
+		_flash_buttons[value] = button
+	_refresh_combat_feel_buttons()
+
+
+## Linha da Configuração: título [param title] + linha de botões vazia (devolvida), no fim da lista de opções
+## ([method _settings_rows]).
+func _add_setting_row(title: String) -> HBoxContainer:
+	var rows: VBoxContainer = _settings_rows()
+	rows.add_child(PixelMenuPanel.make_label(title))
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 16)
+	rows.add_child(buttons)
+	return buttons
+
+
+## Lista de opções da Configuração, criada na primeira chamada entre o título e o "Voltar": rola com o dedo quando
+## não cabe (título e "Voltar" ficam sempre à vista). Altura máxima: [constant _SETTINGS_ROWS_HEIGHT].
+func _settings_rows() -> VBoxContainer:
+	if _settings_rows_box != null:
+		return _settings_rows_box
+	var back: Button = %SettingsBackButton
+	var column: VBoxContainer = back.get_parent() as VBoxContainer
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "OptionsScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0.0, _SETTINGS_ROWS_HEIGHT)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	column.move_child(scroll, back.get_index())
+	_settings_rows_box = VBoxContainer.new()
+	_settings_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_rows_box.add_theme_constant_override("separation", 20)
+	scroll.add_child(_settings_rows_box)
+	return _settings_rows_box
+
+
+func _on_shake_option(level: float) -> void:
+	LocalSettings.set_shake_strength(level)
+	_refresh_combat_feel_buttons()
+
+
+func _on_flash_option(enabled: bool) -> void:
+	LocalSettings.set_reduce_flash(enabled)
+	_refresh_combat_feel_buttons()
+
+
+func _refresh_combat_feel_buttons() -> void:
+	var strength: float = LocalSettings.shake_strength()
+	for level: float in _shake_buttons.keys():
+		var button: Button = _shake_buttons[level]
+		button.text = "Normal" if level >= 1.0 else ("Fraco" if level > 0.0 else "Desligado")
+		PixelMenuPanel.mark_tab(button, is_equal_approx(strength, level))
+	var reduced: bool = LocalSettings.reduce_flash()
+	for value: bool in _flash_buttons.keys():
+		var flash_button: Button = _flash_buttons[value]
+		flash_button.text = "Sim" if value else "Não"
+		PixelMenuPanel.mark_tab(flash_button, reduced == value)
 
 
 ## Tocou em Sempre/Ocultar: manda a Configuração nova ao servidor (a tela muda quando ele confirmar).
@@ -1786,3 +1853,5 @@ func _set_bar_color(bar: ProgressBar, color: Color) -> void:
 	fill.bg_color = color
 	# Cantos retos: combina com a moldura pixel art.
 	bar.add_theme_stylebox_override("fill", fill)
+
+
