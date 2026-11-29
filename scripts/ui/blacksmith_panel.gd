@@ -48,7 +48,7 @@ signal close_pressed
 const PICK_SLOT_PX: float = 104.0
 const SELECTED_SLOT_PX: float = 128.0
 ## Altura (px) dos botões de atributo e do "Melhorar".
-const ATTRIBUTE_BUTTON_PX: float = 64.0
+const ATTRIBUTE_BUTTON_PX: float = PixelMenuPanel.TOUCH_MIN_PX
 ## Altura (px) de cada botão de atributo na grade (duas linhas de texto).
 const ATTRIBUTE_GRID_BUTTON_PX: float = 84.0
 const UPGRADE_BUTTON_PX: float = 88.0
@@ -116,7 +116,7 @@ func _ready() -> void:
 	add_child(column)
 
 	var header: Control = Control.new()
-	header.custom_minimum_size = Vector2(0.0, 72.0)
+	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
 	var title: Label = Label.new()
 	title.text = "Ferreiro"
@@ -127,8 +127,8 @@ func _ready() -> void:
 	header.add_child(title)
 	var close: Button = PixelMenuPanel.make_close_button()
 	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.offset_left = -72.0
-	close.offset_bottom = 72.0
+	close.offset_left = -PixelMenuPanel.TOUCH_MIN_PX
+	close.offset_bottom = PixelMenuPanel.TOUCH_MIN_PX
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
 
@@ -149,7 +149,7 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 12)
 	for mode: String in ["upgrade", "fuse", "shop"]:
 		var tab: Button = PixelMenuPanel.make_button(_tab_title(mode))
-		tab.custom_minimum_size = Vector2(0.0, 72.0)
+		tab.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.pressed.connect(_set_mode.bind(mode))
 		tabs.add_child(tab)
@@ -421,7 +421,7 @@ func _refresh_selected() -> void:
 		var button: Button = PixelMenuPanel.make_button(text)
 		button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_GRID_BUTTON_PX)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 22)
+		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		button.add_theme_constant_override("line_spacing", -2)
 		button.toggle_mode = true
 		button.button_pressed = id == _selected_attribute

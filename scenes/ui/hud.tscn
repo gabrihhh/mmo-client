@@ -67,7 +67,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -89,7 +89,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "100 / 100"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -125,7 +125,7 @@ mouse_filter = 2
 [node name="LevelLabel" type="Label" parent="Root/XpRow/LevelBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "1"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -140,8 +140,10 @@ offset_top = 216.0
 offset_right = -24.0
 offset_bottom = 252.0
 grow_horizontal = 2
-theme_override_colors/font_color = Color(1, 1, 1, 0.75)
-theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(1, 1, 1, 0.92)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
 text = "..."
 horizontal_alignment = 1
 
@@ -364,7 +366,7 @@ layout_mode = 2
 theme_override_constants/separation = 20
 
 [node name="Header" type="Control" parent="Root/MenuPanel/VBox"]
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 
 [node name="Title" type="Label" parent="Root/MenuPanel/VBox/Header"]
@@ -385,8 +387,8 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -72.0
-offset_bottom = 72.0
+offset_left = -88.0
+offset_bottom = 88.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 34
 text = ""
@@ -474,7 +476,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Header" type="Control" parent="Root/MapPanel/VBox"]
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 
 [node name="Title" type="Label" parent="Root/MapPanel/VBox/Header"]
@@ -495,8 +497,8 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -72.0
-offset_bottom = 72.0
+offset_left = -88.0
+offset_bottom = 88.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 34
 text = ""
@@ -534,7 +536,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="Header" type="Control" parent="Root/InventoryPanel/VBox"]
-custom_minimum_size = Vector2(0, 72)
+custom_minimum_size = Vector2(0, 88)
 layout_mode = 2
 
 [node name="Title" type="Label" parent="Root/InventoryPanel/VBox/Header"]
@@ -555,8 +557,8 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -72.0
-offset_bottom = 72.0
+offset_left = -88.0
+offset_bottom = 88.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 34
 text = ""

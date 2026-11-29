@@ -74,7 +74,7 @@ func _ready() -> void:
 
 	_hint_label = Label.new()
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.add_theme_font_size_override("font_size", 18)
+	_hint_label.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_set_hint(HINT, false)
 	add_child(_hint_label)

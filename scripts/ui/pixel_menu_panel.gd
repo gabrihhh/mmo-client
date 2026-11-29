@@ -27,9 +27,15 @@ const BUTTON_FONT_PX: int = 34
 const TITLE_FONT_PX: int = 44
 ## Tamanho da fonte dos textos de conteúdo (px).
 const TEXT_FONT_PX: int = 28
+## Menor lado (px) de qualquer coisa tocável (botão, aba, campo, X de fechar): ~44–48 dp num celular de 360–411 dp
+## de largura (o espaço de referência tem 720 px), o mínimo do Android/iOS. Ver mmo-docs [CLI-08]. O teste da
+## interface ([CLI-12]) falha se um botão ficar menor.
+const TOUCH_MIN_PX: float = 88.0
+## Menor fonte (px) de texto que o jogador precisa ler (~12 sp no celular).
+const MIN_FONT_PX: int = 24
 ## Fonte (px) e altura (px) das abas ([method make_tab]).
 const TAB_FONT_PX: int = 24
-const TAB_HEIGHT_PX: float = 72.0
+const TAB_HEIGHT_PX: float = TOUCH_MIN_PX
 ## Cor do título (dourado das mensagens de status, [CLI-07]) e dos textos secundários/apagados.
 const TITLE_COLOR: Color = Color(1, 0.85, 0.6)
 const MUTED_COLOR: Color = Color(1, 1, 1, 0.7)
@@ -69,7 +75,7 @@ func _init(height_px: float = 0.0) -> void:
 	add_child(column)
 
 	var header: Control = Control.new()
-	header.custom_minimum_size = Vector2(0.0, 72.0)
+	header.custom_minimum_size = Vector2(0.0, TOUCH_MIN_PX)
 	column.add_child(header)
 	_title = Label.new()
 	_title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -83,13 +89,13 @@ func _init(height_px: float = 0.0) -> void:
 	_title.add_theme_constant_override("shadow_offset_x", 0)
 	_title.add_theme_constant_override("shadow_offset_y", 3)
 	# Não cobre o X.
-	_title.offset_left = 76.0
-	_title.offset_right = -76.0
+	_title.offset_left = TOUCH_MIN_PX + 4.0
+	_title.offset_right = -(TOUCH_MIN_PX + 4.0)
 	header.add_child(_title)
 	var close: Button = make_close_button()
 	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.offset_left = -72.0
-	close.offset_bottom = 72.0
+	close.offset_left = -TOUCH_MIN_PX
+	close.offset_bottom = TOUCH_MIN_PX
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
 	column.add_child(make_divider())
@@ -151,7 +157,7 @@ static func icon_texture(file_name: String, size_px: int) -> Texture2D:
 static var _icon_cache: Dictionary[String, Texture2D] = {}
 
 
-## Botão de fechar (72×72 px) com o X vermelho em pixel art (`icon_close.png`, gerado por
+## Botão de fechar ([constant TOUCH_MIN_PX] px de lado) com o X vermelho em pixel art (`icon_close.png`, gerado por
 ## `tools/ui/make_pixel_ui.gd`). A fonte pixel art não tem o caractere "✕" (o botão aparecia vazio).
 static func make_close_button() -> Button:
 	var button: Button = make_button("")
@@ -168,7 +174,7 @@ static func style_close_button(button: Button) -> void:
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	button.add_theme_constant_override("icon_max_width", 40)
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	button.custom_minimum_size = Vector2(72.0, 72.0)
+	button.custom_minimum_size = Vector2(TOUCH_MIN_PX, TOUCH_MIN_PX)
 
 
 ## Texto de conteúdo (quebra linha se não couber).
@@ -209,6 +215,17 @@ static func make_scroll() -> ScrollContainer:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = SCROLL_DEADZONE_PX
 	return scroll
+
+
+## Botão dentro de um HFlowContainer (filtros do Mercado, abas do chat): largura = texto + ícone + margens do estilo
+## de botão (24 px de cada lado) + [param extra_px]. Sem isto o Godot não conta o texto com corte/"…" ligado (sobrava só o ícone) e, com o estilo de aba
+## (6 px de margem), as letras encostavam na moldura. A largura é medida quando o botão entra na árvore (antes o tema
+## não está resolvido); texto que muda depois não remede.
+static func fit_text_width(button: Button, extra_px: float = 0.0) -> void:
+	button.clip_text = false
+	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	button.ready.connect(func() -> void:
+		button.custom_minimum_size.x = button.get_minimum_size().x + extra_px, CONNECT_ONE_SHOT)
 
 
 ## Botão de aba (linha de abas: Ranking, Loja, Chat...). Marcar a escolhida com [method mark_tab].

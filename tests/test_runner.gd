@@ -43,6 +43,16 @@ func _initialize() -> void:
 		if not (finished is bool and finished == true):
 			_fail("%s não terminou (erro de execução? veja acima)" % test_name)
 		print("%s %s" % ["ok    " if _failed == before else "FALHOU", test_name])
+	# Testes que precisam de quadros (layout dos Containers só assenta depois de 1–2 quadros).
+	_run_async_tests()
+
+
+func _run_async_tests() -> void:
+	var before: int = _failed
+	var finished: bool = await _test_ui_layout()
+	if not finished:
+		_fail("_test_ui_layout não terminou (erro de execução? veja acima)")
+	print("%s %s" % ["ok    " if _failed == before else "FALHOU", "_test_ui_layout"])
 	print("Resultado: %d conferências ok, %d falharam" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -240,3 +250,72 @@ func _test_combat_feel() -> bool:
 	_check(CombatFeedback.damage_trauma(false, true, false, true, 0.0) == CombatFeedback.TRAUMA_BOSS_HIT_ME, "chefe treme grande")
 	_check(CombatFeedback.freeze_seconds(false, true, false, false) == 0.0, "apanhar normal não pausa meu boneco")
 	return true
+
+
+
+## Telas onde a HUD é conferida ([CLI-08]): tamanho do espaço de UI que cada aparelho recebe (referência 720 de
+## largura, aspect "expand"): celular comprido 9:20, celular 9:16 e tablet 10:16 com a escala do [UiScale] (0,7).
+const UI_SIZES: Array[Vector2i] = [Vector2i(720, 1600), Vector2i(720, 1280), Vector2i(1143, 1829)]
+
+
+## Interface no celular ([CLI-08]): a HUD e cada janela do menu, nos tamanhos de [constant UI_SIZES]. Todo botão e
+## campo de texto à vista tem pelo menos [constant PixelMenuPanel.TOUCH_MIN_PX] no menor lado e fica dentro da tela
+## (o que está dentro de lista rolável pode passar da lista, não da tela). O "voltar" do Android fecha a janela
+## aberta e, sem nada aberto, abre o "Sair do jogo?".
+func _test_ui_layout() -> bool:
+	var hud_scene: PackedScene = load("res://scenes/ui/hud.tscn") as PackedScene
+	for ui_size: Vector2i in UI_SIZES:
+		var viewport: SubViewport = SubViewport.new()
+		viewport.size = ui_size
+		root.add_child(viewport)
+		var hud: Hud = hud_scene.instantiate() as Hud
+		viewport.add_child(hud)
+		await process_frame
+		await process_frame
+		_check_ui_controls(hud, ui_size, "HUD")
+		for panel: PanelContainer in hud._all_panels():
+			hud._open_panel(panel)
+			# Espera a entrada da janela (cresce até o tamanho final, [UiFx.pop_in]).
+			await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
+			_check_ui_controls(hud, ui_size, _panel_label(panel))
+		hud._open_panel(null)
+		await process_frame
+		hud.handle_back()
+		_check(hud._quit_panel.visible, "voltar sem nada aberto abre \"Sair do jogo?\" (%s)" % ui_size)
+		hud.handle_back()
+		_check(not hud.is_any_panel_open(), "voltar fecha a janela aberta (%s)" % ui_size)
+		viewport.free()
+	return true
+
+
+func _check_ui_controls(hud: Hud, ui_size: Vector2i, where: String) -> void:
+	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(ui_size)).grow(1.0)
+	for node: Node in hud.find_children("*", "Control", true, false):
+		var control: Control = node as Control
+		if not control.is_visible_in_tree():
+			continue
+		if not (control is BaseButton or control is LineEdit):
+			continue
+		var rect: Rect2 = control.get_global_rect()
+		var label: String = "%s em %s: %s" % [where, ui_size, hud.get_path_to(control)]
+		_check(minf(rect.size.x, rect.size.y) >= PixelMenuPanel.TOUCH_MIN_PX - 0.5,
+			"botão pequeno demais (%.0f×%.0f px): %s" % [rect.size.x, rect.size.y, label])
+		if not _inside_scroll(control):
+			_check(screen.encloses(rect), "fora da tela (%s): %s" % [rect, label])
+
+
+## Nome legível da janela: a classe do script (RankingPanel...) ou o nome do nó.
+func _panel_label(panel: PanelContainer) -> String:
+	var script: Script = panel.get_script() as Script
+	if script != null and script.get_global_name() != &"":
+		return String(script.get_global_name())
+	return String(panel.name)
+
+
+func _inside_scroll(control: Control) -> bool:
+	var parent: Node = control.get_parent()
+	while parent != null:
+		if parent is ScrollContainer:
+			return true
+		parent = parent.get_parent()
+	return false

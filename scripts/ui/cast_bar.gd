@@ -69,10 +69,16 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## Quadro pixel art do ícone e da barra (feito uma vez; antes era criado a cada quadro desenhado).
+static var _frame_box: StyleBoxTexture = null
+
+
 func _draw() -> void:
-	var box: StyleBoxTexture = StyleBoxTexture.new()
-	box.texture = FRAME
-	box.set_texture_margin_all(FRAME_MARGIN)
+	if _frame_box == null:
+		_frame_box = StyleBoxTexture.new()
+		_frame_box.texture = FRAME
+		_frame_box.set_texture_margin_all(FRAME_MARGIN)
+	var box: StyleBoxTexture = _frame_box
 	# Ícone num quadro quadrado à esquerda.
 	var icon_rect: Rect2 = Rect2(Vector2.ZERO, Vector2(size.y, size.y))
 	draw_style_box(box, icon_rect)

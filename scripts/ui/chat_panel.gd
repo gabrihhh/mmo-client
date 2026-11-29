@@ -77,8 +77,10 @@ func _ready() -> void:
 	top.add_child(tabs)
 	for tab: String in TABS:
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(TAB_TITLES[tab]), TAB_ICONS[tab], 32)
-		button.custom_minimum_size = Vector2(0.0, 60.0)
-		button.add_theme_font_size_override("font_size", 24)
+		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
+		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+		# No HFlowContainer: largura do texto + folga (antes sobrava só o ícone com o texto escondido).
+		PixelMenuPanel.fit_text_width(button)
 		button.pressed.connect(_set_tab.bind(tab))
 		tabs.add_child(button)
 		_tab_buttons[tab] = button
@@ -88,7 +90,7 @@ func _ready() -> void:
 	top.add_child(close)
 
 	_notice = Label.new()
-	_notice.add_theme_font_size_override("font_size", 20)
+	_notice.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_notice.add_theme_color_override("font_color", Color(1.0, 0.5, 0.45))
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_notice)
@@ -97,7 +99,7 @@ func _ready() -> void:
 	_to_field.theme_type_variation = &"PixelLineEdit"
 	_to_field.placeholder_text = "Para: nome do jogador"
 	_to_field.max_length = 16
-	_to_field.custom_minimum_size = Vector2(0.0, 72.0)
+	_to_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(_to_field)
 
 	var input: HBoxContainer = HBoxContainer.new()
@@ -107,12 +109,12 @@ func _ready() -> void:
 	_text_field.theme_type_variation = &"PixelLineEdit"
 	_text_field.placeholder_text = "Mensagem…"
 	_text_field.max_length = MAX_LENGTH
-	_text_field.custom_minimum_size = Vector2(0.0, 80.0)
+	_text_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_text_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text_field.text_submitted.connect(func(_text: String) -> void: _send())
 	input.add_child(_text_field)
 	var send: Button = PixelMenuPanel.make_button("Enviar")
-	send.custom_minimum_size = Vector2(160.0, 80.0)
+	send.custom_minimum_size = Vector2(160.0, PixelMenuPanel.TOUCH_MIN_PX)
 	send.pressed.connect(_send)
 	input.add_child(send)
 

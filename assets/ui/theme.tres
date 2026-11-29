@@ -353,6 +353,7 @@ PixelButton/styles/pressed = SubResource("PixelButton_pressed")
 PixelButton/styles/disabled = SubResource("PixelButton_disabled")
 PixelButton/styles/focus = SubResource("Button_focus")
 PixelLineEdit/base_type = &"LineEdit"
+PixelLineEdit/font_sizes/font_size = 28
 PixelLineEdit/styles/normal = SubResource("PixelLineEdit_normal")
 PixelLineEdit/styles/focus = SubResource("PixelLineEdit_focus")
 PixelLineEdit/styles/read_only = SubResource("PixelLineEdit_normal")

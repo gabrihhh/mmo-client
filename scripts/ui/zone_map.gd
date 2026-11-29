@@ -96,7 +96,7 @@ func _ready() -> void:
 	_reset_button.text = "Redefinir"
 	_reset_button.theme_type_variation = &"PixelButton"
 	_reset_button.add_theme_font_size_override("font_size", 24)
-	_reset_button.custom_minimum_size = Vector2(170.0, 64.0)
+	_reset_button.custom_minimum_size = Vector2(170.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_reset_button.focus_mode = Control.FOCUS_NONE
 	_reset_button.pressed.connect(reset_view)
 	add_child(_reset_button)
@@ -203,8 +203,17 @@ func _clamp_pan() -> void:
 	_pan = _pan.clamp(-half, half)
 
 
-func _process(_delta: float) -> void:
-	if is_visible_in_tree():
+## Redesenhos por segundo com o mapa aberto (posições mudam devagar nessa escala; 60/s era desperdício, [CLI-08]).
+const REDRAW_HZ: float = 10.0
+var _redraw_wait: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_redraw_wait -= delta
+	if _redraw_wait <= 0.0:
+		_redraw_wait = 1.0 / REDRAW_HZ
 		queue_redraw()
 
 

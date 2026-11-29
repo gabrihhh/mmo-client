@@ -38,13 +38,20 @@ var _loader: SkeletonLoader = null
 func _init() -> void:
 	super(HEIGHT_PX)
 	set_title("Coliseu")
+	# Conteúdo numa lista rolável: com os botões no tamanho mínimo de toque (88 px, [CLI-08]) não cabia na tela 9:16.
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
+	body.add_child(scroll)
+	var content: VBoxContainer = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 16)
+	scroll.add_child(content)
 	_status = PixelMenuPanel.make_label("", DIM_COLOR)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_status)
+	content.add_child(_status)
 	# Até o estado chegar: esqueleto no lugar das linhas de ranking/fila (sem resposta: "Tentar de novo").
 	_loader = SkeletonLoader.new(SkeletonLoader.Layout.KEY_VALUE, 2)
 	_loader.retry_pressed.connect(open_requested.emit)
-	body.add_child(_loader)
+	content.add_child(_loader)
 	var modes: HBoxContainer = HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 12)
 	for mode: String in ColosseumData.MODES:
@@ -52,25 +59,25 @@ func _init() -> void:
 		button.pressed.connect(_set_mode.bind(mode))
 		modes.add_child(button)
 		_mode_buttons[mode] = button
-	body.add_child(modes)
-	body.add_child(PixelMenuPanel.make_label("Build (toque para trocar o conjunto):", DIM_COLOR))
+	content.add_child(modes)
+	content.add_child(PixelMenuPanel.make_label("Build (toque para trocar o conjunto):", DIM_COLOR))
 	for slot: String in ColosseumData.SLOTS:
 		var button: Button = PixelMenuPanel.make_button("", true)
 		button.pressed.connect(_next_set.bind(slot))
-		body.add_child(button)
+		content.add_child(button)
 		_slot_buttons[slot] = button
 	_role = PixelMenuPanel.make_label("", GOLD_COLOR)
 	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_role)
+	content.add_child(_role)
 	_queue_button = PixelMenuPanel.make_button("Entrar na fila")
 	# Entrar/sair da fila vai ao servidor: toque duplo entraria e sairia na hora.
 	UiFx.guard(_queue_button)
 	_queue_button.pressed.connect(_on_queue_pressed)
-	body.add_child(_queue_button)
+	content.add_child(_queue_button)
 	_message = PixelMenuPanel.make_label("", OK_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	body.add_child(_message)
-	body.add_child(PixelMenuPanel.make_label("Entre na fila nas pedras da praça. Na arena todos ficam no nível 20 com os itens +0 da build; nada dos seus itens é usado nem perdido.", DIM_COLOR))
+	content.add_child(_message)
+	content.add_child(PixelMenuPanel.make_label("Entre na fila nas pedras da praça. Na arena todos ficam no nível 20 com os itens +0 da build; nada dos seus itens é usado nem perdido.", DIM_COLOR))
 	_refresh()
 	visibility_changed.connect(func() -> void:
 		if visible:

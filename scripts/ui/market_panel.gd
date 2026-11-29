@@ -85,7 +85,7 @@ func _ready() -> void:
 	add_child(column)
 
 	var header: Control = Control.new()
-	header.custom_minimum_size = Vector2(0.0, 72.0)
+	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
 	var title: Label = _label("Mercado", 44, Color.WHITE)
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -94,8 +94,8 @@ func _ready() -> void:
 	header.add_child(title)
 	var close: Button = PixelMenuPanel.make_close_button()
 	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.offset_left = -72.0
-	close.offset_bottom = 72.0
+	close.offset_left = -PixelMenuPanel.TOUCH_MIN_PX
+	close.offset_bottom = PixelMenuPanel.TOUCH_MIN_PX
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
 
@@ -116,7 +116,7 @@ func _ready() -> void:
 	column.add_child(tabs)
 	for tab: String in ["buy", "sell", "mine"]:
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(TAB_TITLES[tab]), TAB_ICONS[tab], 36)
-		button.custom_minimum_size = Vector2(0.0, 68.0)
+		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 26)
 		button.pressed.connect(_set_tab.bind(tab))
@@ -133,7 +133,7 @@ func _ready() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_message)
 	var back: Button = PixelMenuPanel.make_button("Voltar")
-	back.custom_minimum_size = Vector2(0.0, 84.0)
+	back.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	back.pressed.connect(close_pressed.emit)
 	column.add_child(back)
 	_set_tab("buy")
@@ -150,12 +150,12 @@ func _build_buy() -> Control:
 	_search.theme_type_variation = &"PixelLineEdit"
 	_search.placeholder_text = "Buscar item ou conjunto…"
 	_search.max_length = 40
-	_search.custom_minimum_size = Vector2(0.0, 72.0)
+	_search.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.text_submitted.connect(func(_t: String) -> void: _do_search())
 	search_row.add_child(_search)
 	var go: Button = PixelMenuPanel.make_button("Buscar")
-	go.custom_minimum_size = Vector2(150.0, 72.0)
+	go.custom_minimum_size = Vector2(150.0, PixelMenuPanel.TOUCH_MIN_PX)
 	go.pressed.connect(_do_search)
 	search_row.add_child(go)
 	var filters: HFlowContainer = HFlowContainer.new()
@@ -164,8 +164,10 @@ func _build_buy() -> Control:
 	box.add_child(filters)
 	for slot: String in SLOT_FILTERS:
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(SLOT_FILTERS[slot]), SLOT_ICONS[slot], 32)
-		button.custom_minimum_size = Vector2(0.0, 56.0)
-		button.add_theme_font_size_override("font_size", 22)
+		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
+		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+		# No HFlowContainer: largura do texto + folga (antes sobrava só o ícone com o texto escondido).
+		PixelMenuPanel.fit_text_width(button)
 		button.pressed.connect(func() -> void:
 			_slot = slot
 			_page = 0
@@ -174,8 +176,11 @@ func _build_buy() -> Control:
 		filters.add_child(button)
 		_slot_buttons[slot] = button
 	_sort_button = PixelMenuPanel.make_button("")
-	_sort_button.custom_minimum_size = Vector2(0.0, 56.0)
-	_sort_button.add_theme_font_size_override("font_size", 22)
+	_sort_button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
+	_sort_button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+	# Fica no mesmo HFlowContainer dos filtros: sem corte, para a largura acompanhar o texto (ver filtros acima).
+	_sort_button.clip_text = false
+	_sort_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_sort_button.pressed.connect(func() -> void:
 		_sort = "new" if _sort == "price" else "price"
 		_page = 0
@@ -189,7 +194,7 @@ func _build_buy() -> Control:
 	pager.add_theme_constant_override("separation", 8)
 	box.add_child(pager)
 	var prev: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "icon_arrow_left", 40)
-	prev.custom_minimum_size = Vector2(110.0, 60.0)
+	prev.custom_minimum_size = Vector2(110.0, PixelMenuPanel.TOUCH_MIN_PX)
 	prev.pressed.connect(func() -> void:
 		if _page > 0:
 			_page -= 1
@@ -200,7 +205,7 @@ func _build_buy() -> Control:
 	_page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pager.add_child(_page_label)
 	var next: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "icon_arrow_right", 40)
-	next.custom_minimum_size = Vector2(110.0, 60.0)
+	next.custom_minimum_size = Vector2(110.0, PixelMenuPanel.TOUCH_MIN_PX)
 	next.pressed.connect(func() -> void:
 		if _page + 1 < _pages:
 			_page += 1
@@ -228,7 +233,7 @@ func _build_sell() -> Control:
 	_price_field.placeholder_text = "Preço em moedas"
 	_price_field.max_length = 10
 	_price_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
-	_price_field.custom_minimum_size = Vector2(0.0, 72.0)
+	_price_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_price_field.text_changed.connect(func(text: String) -> void:
 		var digits: String = ""
 		for c: String in text:
@@ -242,7 +247,7 @@ func _build_sell() -> Control:
 	_fee_label = _label("", 22, GOLD_COLOR)
 	box.add_child(_fee_label)
 	_sell_button = PixelMenuPanel.make_button("Anunciar")
-	_sell_button.custom_minimum_size = Vector2(0.0, 84.0)
+	_sell_button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_sell_button.pressed.connect(func() -> void:
 		if not _sell_uid.is_empty() and _price() > 0:
 			sell_requested.emit(_sell_uid, _price())
@@ -362,7 +367,7 @@ func _refresh_buy_list() -> void:
 	for listing: MarketListing in _page_listings:
 		var subtitle: String = "%s · vence em %s" % [listing.seller_name, _duration(listing.expires_in)]
 		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Confirmar?" if _confirm_id == listing.id else _fmt(listing.price)), "icon_coin", 32)
-		button.custom_minimum_size = Vector2(220.0, 72.0)
+		button.custom_minimum_size = Vector2(220.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.disabled = _gold < listing.price or listing.seller_name == Network.instance.username
 		if _confirm_id == listing.id:
 			# Nasce no lugar do preço: o 2º toque de um toque duplo não pode confirmar a compra.
@@ -439,7 +444,7 @@ func _refresh_mine() -> void:
 			_:
 				subtitle = "Vendido por %s moedas para %s" % [_fmt(listing.price), listing.buyer_name]
 		if button != null:
-			button.custom_minimum_size = Vector2(200.0, 72.0)
+			button.custom_minimum_size = Vector2(200.0, PixelMenuPanel.TOUCH_MIN_PX)
 			button.pressed.connect(cancel_requested.emit.bind(listing.id))
 		_mine_list.add_child(_row(listing.item, subtitle, button))
 

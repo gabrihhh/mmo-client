@@ -23,4 +23,6 @@ func _ready() -> void:
 		var network: Network = Network.new()
 		network.name = "Network"
 		get_tree().root.add_child.call_deferred(network)
+	# Interface no tamanho certo para a tela física (tablet: menor; [UiScale], [CLI-08]).
+	UiScale.apply(get_tree().root)
 	get_tree().change_scene_to_file.call_deferred(LOGIN_SCENE)

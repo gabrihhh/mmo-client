@@ -129,7 +129,7 @@ func _make_tab_row(ids: Array[String]) -> HBoxContainer:
 	for id: String in ids:
 		var button: Button = PixelMenuPanel.make_tab(_TABS[id])
 		button.add_theme_font_size_override("font_size", TAB_FONT_PX)
-		button.custom_minimum_size = Vector2(0.0, 72.0)
+		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.pressed.connect(_set_tab.bind(id))
 		row.add_child(button)
 		_tab_buttons[id] = button

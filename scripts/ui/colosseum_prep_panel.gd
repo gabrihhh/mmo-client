@@ -56,14 +56,14 @@ func _init() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title)
 	var hide: Button = PixelMenuPanel.make_button("Esconder")
-	hide.custom_minimum_size = Vector2(200.0, 72.0)
+	hide.custom_minimum_size = Vector2(200.0, PixelMenuPanel.TOUCH_MIN_PX)
 	hide.pressed.connect(hide_pressed.emit)
 	header.add_child(hide)
 	var amount: HBoxContainer = HBoxContainer.new()
 	amount.add_theme_constant_override("separation", 10)
 	column.add_child(amount)
 	var minus: Button = _small_button("-")
-	minus.custom_minimum_size = Vector2(88.0, 72.0)
+	minus.custom_minimum_size = Vector2(PixelMenuPanel.TOUCH_MIN_PX, PixelMenuPanel.TOUCH_MIN_PX)
 	minus.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	minus.pressed.connect(_change_count.bind(-1))
 	amount.add_child(minus)
@@ -72,12 +72,12 @@ func _init() -> void:
 	_count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	amount.add_child(_count_label)
 	var plus: Button = _small_button("+")
-	plus.custom_minimum_size = Vector2(88.0, 72.0)
+	plus.custom_minimum_size = Vector2(PixelMenuPanel.TOUCH_MIN_PX, PixelMenuPanel.TOUCH_MIN_PX)
 	plus.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	plus.pressed.connect(_change_count.bind(1))
 	amount.add_child(plus)
 	var max_button: Button = _small_button("Máx")
-	max_button.custom_minimum_size = Vector2(120.0, 72.0)
+	max_button.custom_minimum_size = Vector2(120.0, PixelMenuPanel.TOUCH_MIN_PX)
 	max_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	max_button.pressed.connect(_change_count.bind(PREP_CHOICES))
 	amount.add_child(max_button)
@@ -184,6 +184,6 @@ static func _attrs_text(piece: ColosseumData.Piece) -> String:
 ## Botão de lista mais baixo que o do Menu (cabe mais na tela).
 static func _small_button(text: String) -> Button:
 	var button: Button = PixelMenuPanel.make_button(text, true)
-	button.custom_minimum_size = Vector2(0.0, 72.0)
+	button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	button.add_theme_font_size_override("font_size", 28)
 	return button

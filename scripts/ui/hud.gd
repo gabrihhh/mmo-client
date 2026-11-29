@@ -188,10 +188,18 @@ var _perf_buttons: Dictionary[bool, Button] = {}
 var _shake_buttons: Dictionary[float, Button] = {}
 ## Lista rolável das opções da Configuração ([method _settings_rows]).
 var _settings_rows_box: VBoxContainer = null
+## "Sair do jogo?" Sim/Não, aberto pelo botão voltar do Android com nada aberto ([method handle_back]).
+var _quit_panel: PixelMenuPanel = null
+## Último (vida, máxima, escudo) mostrado: [method set_health] ignora snapshot repetido.
+var _last_health: Vector3 = Vector3(-1.0, -1.0, -1.0)
+## Último (nível, XP, XP do próximo) mostrado: [method set_experience] ignora snapshot repetido.
+var _last_experience: Vector3 = Vector3(-1.0, -1.0, -1.0)
 ## Altura (px da tela de referência) da lista de opções da Configuração; o resto rola.
 const _SETTINGS_ROWS_HEIGHT: float = 560.0
 var _flash_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
+## Margens laterais (offset_left, offset_right) da cena dos mesmos nós: a área segura dos lados soma a elas.
+var _side_base: Dictionary[Control, Vector2] = {}
 @onready var _menu_panel: PanelContainer = %MenuPanel
 ## Fundo escurecido atrás dos painéis do menu: bloqueia toques no jogo e, tocado, fecha o menu.
 @onready var _menu_dimmer: Panel = %MenuDimmer
@@ -310,6 +318,8 @@ func _ready() -> void:
 			var card: TouchActionButton = child
 			_cards.append(card)
 	_set_bar_color(_health_bar, Color(0.8, 0.22, 0.22))
+	# O escudo é desenhado pelo tamanho da barra: mudou o tamanho, redesenha no próximo snapshot.
+	_health_bar.resized.connect(func() -> void: _last_health = Vector3(-1.0, -1.0, -1.0))
 	_set_bar_color(_mana_bar, Color(0.25, 0.45, 0.9))
 	_style_experience()
 
@@ -366,6 +376,8 @@ func _setup_safe_margins() -> void:
 		_top_base[node] = Vector2(node.offset_top, node.offset_bottom)
 	for node: Control in [_controls_frame, _cast_bar_node]:
 		_bottom_base[node] = Vector2(node.offset_top, node.offset_bottom)
+	for node: Control in [_vitals_frame, _xp_row, _status_label, _toast, _controls_frame, _cast_bar_node]:
+		_side_base[node] = Vector2(node.offset_left, node.offset_right)
 	get_viewport().size_changed.connect(_apply_safe_margins)
 	_apply_safe_margins()
 
@@ -383,6 +395,11 @@ func _apply_safe_margins() -> void:
 	for node: Control in _bottom_base:
 		node.offset_top = _bottom_base[node].x + bottom_shift
 		node.offset_bottom = _bottom_base[node].y + bottom_shift
+	# Lados (cantos muito arredondados, câmera na lateral): afasta só o que o sistema reservar.
+	var sides: Vector2 = _safe_side_insets()
+	for node: Control in _side_base:
+		node.offset_left = _side_base[node].x + sides.x
+		node.offset_right = _side_base[node].y - sides.y
 	if _blacksmith_button != null:
 		_place_blacksmith_button()
 	if _storage_button != null:
@@ -411,6 +428,21 @@ func _safe_insets() -> Vector2:
 	var bottom_px: float = maxf(0.0, float(window_position.y + window_size.y - safe.end.y))
 	var scale_factor: float = get_viewport().get_visible_rect().size.y / float(window_size.y)
 	return Vector2(minf(top_px * scale_factor, MAX_SAFE_INSET), minf(bottom_px * scale_factor, MAX_SAFE_INSET))
+
+
+## Quanto o sistema reserva à esquerda (x) e à direita (y), em px do espaço de referência (só no celular; no PC, 0).
+func _safe_side_insets() -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var window_size: Vector2i = DisplayServer.window_get_size()
+	if window_size.x <= 0:
+		return Vector2.ZERO
+	var window_position: Vector2i = DisplayServer.window_get_position()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var left_px: float = maxf(0.0, float(safe.position.x - window_position.x))
+	var right_px: float = maxf(0.0, float(window_position.x + window_size.x - safe.end.x))
+	var scale_factor: float = get_viewport().get_visible_rect().size.x / float(window_size.x)
+	return Vector2(minf(left_px * scale_factor, MAX_SAFE_INSET), minf(right_px * scale_factor, MAX_SAFE_INSET))
 
 
 ## Altura (0 = topo, 1 = base da tela) do meio do espaço livre entre a moldura de vida/mana (com a linha de XP
@@ -495,6 +527,11 @@ func _on_item_destroy(item: InventoryState.Item) -> void:
 ## Atualiza a barra de vida (valores absolutos). [param shield] = escudo ativo: sobrevida azul-clara logo depois da
 ## vida, sem a barra crescer (com vida cheia cobre o fim dela), e "+N" no número ([JOGO-06]).
 func set_health(current: float, maximum: float, shield: float = 0.0) -> void:
+	# A cada snapshot (20/s): nada mudou, nada a fazer ([CLI-08]).
+	var key: Vector3 = Vector3(current, maximum, shield)
+	if key == _last_health:
+		return
+	_last_health = key
 	_set_bar(_health_bar, _health_label, current, maximum)
 	if _shield_fill == null:
 		_shield_fill = ColorRect.new()
@@ -520,6 +557,10 @@ func set_mana(current: float, maximum: float) -> void:
 ## Atualiza a linha de XP e o quadrado do nível ([JOGO-12]): [param xp] juntada dentro do [param level] de
 ## [param xp_next] que ele pede (0 = linha cheia; hoje não acontece: sem nível máximo). Valores prontos do servidor.
 func set_experience(level: int, xp: float, xp_next: float) -> void:
+	var key: Vector3 = Vector3(float(level), xp, xp_next)
+	if key == _last_experience:
+		return
+	_last_experience = key
 	_level_label.text = LevelText.short(level)
 	if xp_next <= 0.0:
 		_xp_bar.max_value = 1.0
@@ -630,6 +671,7 @@ func _build_social_panels() -> void:
 	_build_social_settings()
 	_build_perf_setting()
 	_build_combat_feel_settings()
+	_build_back_button()
 	_build_blacksmith_ui()
 	_build_storage_ui()
 	_build_market_ui()
@@ -759,7 +801,7 @@ func _build_chat_ui() -> void:
 	_chat_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chat_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_chat_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_chat_badge.add_theme_font_size_override("font_size", 20)
+	_chat_badge.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_chat_badge.add_theme_color_override("font_color", Color.WHITE)
 	var badge_style: StyleBoxFlat = StyleBoxFlat.new()
 	badge_style.bg_color = Color(0.85, 0.15, 0.12)
@@ -775,7 +817,7 @@ func _build_chat_ui() -> void:
 	root.move_child(_chat_button, _menu_dimmer.get_index())
 	_chat_feed = Label.new()
 	_chat_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chat_feed.add_theme_font_size_override("font_size", 22)
+	_chat_feed.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_chat_feed.add_theme_constant_override("outline_size", 8)
 	_chat_feed.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_chat_feed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1143,7 +1185,7 @@ func _build_colosseum_ui() -> void:
 	_queue_chip.offset_top = 270.0
 	_queue_chip.offset_left = -170.0
 	_queue_chip.offset_right = 170.0
-	_queue_chip.add_theme_font_size_override("font_size", 22)
+	_queue_chip.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_queue_chip.modulate = Color(1, 1, 1, 0.9)
 	_queue_chip.visible = false
 	_queue_chip.pressed.connect(_open_panel.bind(_colosseum_panel))
@@ -1779,9 +1821,61 @@ func _on_player_option(option_id: String) -> void:
 			_open_panel(_friends_panel)
 
 
+## Botão voltar do Android ([CLI-08]): o Godot fecha o app nele por padrão. Dentro do jogo ele passa a fechar o que
+## estiver aberto e, com nada aberto, pergunta "Sair do jogo?". Fora do jogo (login, escolha de personagem) volta o
+## padrão (fecha o app), restaurado em [method _exit_tree]. Não mexe no project.godot (fica preso no APK, [INFRA-08]).
+func _build_back_button() -> void:
+	get_tree().quit_on_go_back = false
+	_quit_panel = PixelMenuPanel.new()
+	_quit_panel.name = "QuitPanel"
+	_quit_panel.set_title("Sair do jogo?")
+	_quit_panel.close_pressed.connect(_open_panel.bind(null))
+	_quit_panel.back_button.visible = false
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var yes: Button = PixelMenuPanel.make_button("Sim")
+	var no: Button = PixelMenuPanel.make_button("Não")
+	for button: Button in [yes, no]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+	yes.pressed.connect(func() -> void: get_tree().quit())
+	no.pressed.connect(_open_panel.bind(null))
+	_quit_panel.body.add_child(row)
+	$Root.add_child(_quit_panel)
+
+
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back()
+
+
+## Voltar (Android): morto, nada (a tela de morte decide); janela aberta (inclui chat e "Sair do jogo?"), fecha;
+## nada aberto, pergunta "Sair do jogo?". Público para o teste ([CLI-12]).
+func handle_back() -> void:
+	if _death_screen != null and _death_screen.visible:
+		return
+	for panel: PanelContainer in _all_panels():
+		if panel != null and panel.visible:
+			_open_panel(null)
+			return
+	_open_panel(_quit_panel)
+
+
+## true se alguma janela do menu está aberta.
+func is_any_panel_open() -> bool:
+	for panel: PanelContainer in _all_panels():
+		if panel != null and panel.visible:
+			return true
+	return false
+
+
 ## Todos os painéis do menu (um aberto por vez).
 func _all_panels() -> Array[PanelContainer]:
-	return [_menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel]
+	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel]
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.
@@ -1829,10 +1923,18 @@ func _on_logout_pressed() -> void:
 	logout_requested.emit()
 
 
+## Barra + texto "atual / máximo". Chamado a cada snapshot (20/s): só mexe no que mudou (trocar o texto refaz o
+## layout do rótulo; [CLI-08]).
 func _set_bar(bar: ProgressBar, label: Label, current: float, maximum: float) -> void:
-	bar.max_value = maxf(1.0, maximum)
-	bar.value = clampf(current, 0.0, maximum)
-	label.text = "%d / %d" % [roundi(current), roundi(maximum)]
+	var max_value: float = maxf(1.0, maximum)
+	var value: float = clampf(current, 0.0, maximum)
+	if bar.max_value != max_value:
+		bar.max_value = max_value
+	if bar.value != value:
+		bar.value = value
+	var text: String = "%d / %d" % [roundi(current), roundi(maximum)]
+	if label.text != text:
+		label.text = text
 
 
 ## Cores da linha de XP (cinza/ciano, cantos retos) e do quadrado do nível (preto, número ciano).

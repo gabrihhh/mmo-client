@@ -63,7 +63,7 @@ func _ready() -> void:
 	add_child(column)
 
 	var header: Control = Control.new()
-	header.custom_minimum_size = Vector2(0.0, 72.0)
+	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
 	var title: Label = _label("Armazém", 44, Color.WHITE)
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -72,8 +72,8 @@ func _ready() -> void:
 	header.add_child(title)
 	var close: Button = PixelMenuPanel.make_close_button()
 	close.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	close.offset_left = -72.0
-	close.offset_bottom = 72.0
+	close.offset_left = -PixelMenuPanel.TOUCH_MIN_PX
+	close.offset_bottom = PixelMenuPanel.TOUCH_MIN_PX
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
 
@@ -167,7 +167,7 @@ func _refresh() -> void:
 		child.queue_free()
 	for i: int in range(tabs):
 		var tab: Button = PixelMenuPanel.make_button(str(i + 1))
-		tab.custom_minimum_size = Vector2(72.0, 64.0)
+		tab.custom_minimum_size = Vector2(PixelMenuPanel.TOUCH_MIN_PX, PixelMenuPanel.TOUCH_MIN_PX)
 		PixelMenuPanel.mark_tab(tab, i == _tab)
 		tab.pressed.connect(_open_tab.bind(i))
 		_tabs_row.add_child(tab)

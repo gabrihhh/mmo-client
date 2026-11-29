@@ -102,7 +102,7 @@ func _init() -> void:
 		var step: int = GOLD_STEPS[i]
 		var button: Button = PixelMenuPanel.make_button(("%+d" % step).replace("-", "−"))
 		button.mouse_filter = Control.MOUSE_FILTER_PASS
-		button.custom_minimum_size = Vector2(110.0, 80.0)
+		button.custom_minimum_size = Vector2(110.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.pressed.connect(_change_gold.bind(step))
 		gold_row.add_child(button)
 		# O número fica no meio: depois dos dois botões de tirar.
