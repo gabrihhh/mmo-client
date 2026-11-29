@@ -2,8 +2,8 @@ class_name Hud
 extends CanvasLayer
 ## HUD do jogo em retrato ([CLI-08]): vida/mana numa moldura pixel art (variação de tema `PixelFrame`) no topo;
 ## logo abaixo dela, a linha de XP (cinza, enchendo de ciano) com o quadrado do nível na ponta direita ([JOGO-12]);
-## embaixo, outra moldura igual junta as 6 cartas e a linha joystick | ataque simples | menu,
-## com espaços iguais entre eles e nas bordas. O Menu (Inventário, Configuração, "Sair da conta", cada um com ícone
+## embaixo, outra moldura igual junta as 6 cartas e a linha caixa do joystick (flutuante, [TouchJoystick]) | ataque simples | menu,
+## com a caixa ocupando o que sobra à esquerda. O Menu (Inventário, Configuração, "Sair da conta", cada um com ícone
 ## à esquerda) fecha pelo X no canto ou tocando fora dele (no fundo escurecido). Mapa ([CLI-11], [ZoneMap]): a zona
 ## inteira em pixel art, girada como a câmera, com você, monstros, bonecos/NPCs e jogadores ao vivo (tela inteira). Inventário ([CLI-10]), em tela
 ## inteira ([InventoryView]): o personagem em 3D com o que está vestido ([PaperDoll]), as moedas e a mochila em grade
