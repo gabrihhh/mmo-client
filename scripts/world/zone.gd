@@ -406,6 +406,8 @@ func _on_player_removed(player_id: String) -> void:
 ## Quantos NPCs no máximo nascem por snapshot (30 por segundo, [INFRA-12]): criar o boneco (modelo, esqueleto) custa;
 ## vários entrando juntos na vista (um acampamento) ficam espalhados em alguns quadros, sem engasgo.
 const _NPC_SPAWNS_PER_SNAPSHOT: int = 3
+## Quantos NPCs nascem por quadro enquanto a tela de entrada cobre ([ZoneLoadingScreen]): rápido, mas sem travar.
+const _NPC_SPAWNS_PER_LOADING_FRAME: int = 2
 
 
 ## Cria o nó dos NPCs que estão na área de interesse e ainda não têm nó ([INFRA-11]): o servidor manda os ~100 NPCs
@@ -447,6 +449,9 @@ func _process(delta: float) -> void:
 		_loading_screen = null
 		return
 	if _loading_screen.is_covering():
+		# Alguns por quadro (não todos de uma vez): no celular, criar muitos bonecos num quadro só travava a tela e a
+		# animação do carregamento parava.
+		_spawn_npcs_in_view(_NPC_SPAWNS_PER_LOADING_FRAME)
 		_loading_screen.update(_world_ready(), delta)
 
 
@@ -787,8 +792,9 @@ func _character_of(id: String) -> CharacterModel:
 ## A cada snapshot: barras de vida/mana/XP do jogador local e o aviso de morte.
 func _on_snapshot(_tick: int, _ack: int) -> void:
 	var network: Network = Network.instance
-	# Com a tela de entrada cobrindo, cria todos de uma vez (ninguém vê o engasgo); depois, aos poucos.
-	_spawn_npcs_in_view(-1 if _is_loading() else _NPC_SPAWNS_PER_SNAPSHOT)
+	# Com a tela de entrada cobrindo, quem cria é o _process (alguns por quadro); depois, aos poucos por snapshot.
+	if not _is_loading():
+		_spawn_npcs_in_view(_NPC_SPAWNS_PER_SNAPSHOT)
 	var own: PlayerState = network.get_player(network.player_id)
 	if own == null:
 		return
