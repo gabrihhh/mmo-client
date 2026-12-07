@@ -6,14 +6,14 @@
 
 - **Conjunto:** Atirador · **Slot:** Cabeça (pasta `head/`) · **Vida extra:** +0
 - **Descrição:** Capuz verde de caçador.
-- **No boneco:** assenta na cabeça pelo `head_item_offset`/`head_item_scale` da cena do personagem ([ART-03]).
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/head-ranger.tscn` | ×0,46, origem do modelo em (0; 0,22; 0) m | ✅ própria |
-| Feminino | `female/` (vazia) | — | 👻 **invisível de propósito** (o item existe, nada aparece no boneco; `ItemModels._INVISIBLE`) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/head-ranger.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/head-ranger.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

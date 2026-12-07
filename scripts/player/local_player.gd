@@ -18,8 +18,6 @@ extends Node3D
 ## Joystick de toque; atribuído pela zona ao criar o jogador. Pode ser null.
 var joystick: TouchJoystick = null
 
-## Cor da camisa do seu personagem (os outros são vermelhos).
-const SHIRT_COLOR: Color = Color(0.25, 0.5, 1.0)
 ## Divergência (m) acima da qual a correção é aplicada na hora, sem suavizar (teleporte, renascer). Abaixo disso o
 ## personagem DESLIZA até a posição certa ([member correction_smoothing]).
 ## > mudança (2026-11-20): era 2 m — um buraco de rede de ~1 s no Wi-Fi do celular passava disso e o personagem
@@ -129,7 +127,6 @@ func _ready() -> void:
 	add_child(_shield_bubble)
 	# Modelo do corpo escolhido por esta conta ([CharacterBodies]).
 	model = CharacterBodies.swap(model, Network.instance.body)
-	model.set_shirt_color(SHIRT_COLOR)
 
 
 ## Apanhei ([JOGO-30]): clarão no corpo, recuo na direção [param away] (do atacante para mim; zero = sem recuo),

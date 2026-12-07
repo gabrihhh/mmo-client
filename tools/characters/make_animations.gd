@@ -58,13 +58,15 @@ const FIRST_CLIP: String = "*"
 const WHOLE: float = -1.0
 ## Personagens: cena, biblioteca gerada e fontes ("glb" → {nome do clipe no .glb → [nome no jogo, início, fim]}).
 ## Se duas fontes dão o mesmo nome no jogo, vale a primeira.
+## Corpos voxel ([CRIA-08], [ART-03]): o .glb do voxel não tem animação; tudo vem de outros rigs e é reconvertido
+## ([method _bake]). A corrida vem dos corpos antigos do Meshy (tools/characters/animations/<corpo>_run.glb).
 const CHARACTERS: Array[Dictionary] = [
 	{
 		"body": "male",
 		"scene": "res://assets/characters/male/male_character.tscn",
 		"output": "res://assets/characters/male/male_animations.tres",
 		"sources": {
-			"res://assets/characters/male/male.glb": {"Running": ["run", 0.0, WHOLE]},
+			"res://tools/characters/animations/male_run.glb": {"Running": ["run", 0.0, WHOLE]},
 			"res://tools/characters/animations/male_idle.glb": {"Idle": ["idle", 0.0, WHOLE]},
 			"res://tools/characters/animations/male_idle_sword.glb": MESHY_IDLE_SWORD,
 			"res://tools/characters/animations/male_idle_staff.glb": MESHY_IDLE_STAFF,
@@ -83,46 +85,7 @@ const CHARACTERS: Array[Dictionary] = [
 		"scene": "res://assets/characters/female/female_character.tscn",
 		"output": "res://assets/characters/female/female_animations.tres",
 		"sources": {
-			"res://assets/characters/female/female.glb": {"Running": ["run", 0.0, WHOLE]},
-			"res://tools/characters/animations/female_idle.glb": {"Idle": ["idle", 0.0, WHOLE]},
-			"res://tools/characters/animations/female_idle_sword.glb": MESHY_IDLE_SWORD,
-			"res://tools/characters/animations/female_idle_staff.glb": MESHY_IDLE_STAFF,
-			"res://tools/characters/animations/female_attack2h.glb": MESHY_TWO_HANDED,
-			"res://tools/characters/animations/female_combat.glb": MESHY_ACTIONS,
-			"res://tools/characters/animations/mixamo_great_sword_slash.fbx": MIXAMO_GREAT_SWORD,
-			"res://tools/characters/animations/mixamo_rifle_run.fbx": MIXAMO_RIFLE_RUN,
-			"res://tools/characters/animations/mixamo_firing_rifle.fbx": MIXAMO_FIRING_RIFLE,
-			"res://tools/characters/animations/mixamo_rifle_idle.fbx": MIXAMO_RIFLE_IDLE,
-			"res://tools/characters/animations/mixamo_double_dagger_stab.fbx": MIXAMO_DAGGER_STAB,
-			"res://tools/characters/animations/mixamo_magic_heal.fbx": MIXAMO_MAGIC_HEAL,
-		},
-	},
-	# Corpos anime do VRoid ([ART-12]): sem animação própria; a corrida vem do corpo antigo (outro rig: reconvertida).
-	{
-		"body": "male",
-		"scene": "res://assets/characters/male_anime/male_character.tscn",
-		"output": "res://assets/characters/male_anime/male_animations.tres",
-		"sources": {
-			"res://assets/characters/male/male.glb": {"Running": ["run", 0.0, WHOLE]},
-			"res://tools/characters/animations/male_idle.glb": {"Idle": ["idle", 0.0, WHOLE]},
-			"res://tools/characters/animations/male_idle_sword.glb": MESHY_IDLE_SWORD,
-			"res://tools/characters/animations/male_idle_staff.glb": MESHY_IDLE_STAFF,
-			"res://tools/characters/animations/male_attack2h.glb": MESHY_TWO_HANDED,
-			"res://tools/characters/animations/male_combat.glb": MESHY_ACTIONS,
-			"res://tools/characters/animations/mixamo_great_sword_slash.fbx": MIXAMO_GREAT_SWORD,
-			"res://tools/characters/animations/mixamo_rifle_run.fbx": MIXAMO_RIFLE_RUN,
-			"res://tools/characters/animations/mixamo_firing_rifle.fbx": MIXAMO_FIRING_RIFLE,
-			"res://tools/characters/animations/mixamo_rifle_idle.fbx": MIXAMO_RIFLE_IDLE,
-			"res://tools/characters/animations/mixamo_double_dagger_stab.fbx": MIXAMO_DAGGER_STAB,
-			"res://tools/characters/animations/mixamo_magic_heal.fbx": MIXAMO_MAGIC_HEAL,
-		},
-	},
-	{
-		"body": "female",
-		"scene": "res://assets/characters/female_anime/female_character.tscn",
-		"output": "res://assets/characters/female_anime/female_animations.tres",
-		"sources": {
-			"res://assets/characters/female/female.glb": {"Running": ["run", 0.0, WHOLE]},
+			"res://tools/characters/animations/female_run.glb": {"Running": ["run", 0.0, WHOLE]},
 			"res://tools/characters/animations/female_idle.glb": {"Idle": ["idle", 0.0, WHOLE]},
 			"res://tools/characters/animations/female_idle_sword.glb": MESHY_IDLE_SWORD,
 			"res://tools/characters/animations/female_idle_staff.glb": MESHY_IDLE_STAFF,
@@ -137,8 +100,8 @@ const CHARACTERS: Array[Dictionary] = [
 		},
 	},
 	{
-		# Zumbi (monstro, [JOGO-13]): modelo do Meshy com rig da API. Anda arrastado: o "Walking" do próprio rig faz
-		# o papel de "run"; o resto vem das animações do masculino (reconvertidas para este esqueleto).
+		# Zumbi voxel (monstro, [JOGO-13]): anda arrastado com o "Walking" do zumbi antigo do Meshy no papel de "run";
+		# o resto vem das animações do masculino.
 		"body": "zombie",
 		"scene": "res://assets/characters/zombie/zombie_character.tscn",
 		"output": "res://assets/characters/zombie/zombie_animations.tres",
@@ -172,6 +135,8 @@ const HIPS: StringName = &"Hips"
 ## junta "mão" fica na base dos dedos (o antebraço vai até a palma) e a rotação dela só dobra os dedos; aplicada à
 ## mão deste rig (que começa no pulso) dobrava a mão inteira para trás.
 const KEEP_REST: Array[String] = ["LeftHand", "RightHand"]
+## Osso mais curto que isto (m) não tem direção para alinhar na reconversão ([method _bake]).
+const ZERO_BONE_M: float = 0.001
 ## Quadros por segundo da reconversão entre rigs ([method _bake]).
 const BAKE_FPS: float = 30.0
 ## Osso → filho que dá a direção dele (o "para onde aponta"). Osso fora da lista só recebe a rotação de corpo todo.
@@ -263,14 +228,17 @@ func _own_animations(glb_path: String, clips: Dictionary, target: Skeleton3D, ta
 		return result
 	var player: AnimationPlayer = players[0] as AnimationPlayer
 	var source_skeleton: Skeleton3D = skeletons[0] as Skeleton3D
-	# Diferença de repouso do quadril (fonte → alvo), em metros.
-	var hips_offset: Vector3 = Vector3.ZERO
+	# Repouso do quadril na fonte e no alvo (m): o quadril vai para a altura do alvo e o sobe-e-desce é proporcional
+	# (o voxel tem o quadril a 0,5 m; os rigs de origem, a ~1 m).
+	var source_rest: Vector3 = Vector3.ZERO
+	var target_rest: Vector3 = Vector3.ZERO
 	var source_hips: int = source_skeleton.find_bone(HIPS)
 	var target_hips: int = target.find_bone(HIPS)
 	if source_hips < 0:
 		push_warning("%s sem osso Hips: importar com o mapa de ossos (python3 tools/characters/animation_import.py)" % glb_path)
 	if source_hips >= 0 and target_hips >= 0:
-		hips_offset = target.get_bone_rest(target_hips).origin - source_skeleton.get_bone_rest(source_hips).origin
+		source_rest = source_skeleton.get_bone_rest(source_hips).origin
+		target_rest = target.get_bone_rest(target_hips).origin
 	for clip_name: String in clips:
 		var source_name: String = clip_name
 		if clip_name == FIRST_CLIP:
@@ -293,7 +261,7 @@ func _own_animations(glb_path: String, clips: Dictionary, target: Skeleton3D, ta
 				continue
 			anim.track_set_path(track, NodePath("%s:%s" % [target_path, bone]))
 			if bone == String(HIPS) and anim.track_get_type(track) == Animation.TYPE_POSITION_3D:
-				_keep_in_place(anim, track, hips_offset)
+				_keep_in_place(anim, track, source_rest, target_rest)
 		var game_name: String = String(spec[0])
 		if game_name not in FULL_BODY:
 			# Versão de corpo todo (parado) antes de dobrar o quadril na coluna (versão só de cima, andando).
@@ -308,17 +276,21 @@ func _own_animations(glb_path: String, clips: Dictionary, target: Skeleton3D, ta
 	return result
 
 
-## Tira o deslocamento em X/Z do quadril (mantém o sobe-e-desce) e soma [param offset] (repouso da fonte → alvo).
-func _keep_in_place(anim: Animation, track: int, offset: Vector3) -> void:
+## Tira o deslocamento em X/Z do quadril (mantém o sobe-e-desce) e leva o quadril do repouso da fonte
+## ([param source_rest], m) para o do alvo ([param target_rest]): o sobe-e-desce é multiplicado pela razão das alturas
+## do quadril (corpo mais baixo, como o voxel, abaixa menos em metros e não enterra as pernas no chão).
+func _keep_in_place(anim: Animation, track: int, source_rest: Vector3, target_rest: Vector3) -> void:
 	if anim.track_get_key_count(track) == 0:
 		return
+	var ratio: float = target_rest.y / source_rest.y if source_rest.y > 0.01 and target_rest.y > 0.01 else 1.0
 	var first: Vector3 = anim.track_get_key_value(track, 0)
 	var drift: float = 0.0
 	for key: int in range(anim.track_get_key_count(track)):
 		var value: Vector3 = anim.track_get_key_value(track, key)
 		drift = maxf(drift, Vector2(value.x - first.x, value.z - first.z).length())
-		anim.track_set_key_value(track, key, Vector3(first.x, value.y, first.z) + offset)
-	print("  quadril: deslocamento X/Z removido (máx %.3f m), ajuste de repouso %s" % [drift, offset])
+		var height: float = target_rest.y + (value.y - source_rest.y) * ratio
+		anim.track_set_key_value(track, key, Vector3(first.x - source_rest.x + target_rest.x, height, first.z - source_rest.z + target_rest.z))
+	print("  quadril: deslocamento X/Z removido (máx %.3f m), altura %.2f → %.2f m (×%.2f)" % [drift, source_rest.y, target_rest.y, ratio])
 
 
 ## Cópia de [param source] só com o trecho [param from]..[param to] s (to < 0 = até o fim), começando em 0. Põe uma
@@ -387,6 +359,11 @@ func _bake(anim: Animation, source: Skeleton3D, target: Skeleton3D) -> Animation
 			continue
 		var target_dir: Vector3 = target.get_bone_global_rest(target.find_bone(child_name)).origin - target.get_bone_global_rest(bone).origin
 		var source_dir: Vector3 = source.get_bone_global_rest(source.find_bone(child_name)).origin - source.get_bone_global_rest(source_bone).origin
+		# Osso de comprimento zero (no voxel a coluna toda nasce na cintura e o pescoço na base da cabeça): sem
+		# direção para alinhar, só recebe a rotação de corpo todo.
+		if target_dir.length() < ZERO_BONE_M or source_dir.length() < ZERO_BONE_M:
+			rest_fix[bone] = Quaternion.IDENTITY
+			continue
 		rest_fix[bone] = Quaternion(target_dir.normalized(), source_dir.normalized())
 
 	var result: Animation = Animation.new()

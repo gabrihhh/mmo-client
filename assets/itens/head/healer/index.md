@@ -6,14 +6,14 @@
 
 - **Conjunto:** Curandeiro · **Slot:** Cabeça (pasta `head/`) · **Vida extra:** +0
 - **Descrição:** Tiara dourada com véu branco.
-- **No boneco:** assenta na cabeça pelo `head_item_offset`/`head_item_scale` da cena do personagem ([ART-03]).
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/head-healer.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: fica onde foi modelada e segue a cabeça) |
-| Feminino | `female/head-healer.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: fica onde foi modelada e segue a cabeça) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/head-healer.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/head-healer.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

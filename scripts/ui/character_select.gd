@@ -111,7 +111,6 @@ func _add_character(body: String, x: float, turn_degrees: float) -> void:
 	model.position = Vector3(x, 0.0, 0.0)
 	model.rotation.y = deg_to_rad(turn_degrees)
 	_characters.add_child(model)
-	model.set_shirt_color(Color(0.85, 0.85, 0.85))
 	var state: PlayerState = PlayerState.new()
 	state.body = body
 	model.bind_look(state)

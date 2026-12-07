@@ -6,14 +6,14 @@
 
 - **Conjunto:** Cavaleiro · **Slot:** Pés (pasta `boot/`) · **Vida extra:** +40
 - **Descrição:** Botas de placas de aço.
-- **No boneco:** encaixe automático pelo pé de cada corpo ([ART-04]): a escala final no jogo depende do corpo.
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/boot-knight.tscn` | ×(0,39; 0,357; 0,356), origem do modelo em (0,01; 0,04; 0,08) m | ✅ própria |
-| Feminino | `female/boot-knight.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: os dois pés numa malha, entram sem esticar) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/boot-knight.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/boot-knight.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

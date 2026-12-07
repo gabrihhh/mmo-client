@@ -6,14 +6,14 @@
 
 - **Conjunto:** Mago · **Slot:** Pés (pasta `boot/`) · **Vida extra:** +0
 - **Descrição:** Sapatilhas de seda que dobram o espaço.
-- **No boneco:** encaixe automático pelo pé de cada corpo ([ART-04]): a escala final no jogo depende do corpo.
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/boot-mage.tscn` | ×(0,366; 0,35; 0,334), origem do modelo em (0,01; -0,05; 0,08) m | ✅ própria |
-| Feminino | `female/boot-mage.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: os dois pés numa malha, entram sem esticar) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/boot-mage.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/boot-mage.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

@@ -6,14 +6,14 @@
 
 - **Conjunto:** Cavaleiro · **Slot:** Arma (mão) (pasta `hand/`) · **Vida extra:** +0
 - **Descrição:** Espada reta de aço com guarda dourada. Bate pouco, mas segura a linha de frente.
-- **No boneco:** preso à mão direita; pegada e jeito de segurar em `ItemModels` ([ART-03]).
+- **No boneco:** arma voxel solta (origem na empunhadura), posta no punho direito a cada quadro ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/hand-knight.tscn` | ×1,05, origem do modelo em (0; 0,33; 0) m | ✅ própria |
-| Feminino | `female/hand-knight.tscn` | ×1,05, origem do modelo em (0; 0,33; 0) m | ⚠ cópia idêntica da masculina — falta a malha feita para este corpo |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/hand-knight.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/` (vazia) | usa a do corpo masculino (mesmo esqueleto voxel) |
 
 ## Habilidades
 

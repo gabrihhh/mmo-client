@@ -6,14 +6,14 @@
 
 - **Conjunto:** Atirador · **Slot:** Pés (pasta `boot/`) · **Vida extra:** +0
 - **Descrição:** Botas altas de couro para terreno difícil.
-- **No boneco:** encaixe automático pelo pé de cada corpo ([ART-04]): a escala final no jogo depende do corpo.
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/boot-ranger.tscn` | ×1, origem do modelo em (0; 0; 0) m | ✅ própria |
-| Feminino | `female/boot-ranger.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: os dois pés numa malha, entram sem esticar) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/boot-ranger.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/boot-ranger.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

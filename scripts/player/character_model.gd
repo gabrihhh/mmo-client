@@ -3,45 +3,21 @@ extends Node3D
 ## Personagem na tela ([ART-03]): esqueleto + malha, animação ([CharacterAnimator]) e itens vestidos ([EquipmentView]).
 ##
 ## Serve para qualquer modelo humanoide com os nomes de osso do perfil do Godot: o placeholder
-## (assets/placeholders/character.tscn, gerado por tools/placeholders/make_character.gd) e os modelos de verdade
-## (ex.: assets/characters/male/male_character.tscn). Cada cena diz onde estão o esqueleto e a malha e qual
-## biblioteca de animações usar. O modelo olha para +Z: quem usa gira 180° em Y (o personagem do jogo olha para −Z).
+## (assets/placeholders/character.tscn, gerado por tools/placeholders/make_character.gd) e os corpos voxel do jogo
+## ([CRIA-08]: assets/characters/<corpo>/<corpo>_character.tscn, masculino, feminino e zumbi). Cada cena diz onde
+## estão o esqueleto e a malha e qual biblioteca de animações usar. O modelo olha para +Z: quem usa gira 180° em Y
+## (o personagem do jogo olha para −Z). As peças vestidas voxel são malhas presas no mesmo esqueleto ([EquipmentView]).
 
 ## Biblioteca padrão (a do placeholder), usada quando a cena não define [member animations].
 const ANIMATIONS_PATH: String = "res://assets/placeholders/character_animations.tres"
-## Superfície da malha que é a camisa (a primeira cor gerada): o jogo pinta por cima.
-const SHIRT_SURFACE: int = 0
-
 ## Animações do personagem ("idle", "run", ações, "flinch"; [CharacterAnimator]). Vazio = as do placeholder.
 ## As trilhas apontam para o esqueleto pelo caminho [member skeleton_path].
 @export var animations: AnimationLibrary = null
-## Corpo deste modelo ("male"/"female", [CharacterBodies]): cada item usa a malha feita para ele ([ItemModels]).
+## Corpo deste modelo ("male"/"female"/"zombie", [CharacterBodies]): cada item usa a malha feita para ele ([ItemModels]).
 @export var body_id: String = Protocol.BODY_MALE
 ## Esqueleto, a partir desta raiz.
 @export var skeleton_path: NodePath = ^"Skeleton3D"
-## Malha do corpo, a partir desta raiz.
-@export var body_path: NodePath = ^"Skeleton3D/Body"
-## true: [method set_shirt_color] pinta a superfície da camisa (placeholder de cores sólidas). Em modelo com
-## textura fica false (pintar tingiria o corpo todo).
-@export var tint_shirt: bool = true
-## Item de segurar: ponto de pegada (m) a partir do início do osso da mão (pulso), medido como no osso do
-## placeholder (braço caído: −Y = para os dedos, +Z = para a frente). Mão maior → mais para baixo.
-@export var hand_item_offset: Vector3 = Vector3(0.0, -0.06, 0.02)
-## false: não desenha o item de cabeça (ainda não há chapéu feito para este modelo). O item continua vestido.
-@export var show_head_item: bool = true
-## Item de cabeça: onde assenta (m, a partir do início do osso da cabeça) e escala ([EquipmentView]).
-@export var head_item_offset: Vector3 = Vector3(0.0, 0.175, 0.0)
-@export var head_item_scale: float = 1.1
-## false: não desenha itens de peito e pés neste corpo (ex.: placeholder sem medidas). O item continua vestido.
-@export var show_body_items: bool = true
-## Item de peito (túnica, peitoral): caixa (m) do TRONCO deste corpo que o item deve cobrir, a partir do início do
-## osso "Chest" e com os eixos do personagem (+Y cima, +Z frente): largura dos ombros, da cintura ao topo dos
-## ombros, das costas ao peito, com folga. Medida com tools/placeholders/measure_body.gd. O item é encaixado nela
-## sozinho ([EquipmentView], [ART-02]): largura e profundidade esticadas para cobrir o tronco, topo na gola.
-@export var chest_fit_box: AABB = AABB(Vector3(-0.27, -0.28, -0.165), Vector3(0.54, 0.58, 0.41))
-
 @onready var skeleton: Skeleton3D = get_node(skeleton_path) as Skeleton3D
-@onready var _body: MeshInstance3D = get_node(body_path) as MeshInstance3D
 
 var _animator: CharacterAnimator = null
 var _equipment: EquipmentView = null
@@ -80,20 +56,11 @@ func _ready() -> void:
 	_equipment = EquipmentView.new()
 	_equipment.name = "Equipment"
 	add_child(_equipment)
-	var placements: Dictionary[String, Transform3D] = {"hand": Transform3D(Basis.IDENTITY, hand_item_offset)}
-	if show_head_item:
-		placements["head"] = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * head_item_scale), head_item_offset)
-	if show_body_items:
-		placements["chest"] = Transform3D.IDENTITY
-		placements["foot_left"] = Transform3D.IDENTITY
-		_equipment.fit_boxes = {"chest": chest_fit_box}
-		# Peito e calçados copiam os pesos do corpo; o calçado é encaixado pelo pé do corpo ([BodySkinning]).
-		_equipment.body = _body if _body.skin != null else null
 	_equipment.body_id = body_id
-	_equipment.setup(skeleton, placements)
+	_equipment.setup(skeleton)
 	_equipment.animator = _animator
-	# Visual de anime ([ART-12]): corpo com cel shading e contorno (os itens são convertidos ao vestir).
-	ToonMaterials.apply(self)
+	# Cor por vértice, fosco ([VoxelMaterial]); as peças vestidas recebem o mesmo ([EquipmentView]).
+	VoxelMaterial.apply(skeleton)
 	_setup_screen_sleep()
 
 
@@ -148,16 +115,6 @@ func is_awake() -> bool:
 	return _awake
 
 
-## Cor da camisa (azul = você, vermelho = os outros). Sem efeito se [member tint_shirt] for false.
-func set_shirt_color(color: Color) -> void:
-	if not tint_shirt:
-		return
-	var base: Material = _body.mesh.surface_get_material(SHIRT_SURFACE)
-	var material: StandardMaterial3D = (base.duplicate() as StandardMaterial3D) if base is StandardMaterial3D else StandardMaterial3D.new()
-	material.albedo_color = color
-	_body.set_surface_override_material(SHIRT_SURFACE, material)
-
-
 ## Passa a mostrar o que [param state] veste ([member PlayerState.look]).
 func bind_look(state: PlayerState) -> void:
 	_equipment.bind(state)
@@ -175,17 +132,15 @@ func play_action(animation_name: String, duration: float) -> void:
 
 ## Ação da habilidade [param ability_id]: a animação própria do item ("skill_<abilityId>", das pastas
 ## animation-* em res://assets/itens, [ART-08]) se a biblioteca tiver; senão a genérica de [AbilityVisuals].
-## [param duration] = lançamento (s); o item de mão flutuante abre nesse tempo ([method EquipmentView.set_casting]).
+## [param duration] = lançamento (s).
 func play_ability(ability_id: String, duration: float) -> void:
-	_equipment.set_casting(duration)
 	var own: String = ItemAnimations.SKILL_PREFIX + ability_id
 	play_action(own if _animator.has_animation(own) else AbilityVisuals.animation(ability_id), duration)
 
 
-## Interrompe a ação em andamento (e fecha o item flutuante, se houver).
+## Interrompe a ação em andamento.
 func stop_action() -> void:
 	_animator.stop_action()
-	_equipment.end_casting()
 
 
 ## Recuo ao apanhar.

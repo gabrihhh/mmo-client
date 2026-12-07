@@ -3,7 +3,7 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ch00ryu3xb6h8"
+uid="uid://dsr0hgro2oehn"
 path="res://.godot/imported/head-assassin.glb-6be8d426a75ad77d1edb8a9ae37d467b.scn"
 
 [deps]
@@ -23,8 +23,8 @@ nodes/root_scale=1.0
 nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
-meshes/ensure_tangents=true
-meshes/generate_lods=true
+meshes/ensure_tangents=false
+meshes/generate_lods=false
 meshes/create_shadow_meshes=true
 meshes/light_baking=1
 meshes/lightmap_texel_size=0.2
@@ -39,7 +39,17 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"nodes": {
+"PATH:Armature/Skeleton3D": {
+"retarget/bone_map": Resource("res://assets/characters/mixamo_bone_map.tres"),
+"retarget/bone_renamer/rename_bones": true,
+"retarget/rest_fixer/apply_node_transforms": true,
+"retarget/rest_fixer/normalize_position_tracks": false,
+"retarget/rest_fixer/overwrite_axis": true
+}
+}
+}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
 gltf/texture_map_mode=1

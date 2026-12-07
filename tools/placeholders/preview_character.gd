@@ -2,8 +2,9 @@ extends SceneTree
 ## Foto de conferência de um personagem ([ART-03]): o boneco em várias poses lado a lado, com itens.
 ##
 ## Rodar da pasta mmo-client (precisa de tela, não roda com --headless):
-##   godot --path . --script res://tools/placeholders/preview_character.gd -- /caminho/saida.png [espada|cajado|mago|cavaleiro] [cena.tscn]
-## espada/cajado: arma de treino + capuz. mago/cavaleiro: o conjunto inteiro (arma, cabeça, peito e pés, [JOGO-03]).
+##   godot --path . --script res://tools/placeholders/preview_character.gd -- /caminho/saida.png [nada|espada|cavaleiro|mago|assassino|atirador|curandeiro] [cena.tscn]
+## nada: sem itens (corpo base, zumbi). espada: espada longa + elmo. cavaleiro/mago/assassino/atirador/curandeiro: o conjunto inteiro (arma, cabeça,
+## peito e pés); peça sem malha voxel não aparece ([ItemModels]).
 ## Sem a cena: o placeholder. Ex. de cena: res://assets/characters/male/male_character.tscn.
 ##
 ## Cada coluna é uma animação parada num instante (nome: tempo em s). Útil para ver proporção, pegada da arma
@@ -12,16 +13,19 @@ extends SceneTree
 const CHARACTER: String = "res://assets/placeholders/character.tscn"
 ## Animação e instante (s) de cada coluna.
 const POSES: Array[Array] = [
-	["idle", 0.0], ["run", 0.0], ["run", 0.165], ["attack_sword", 0.3], ["attack_sword", 0.45],
-	["attack_staff", 0.55], ["cast_forward", 0.55], ["cast_up", 0.4], ["spin", 0.25], ["buff", 0.5],
+	["idle", 0.0], ["idle_sword", 0.0], ["run", 0.0], ["run", 0.2], ["attack_greatsword", 0.3],
+	["attack_greatsword", 0.55], ["heavy_strike", 0.6], ["cast_up", 0.5], ["dash", 0.3], ["flinch", 0.2],
 ]
 const SPACING: float = 1.1
 ## O que o boneco veste em cada opção da linha de comando.
 const _KITS: Dictionary[String, Dictionary] = {
+	"nada": {},
 	"espada": {"hand": "knight_sword", "head": "knight_helm"},
-	"cajado": {"hand": "arcane_staff", "head": "mage_hat"},
 	"mago": {"hand": "arcane_staff", "head": "mage_hat", "chest": "mage_tunic", "feet": "mage_shoes"},
 	"cavaleiro": {"hand": "knight_sword", "head": "knight_helm", "chest": "knight_plate", "feet": "knight_greaves"},
+	"assassino": {"hand": "assassin_daggers", "head": "assassin_hood", "chest": "assassin_vest", "feet": "assassin_boots"},
+	"atirador": {"hand": "ranger_crossbow", "head": "ranger_hood", "chest": "ranger_jerkin", "feet": "ranger_boots"},
+	"curandeiro": {"hand": "healer_tome", "head": "healer_circlet", "chest": "healer_robe", "feet": "healer_sandals"},
 }
 
 var _frames: int = 0
@@ -57,7 +61,6 @@ func _build() -> void:
 		model.rotation.y = deg_to_rad(-25.0)  # 3/4 de frente
 		world.add_child(model)
 		model.bind_look(look)
-		model.set_shirt_color(Color(0.25, 0.5, 1.0))
 		(model.get_node("Animator") as AnimationTree).active = false
 		var player: AnimationPlayer = AnimationPlayer.new()
 		model.add_child(player)

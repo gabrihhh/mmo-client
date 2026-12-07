@@ -84,7 +84,6 @@ func show_character(state: PlayerState) -> void:
 		_model = CharacterBodies.instantiate(state.body)
 		_model_body = state.body
 		_turntable.add_child(_model)
-		_model.set_shirt_color(Color(0.85, 0.85, 0.85))
 	_model.bind_look(state)
 	_refresh_processing()
 

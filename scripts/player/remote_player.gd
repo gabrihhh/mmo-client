@@ -53,10 +53,6 @@ var _hit_feedback: HitFeedback = HitFeedback.new()
 var _correction: Vector3 = Vector3.ZERO
 const CORRECTION_DECAY: float = 25.0
 
-## Cor da camisa dos outros jogadores (a sua é azul).
-const SHIRT_COLOR: Color = Color(0.9, 0.3, 0.25)
-## Cor da camisa dos monstros (zumbi: verde apagado), para não confundir com jogadores sem nome.
-const MONSTER_SHIRT_COLOR: Color = Color(0.35, 0.45, 0.3)
 
 ## Cor do nome do chefe ([JOGO-18]).
 const BOSS_NAME_COLOR: Color = Color(1.0, 0.82, 0.3)
@@ -99,7 +95,6 @@ func _ready() -> void:
 		# Modelo do corpo que este jogador escolheu ([CharacterBodies]).
 		if _state != null:
 			model = CharacterBodies.swap(model, _state.body)
-		model.set_shirt_color(MONSTER_SHIRT_COLOR if _state != null and _state.monster else SHIRT_COLOR)
 		model.bind_look(_state)
 	# Username exatamente como foi cadastrado (o id é interno). Monstro: sem nome ([JOGO-13]); chefe: com nome.
 	_name_label.text = display_name

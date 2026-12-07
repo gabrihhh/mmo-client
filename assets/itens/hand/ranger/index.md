@@ -6,14 +6,14 @@
 
 - **Conjunto:** Atirador · **Slot:** Arma (mão) (pasta `hand/`) · **Vida extra:** +0
 - **Descrição:** Besta leve de madeira escura. Tiros constantes de bem longe.
-- **No boneco:** preso à mão direita; pegada e jeito de segurar em `ItemModels` ([ART-03]).
+- **No boneco:** arma voxel solta (origem na empunhadura), posta no punho direito a cada quadro ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/hand-ranger.tscn` | ×0,68, origem do modelo em (0; 0,1; 0) m | ✅ própria |
-| Feminino | `female/hand-ranger.tscn` | ×0,68, origem do modelo em (0; 0,1; 0) m | ⚠ cópia idêntica da masculina — falta a malha feita para este corpo |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/hand-ranger.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/` (vazia) | usa a do corpo masculino (mesmo esqueleto voxel) |
 
 ## Habilidades
 

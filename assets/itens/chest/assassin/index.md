@@ -6,14 +6,14 @@
 
 - **Conjunto:** Assassino · **Slot:** Peito (pasta `chest/`) · **Vida extra:** +0
 - **Descrição:** Casaco longo negro, do pescoço à canela, com faixa roxa.
-- **No boneco:** encaixe automático no tronco de cada corpo ([ART-04]): a escala final no jogo depende do corpo.
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/chest-assassin.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: entra sem esticar e segue o braço inteiro) |
-| Feminino | `female/chest-assassin.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: entra sem esticar e segue o braço inteiro) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/chest-assassin.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/chest-assassin.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 

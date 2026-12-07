@@ -51,8 +51,8 @@ scripts/           .gd por domínio (boot/, network/, player/, camera/, ui/, inp
 comandos/          atalhos por sistema: setup-*, run-game/, run-tests/, open-editor/ (linux.sh + windows.bat, [PAD-05])
 tests/             test_runner.gd + fixtures/ (testes headless, fora do .pck, [CLI-12])
 tools/             publish_update.sh (publica o .pck no servidor), build_apk.sh (gera o APK), placeholders/ ([ART-02])
-assets/            modelos/materiais exportados do Blender (corpos, ícones, UI, placeholders)
-assets/itens/      um item por pasta: <slot>/<nome>/{index.md, male/, female/, animation-*} ([ART-08])
+assets/            modelos (corpos voxel do mmo-create, [ART-14]), ícones, UI, placeholders
+assets/itens/      um item por pasta: <slot>/<nome>/{index.md, male/, female/, animation-*} ([ART-08]); malhas voxel ([ART-14])
 ```
 
 ## Comandos
@@ -73,7 +73,6 @@ godot --path . -- --profile=espada --dev-user=Espada --bot-fight=espada   # idem
 godot --headless --path . --script res://tools/placeholders/make_character.gd   # gera o personagem ([ART-03])
 tools/publish_update.sh android                   # publica versão nova do jogo p/ celular ([INFRA-08])
 tools/build_apk.sh --install                      # gera o APK e instala no aparelho do adb ([CLI-06])
-python3 tools/blender/export_items.py chest-healer-female   # peça do workspace-blender → jogo ([ART-09])
 python3 tools/blender/export_zone.py                         # spawn.blend → mapa da zona 1 + monstros ([ART-10])
 ```
 

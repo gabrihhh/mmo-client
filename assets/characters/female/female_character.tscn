@@ -9,13 +9,5 @@ script = ExtResource("1_model")
 animations = ExtResource("3_anims")
 body_id = "female"
 skeleton_path = NodePath("Model/Armature/GeneralSkeleton")
-body_path = NodePath("Model/Armature/GeneralSkeleton/char1")
-tint_shirt = false
-hand_item_offset = Vector3(0, -0.1, 0)
-show_head_item = true
-head_item_offset = Vector3(0, -0.045, 0.04)
-head_item_scale = 0.84
-show_body_items = true
-chest_fit_box = AABB(-0.2, -0.24, -0.13, 0.4, 0.51, 0.4)
 
 [node name="Model" parent="." instance=ExtResource("2_glb")]

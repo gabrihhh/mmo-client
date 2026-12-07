@@ -6,14 +6,14 @@
 
 - **Conjunto:** Atirador · **Slot:** Peito (pasta `chest/`) · **Vida extra:** +0
 - **Descrição:** Gibão de couro com painéis verdes.
-- **No boneco:** encaixe automático no tronco de cada corpo ([ART-04]): a escala final no jogo depende do corpo.
+- **No boneco:** malha voxel já presa no esqueleto padrão do corpo, pendurada no esqueleto do personagem ([ART-14]).
 
 ## Malhas (uma por corpo)
 
-| Corpo | Arquivo | Escala na cena | Situação |
-|---|---|---|---|
-| Masculino | `male/chest-ranger.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: entra sem esticar e segue o braço inteiro) |
-| Feminino | `female/chest-ranger.glb` | ×1 (o .glb direto, no espaço do personagem) | ✅ **sob medida** (modelada em cima do corpo no Blender: entra sem esticar e segue o braço inteiro) |
+| Corpo | Arquivo | Situação |
+|---|---|---|
+| Masculino | `male/chest-ranger.glb` | ✅ voxel, feita no mmo-create |
+| Feminino | `female/chest-ranger.glb` | ✅ voxel, feita no mmo-create |
 
 ## Habilidades
 
