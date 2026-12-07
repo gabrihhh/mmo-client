@@ -458,26 +458,13 @@ func _process(delta: float) -> void:
 func _spawn_npc(state: PlayerState) -> void:
 	if _npcs.has(state.id) or _stations.has(state.id):
 		return
-	# Ferreiro ([JOGO-16]): a cena fixa (ferreiro + fornalha + bigorna) no lugar do NPC; não é alvo nem anda.
-	if state.service == "blacksmith":
-		var station: BlacksmithStation = BlacksmithStation.new()
+	# Ferreiro, Mercador e Armazém ([JOGO-16], [JOGO-25], [JOGO-26]): a estação voxel fixa no lugar do NPC
+	# ([VoxelStation]); não é alvo nem anda.
+	if VoxelStation.handles(state.service):
+		var station: VoxelStation = VoxelStation.new()
 		station.setup(state)
 		_players_root.add_child(station)
 		_stations[state.id] = station
-		return
-	# Mercador ([JOGO-25]): a tenda cheia de ouro no lugar do NPC.
-	if state.service == "market":
-		var tent: MarketTent = MarketTent.new()
-		tent.setup(state)
-		_players_root.add_child(tent)
-		_stations[state.id] = tent
-		return
-	# Armazém ([JOGO-26]): o baú grande fixo no lugar do NPC.
-	if state.service == "storage":
-		var chest: ChestVisual = ChestVisual.new()
-		chest.setup_storage(state)
-		_players_root.add_child(chest)
-		_stations[state.id] = chest
 		return
 	# NPC humano ([JOGO-11]): personagem vestido, como um jogador; os outros: boneco de palha.
 	var scene: PackedScene = REMOTE_PLAYER_SCENE if state.has_body else DUMMY_SCENE
