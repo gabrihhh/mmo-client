@@ -5,13 +5,15 @@ extends SceneTree
 ##
 ## Rodar da pasta mmo-client (precisa de tela, não roda com --headless):
 ##   godot --path . --resolution 1280x720 --script res://tools/placeholders/preview_zone.gd -- saida.png lobby 0 0 24
-## Argumentos: arquivo, zona (lobby | map_0_40), x e z do ponto olhado (m), distância da câmera (m).
+## Argumentos: arquivo, zona (lobby | map_0_40), x e z do ponto olhado (m), distância da câmera (m) e, opcional, um
+## JSON com os pontos de coleta ([JOGO-34], lista de { id, itemId, x, z } como no welcome) para desenhar com
+## [GatherNodes]. No mmo-server: `npx tsx -e "import('./src/zones/gathering.ts').then(m => console.log(JSON.stringify(m.map040GatherNodes())))" > nos.json`.
 
 ## Estações e portal de cada zona: serviço, nome e lugar (x, z em m). ATENÇÃO: = ZONE_CONFIGS em
-## mmo-server/src/zones/zones.ts (encaixes do lobby a 6,8 m: norte, nordeste, noroeste).
+## mmo-server/src/zones/zones.ts (encaixes do lobby a 6,8 m: norte, nordeste, noroeste, sudeste, sudoeste).
 const STATIONS: Dictionary[String, Array] = {
 	"lobby": [["portal", "Portal", 0.0, 0.0], ["market", "Mercador", 0.0, -6.8], ["storage", "Armazém", 5.89, -3.4],
-		["blacksmith", "Ferreiro", -5.89, -3.4]],
+		["blacksmith", "Ferreiro", -5.89, -3.4], ["alchemy", "Alquimia", 5.89, 3.4], ["premium", "Loja premium", -5.89, 3.4]],
 	"map_0_40": [["portal", "Portal", 0.0, 0.0]],
 }
 
@@ -58,6 +60,19 @@ func _build() -> void:
 		var station: VoxelStation = VoxelStation.new()
 		station.setup(state)
 		world.add_child(station)
+	# Pontos de coleta ([JOGO-34]), se veio o JSON.
+	if args.size() > 5:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[5]))
+		var nodes: Array[GatherNode] = []
+		if parsed is Array:
+			for entry: Variant in parsed as Array:
+				if entry is Dictionary:
+					var node: GatherNode = GatherNode.from_dict(entry as Dictionary)
+					if node != null:
+						nodes.append(node)
+		var gather: GatherNodes = GatherNodes.new()
+		world.add_child(gather)
+		gather.setup(nodes)
 	var camera: Camera3D = Camera3D.new()
 	world.add_child(camera)
 	camera.fov = 45.0

@@ -4,7 +4,7 @@ extends SceneTree
 ## e do Menu (normal e apertado), botão redondo
 ## (ataque e "Desfocar"), espada, espada riscada, os ícones do menu (☰, mochila, mapa, engrenagem, sair), os ícones do
 ## chat (balões, grupo, guilda, envelope, globo), do Mercado/Armazém (moeda, baú, elmo, peitoral, bota, lista, setas;
-## diamante da Loja premium;
+## diamante da Loja premium; poção da bancada de alquimia;
 ## a fonte pixel art não tem emoji), o **X vermelho**
 ## dos botões de fechar ([method PixelMenuPanel.make_close_button]) e as peças da
 ## tela de login ([CLI-05]): campo de texto (normal e selecionado) e o piso de pedra do fundo.
@@ -309,23 +309,25 @@ const ICON_GROUP: Array[String] = [
 	"................",
 	"................",
 ]
-## Chat da Guilda: escudo azul com um emblema dourado.
+## Guilda (Menu, chat, pedidos): brasão — escudo com aro dourado (claro à esquerda, escuro à direita), campo azul em
+## duas cores (luz à esquerda) e uma espada prateada de ponta para cima com guarda e pomo dourados.
+## > mudança (2026-12-08): era um escudo azul liso com um losango dourado (o dono pediu um ícone mais bonito).
 const ICON_GUILD: Array[String] = [
 	"................",
-	"..uuuuuuuuuuuu..",
-	"..uUUUUUUUUUUu..",
-	"..uUUUUggUUUUu..",
-	"..uUUUggggUUUu..",
-	"..uUUUUggUUUUu..",
-	"..uUUUUggUUUUu..",
-	"..uUUUUUUUUUUu..",
-	"...uUUUUUUUUu...",
-	"...uUUUUUUUUu...",
-	"....uUUUUUUu....",
-	".....uUUUUu.....",
-	"......uUUu......",
-	".......uu.......",
-	"................",
+	".gggggggggggggG.",
+	".guuuuuwUUUUUUG.",
+	".guuuuuwsUUUUUG.",
+	".guuuuuwsUUUUUG.",
+	".guuuuuwsUUUUUG.",
+	".guuuuuwsUUUUUG.",
+	".guuuuuwsUUUUUG.",
+	".guuugggGGGUUUG.",
+	"..guuuubBUUUUG..",
+	"...guuubBUUUG...",
+	"....guugGUUG....",
+	".....guuUUG.....",
+	"......guUG......",
+	".......gG.......",
 	"................",
 ]
 ## Chat Privado: envelope rosa fechado.
@@ -402,6 +404,25 @@ const ICON_DIAMOND: Array[String] = [
 	"................",
 	"................",
 	"................",
+	"................",
+]
+## Poção (bancada de alquimia, [CRIA-09]): frasco redondo de vidro com líquido verde e rolha.
+const ICON_POTION: Array[String] = [
+	"................",
+	"......bbbb......",
+	"......BBBB......",
+	".......ws.......",
+	".......ws.......",
+	"......swss......",
+	"....sswsssss....",
+	"...swwssssssS...",
+	"...weeeeeeeeE...",
+	"..sweeeeeeeeES..",
+	"..seeeeeeeeeES..",
+	"..seeeeeeeeeES..",
+	"...EeeeeeeeEE...",
+	"....SEEEEEES....",
+	"......SSSS......",
 	"................",
 ]
 ## Baú (Armazém): madeira com faixas e fechadura douradas.
@@ -543,6 +564,7 @@ func _init() -> void:
 	_save(_outlined(_from_map(ICON_GLOBAL)), "icon_global")
 	_save(_outlined(_from_map(ICON_COIN)), "icon_coin")
 	_save(_outlined(_from_map(ICON_DIAMOND)), "icon_diamond")
+	_save(_outlined(_from_map(ICON_POTION)), "icon_potion")
 	_save(_outlined(_from_map(ICON_CHEST)), "icon_chest")
 	_save(_outlined(_from_map(ICON_HELM)), "icon_helm")
 	_save(_outlined(_from_map(ICON_ARMOR)), "icon_armor")

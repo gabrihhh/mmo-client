@@ -74,6 +74,16 @@ func _ready() -> void:
 	_hud.unequip_requested.connect(Network.instance.send_unequip)
 	_hud.bag_move_requested.connect(Network.instance.send_bag_move)
 	_hud.item_destroy_requested.connect(Network.instance.send_item_destroy)
+	_hud.bag_split_requested.connect(Network.instance.send_bag_split)
+	# Alquimia ([JOGO-34]): receitas, craft, cartas de poção e coleta.
+	_hud.set_recipes(Network.instance.recipes)
+	_hud.craft_requested.connect(Network.instance.send_craft)
+	Network.instance.craft_result.connect(func(_recipe: String, item_name: String, made: int) -> void: _hud.show_craft_result(item_name, made))
+	_hud.consumable_set_requested.connect(Network.instance.send_consumable_set)
+	_hud.consumable_use_requested.connect(Network.instance.send_consumable_use)
+	Network.instance.consumable_used.connect(_hud.show_consumable_used)
+	_hud.gather_requested.connect(Network.instance.send_gather_start)
+	Network.instance.gather_event.connect(_on_gather_event)
 	# Ferreiro ([JOGO-16]): melhorar vai ao servidor; o resultado volta para a tela dele.
 	_hud.upgrade_requested.connect(Network.instance.send_upgrade)
 	Network.instance.upgrade_result.connect(_hud.show_upgrade_result)
@@ -216,6 +226,11 @@ func _ready() -> void:
 	_spawn_npcs_in_view(-1)
 	for chest: ChestInfo in Network.instance.chests.values():
 		_spawn_chest(chest)
+	# Pontos de coleta ([JOGO-34]): areia e cogumelos do welcome.
+	_gather_nodes = GatherNodes.new()
+	_gather_nodes.name = "GatherNodes"
+	add_child(_gather_nodes)
+	_gather_nodes.setup(Network.instance.gather_nodes)
 	Network.instance.combat_event.connect(_on_combat_event)
 	Network.instance.snapshot_received.connect(_on_snapshot)
 	_update_online_status()
@@ -818,11 +833,15 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 			"+%d moedas" % (network.gold - _last_gold), Color(1.0, 0.82, 0.25))
 	_last_gold = network.gold
 	_hud.set_gold(network.gold)
+	_hud.set_combat(network.combat_seconds)
 	_hud.set_blacksmith_near(not own.dead and _near_service(network, own, "blacksmith"))
 	_hud.set_storage_near(not own.dead and _near_service(network, own, "storage"))
 	_hud.set_market_near(not own.dead and _near_service(network, own, "market"))
 	_hud.set_portal_near(not own.dead and _near_service(network, own, "portal"))
+	_hud.set_alchemy_near(not own.dead and _near_service(network, own, "alchemy"))
+	_hud.set_premium_near(not own.dead and _near_service(network, own, "premium"))
 	_hud.set_chest_near("" if own.dead else _near_open_chest(network, own))
+	_update_gather_button(own)
 	# Jogadores Próximos aberto: a lista acompanha quem chega, sai ou sobe de nível ([SOC-02]).
 	if _hud.is_nearby_open():
 		_hud.set_nearby_players(network.get_nearby_players())
@@ -851,6 +870,27 @@ func _check_region(own: PlayerState) -> void:
 		_hud.show_toast("Entrando em %s · PvP liberado (até %d níveis de diferença)" % [region.title(), PvpRules.MAX_LEVEL_GAP])
 	elif safe:
 		_hud.show_toast("Praça: área segura (sem PvP)")
+
+
+## Pontos de coleta no mundo ([JOGO-34]).
+var _gather_nodes: GatherNodes = null
+
+
+## Botão "Coletar <nome>" quando há um ponto disponível perto (vivo).
+func _update_gather_button(own: PlayerState) -> void:
+	var node: GatherNode = null if own.dead or _gather_nodes == null else _gather_nodes.nearest_available(own.x, own.z)
+	_hud.set_gather_near("" if node == null else node.id, "" if node == null else GatherNodes.NAMES.get(node.item_id, ""))
+
+
+## Evento da coleta: barrinha/aviso na HUD; terminou, o ponto some na hora.
+func _on_gather_event(node_id: String, state: String, seconds: float, _respawn_in: float) -> void:
+	var item_id: String = ""
+	for node: GatherNode in Network.instance.gather_nodes:
+		if node.id == node_id:
+			item_id = node.item_id
+	_hud.show_gather(state, seconds, GatherNodes.NAMES.get(item_id, "item"), item_id)
+	if state == "done" and _gather_nodes != null:
+		_gather_nodes.refresh_now()
 
 
 ## Distância máxima (m) do baú aberto para o botão "Abrir baú" aparecer ([JOGO-19]). ATENÇÃO: = CHEST_RANGE em

@@ -61,7 +61,18 @@ extends RefCounted
 ## habilidade e [code]arc[/code]/[code]instant[/code] no cast_start.
 ## v44: lobby e mapas ([MUN-06]): [constant MSG_TELEPORT]; [code]teleports[/code] no welcome (destinos do portal);
 ## [code]wallRadius[/code] no [code]sim[/code] (muro redondo do lobby); NPC com [code]service: "portal"[/code].
-const VERSION: int = 44
+## v45: "Em combate" ([JOGO-33]): [code]combat[/code] no [code]me[/code] (segundos que faltam, 0 = fora) e o erro
+## [constant ERR_IN_COMBAT].
+## v46: estações novas do lobby ([CRIA-09]): NPC com [code]service: "alchemy"[/code] (bancada de alquimia) e
+## [code]"premium"[/code] (Loja premium).
+## v47: itens empilháveis ([JOGO-34]): [code]kind[/code]/[code]count[/code]/[code]maxStack[/code] no item
+## ([code]slot[/code] null em material/poção); [constant MSG_BAG_SPLIT]; erros [code]not_sellable[/code] e
+## [code]invalid_amount[/code].
+## v48: alquimia ([JOGO-34]): [constant MSG_GATHER_START] → [constant MSG_GATHER]; [constant MSG_CRAFT] →
+## [constant MSG_CRAFT_RESULT]; [constant MSG_CONSUMABLE_SET]/[constant MSG_CONSUMABLE_USE] →
+## [constant MSG_CONSUMABLE_USED]; [code]gatherNodes[/code]/[code]gatherHidden[/code]/[code]recipes[/code] no welcome;
+## [code]consumables[/code] no inventory.
+const VERSION: int = 48
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -104,8 +115,19 @@ const MSG_UNEQUIP: String = "unequip"
 ## Organiza a mochila: troca o item da vaga [code]from[/code] com o da vaga [code]to[/code] (vaga livre = vai para o
 ## fim). data: { from: int, to: int }. Ver mmo-docs [JOGO-04], [CLI-10].
 const MSG_BAG_MOVE: String = "bag_move"
+## Divide uma pilha da mochila: { uid, amount } tira [code]amount[/code] unidades para uma vaga nova ([JOGO-34]).
+## Responde com o [code]inventory[/code] novo.
+const MSG_BAG_SPLIT: String = "bag_split"
 ## Destrói um item para sempre: { uid } ([JOGO-24]). Responde com o [code]inventory[/code] novo.
 const MSG_ITEM_DESTROY: String = "item_destroy"
+## Começa a coletar um ponto do mapa ([JOGO-34]): { nodeId }. Resposta: [constant MSG_GATHER].
+const MSG_GATHER_START: String = "gather_start"
+## Faz uma receita na Fornalha ou na Bancada: { recipe, times }. Resposta: inventory + [constant MSG_CRAFT_RESULT].
+const MSG_CRAFT: String = "craft"
+## Põe uma poção na carta de consumível: { card: 0|1, itemId | null } ([JOGO-34]). Resposta: inventory.
+const MSG_CONSUMABLE_SET: String = "consumable_set"
+## Bebe a poção da carta: { card }. Resposta: inventory + [constant MSG_CONSUMABLE_USED].
+const MSG_CONSUMABLE_USE: String = "consumable_use"
 ## Abre a aba Loja do Ferreiro: pede a lista à venda (sem payload). Resposta: [constant MSG_SHOP] ([JOGO-23]).
 const MSG_SHOP_OPEN: String = "shop_open"
 ## Compra uma peça +0: { itemId }. Resposta: [constant MSG_SHOP_RESULT] + inventory, ou erro.
@@ -293,6 +315,12 @@ const MSG_UPGRADE_RESULT: String = "upgrade_result"
 const MSG_CHEST_LOOT: String = "chest_loot"
 ## Resultado da fusão: {uid, levelsGained, xpGained, level, xp, xpNext}. [JOGO-20]
 const MSG_FUSE_RESULT: String = "fuse_result"
+## Coleta ([JOGO-34]): { nodeId, state: "started" | "done" | "full" | "cancelled", seconds, itemId?, respawnIn? }.
+const MSG_GATHER: String = "gather"
+## Craft feito: { recipe, itemId, itemName, made }.
+const MSG_CRAFT_RESULT: String = "craft_result"
+## Bebeu a poção: { card, itemId, resource: "hp" | "mana", cooldown } (recarga em s).
+const MSG_CONSUMABLE_USED: String = "consumable_used"
 ## Lista da Loja do Ferreiro: { offers: [{ item, price }] } ([JOGO-23]).
 const MSG_SHOP: String = "shop"
 ## Mensagem do chat ([SOC-09], [ChatMessage]).
@@ -428,6 +456,9 @@ const ERR_FRIEND_LIST_FULL: String = "friend_list_full"
 ## Coliseu ([JOGO-28]): pedido que não vale dentro da arena; fila fora da praça; bloqueado; já em fila/partida;
 ## healer no 1x1; convidado; aceitar sem partida; escolha fora da preparação; escolhas acabaram.
 const ERR_IN_COLOSSEUM: String = "in_colosseum"
+## "Em combate" ([JOGO-33]): troca de item, troca com jogador, teleporte ou tela de serviço logo depois de dar/levar
+## dano de monstro ou jogador. ATENÇÃO: espelho de ErrorCode.InCombat em mmo-server/src/net/protocol.ts.
+const ERR_IN_COMBAT: String = "in_combat"
 const ERR_COLOSSEUM_NOT_IN_SQUARE: String = "colosseum_not_in_square"
 const ERR_COLOSSEUM_BANNED: String = "colosseum_banned"
 const ERR_COLOSSEUM_ALREADY_QUEUED: String = "colosseum_already_queued"

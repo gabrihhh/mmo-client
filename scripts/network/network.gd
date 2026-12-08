@@ -59,6 +59,13 @@ signal market_sold(item_name: String, price: int, buyer_name: String)
 signal chat_refused(channel: String, reason: String, seconds: int)
 ## Compra ([param action] "buy") ou venda ("sell") feita na Loja do Ferreiro, por [param gold] moedas.
 signal shop_result(action: String, item_id: String, gold: int)
+## Coleta ([JOGO-34]): [param state] = "started" (barrinha de [param seconds] s), "done" (o ponto some por
+## [param respawn_in] s), "full" (mochila cheia) ou "cancelled".
+signal gather_event(node_id: String, state: String, seconds: float, respawn_in: float)
+## Craft feito ([JOGO-34]): [param made] unidades de [param item_name].
+signal craft_result(recipe: String, item_name: String, made: int)
+## Bebeu a poção da carta [param card] ([JOGO-34]): começa a recarga ([param cooldown] s) do tipo [param resource].
+signal consumable_used(card: int, resource: String, cooldown: float)
 ## Chegou o que sobrou para você no baú [param chest_id] (resposta a abrir/pegar): itens e moedas.
 signal chest_loot_received(chest_id: String, entries: Array[LootEntry])
 ## Um boneco/monstro está na zona (vem no welcome). [param state] é atualizado ao vivo.
@@ -225,6 +232,9 @@ var xp: float = 0.0
 var xp_next: float = 0.0
 ## Moedas do personagem ([JOGO-15]), do `me` do snapshot; mostradas no Inventário.
 var gold: int = 0
+## "Em combate" ([JOGO-33]): segundos que faltam (0 = fora), do `me.combat` do snapshot. A HUD mostra o aviso e não
+## abre as telas bloqueadas; quem decide é o servidor (COMBAT_SECONDS em mmo-server/src/zones/Zone.ts).
+var combat_seconds: int = 0
 ## Meu grupo segundo o servidor ([SOC-03]); null = sem grupo. Membros do grupo não se atingem e aparecem com a cor
 ## de aliado ([RemotePlayer]).
 var group: GroupState = null
@@ -259,6 +269,11 @@ var casting_remaining: float = 0.0
 
 ## Baús dos acampamentos da zona ([JOGO-19]): id → estado (vem no welcome; o evento `chest` muda o aberto/fechado).
 var chests: Dictionary[String, ChestInfo] = {}
+## Pontos de coleta da zona ([JOGO-34], do welcome): areia e cogumelos. ATENÇÃO: GatherNodeView em
+## mmo-server/src/net/protocol.ts.
+var gather_nodes: Array[GatherNode] = []
+## Receitas da Fornalha e da Bancada ([JOGO-34], do welcome).
+var recipes: Array[CraftRecipe] = []
 
 ## Tipo da zona atual (do welcome): [constant ZONE_KIND_ZONE] ou [constant ZONE_KIND_ARENA] (Coliseu, [JOGO-28]).
 var zone_kind: String = ZONE_KIND_ZONE
@@ -949,7 +964,43 @@ func send_item_destroy(uid: String) -> void:
 		_send(Protocol.MSG_ITEM_DESTROY, {"uid": uid})
 
 
+## Começa a coletar o ponto [param node_id] ([JOGO-34]). Resposta: [signal gather_event] (ou erro).
+## ATENÇÃO: espelha `gather_start` em mmo-server/src/net/protocol.ts.
+func send_gather_start(node_id: String) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_GATHER_START, {"nodeId": node_id})
+
+
+## Faz a receita [param recipe] [param times] vezes na estação perto ([JOGO-34]). Resposta: [signal craft_result].
+## ATENÇÃO: espelha `craft` em mmo-server/src/net/protocol.ts.
+func send_craft(recipe: String, times: int) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_CRAFT, {"recipe": recipe, "times": times})
+
+
+## Põe a poção [param item_id] na carta de consumível [param card] (0 ou 1); vazio = esvazia ([JOGO-34]).
+## ATENÇÃO: espelha `consumable_set` em mmo-server/src/net/protocol.ts.
+func send_consumable_set(card: int, item_id: String) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_CONSUMABLE_SET, {"card": card, "itemId": null if item_id.is_empty() else item_id})
+
+
+## Bebe a poção da carta [param card] ([JOGO-34]). Resposta: [signal consumable_used] (ou erro).
+## ATENÇÃO: espelha `consumable_use` em mmo-server/src/net/protocol.ts.
+func send_consumable_use(card: int) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_CONSUMABLE_USE, {"card": card})
+
+
+## Divide a pilha [param uid] da mochila: [param amount] unidades vão para uma vaga nova ([JOGO-34]).
+## ATENÇÃO: espelha `bag_split` em mmo-server/src/net/protocol.ts.
+func send_bag_split(uid: String, amount: int) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_BAG_SPLIT, {"uid": uid, "amount": amount})
+
+
 ## Pede para trocar de lugar os itens das vagas [param from] e [param to] da mochila (vaga livre = leva para o fim).
+## Pilha solta sobre outra igual junta as duas ([JOGO-34]).
 func send_bag_move(from: int, to: int) -> void:
 	if _authenticated:
 		_send(Protocol.MSG_BAG_MOVE, {"from": from, "to": to})
@@ -1123,6 +1174,21 @@ func _handle_message(text: String) -> void:
 					npc_state.in_view = false
 					_npcs[npc_state.id] = npc_state
 					npc_added.emit(npc_state.id, npc_state)
+			# Alquimia ([JOGO-34]): pontos de coleta (com os que estão sumidos para mim) e as receitas.
+			gather_nodes.clear()
+			var hidden: Dictionary[String, float] = {}
+			for hidden_data: Dictionary in Protocol.read_dict_array(data, "gatherHidden"):
+				hidden[Protocol.read_string(hidden_data, "id")] = Protocol.read_float(hidden_data, "respawnIn")
+			for node_data: Dictionary in Protocol.read_dict_array(data, "gatherNodes"):
+				var node: GatherNode = GatherNode.from_dict(node_data)
+				if node != null:
+					node.hidden_until_ms = Time.get_ticks_msec() + int(hidden.get(node.id, 0.0) * 1000.0)
+					gather_nodes.append(node)
+			recipes.clear()
+			for recipe_data: Dictionary in Protocol.read_dict_array(data, "recipes"):
+				var recipe: CraftRecipe = CraftRecipe.from_dict(recipe_data)
+				if recipe != null:
+					recipes.append(recipe)
 			chests.clear()
 			for chest_data: Dictionary in Protocol.read_dict_array(data, "chests"):
 				var chest: ChestInfo = ChestInfo.from_dict(chest_data)
@@ -1166,6 +1232,19 @@ func _handle_message(text: String) -> void:
 			chat_refused.emit(Protocol.read_string(data, "channel"), Protocol.read_string(data, "reason"), Protocol.read_int(data, "seconds"))
 		Protocol.MSG_SHOP_RESULT:
 			shop_result.emit(Protocol.read_string(data, "action"), Protocol.read_string(data, "itemId"), Protocol.read_int(data, "gold"))
+		Protocol.MSG_GATHER:
+			var node_id: String = Protocol.read_string(data, "nodeId")
+			var state: String = Protocol.read_string(data, "state")
+			var respawn_in: float = Protocol.read_float(data, "respawnIn")
+			if state == "done":
+				for node: GatherNode in gather_nodes:
+					if node.id == node_id:
+						node.hidden_until_ms = Time.get_ticks_msec() + int(respawn_in * 1000.0)
+			gather_event.emit(node_id, state, Protocol.read_float(data, "seconds"), respawn_in)
+		Protocol.MSG_CRAFT_RESULT:
+			craft_result.emit(Protocol.read_string(data, "recipe"), Protocol.read_string(data, "itemName"), Protocol.read_int(data, "made"))
+		Protocol.MSG_CONSUMABLE_USED:
+			consumable_used.emit(Protocol.read_int(data, "card"), Protocol.read_string(data, "resource"), Protocol.read_float(data, "cooldown"))
 		Protocol.MSG_FUSE_RESULT:
 			fuse_result.emit(Protocol.read_string(data, "uid"), Protocol.read_int(data, "levelsGained"),
 				Protocol.read_float(data, "xpGained"), Protocol.read_int(data, "level"), Protocol.read_float(data, "xp"),
@@ -1375,6 +1454,7 @@ func _apply_snapshot(data: Dictionary) -> void:
 	xp = Protocol.read_float(me, "xp", xp)
 	xp_next = Protocol.read_float(me, "xpNext", xp_next)
 	gold = Protocol.read_int(me, "gold", gold)
+	combat_seconds = Protocol.read_int(me, "combat", combat_seconds)
 	# O lançamento pode virar null: só muda quando a chave vem.
 	if me.has("casting"):
 		var casting: Dictionary = Protocol.read_dict(me, "casting")
@@ -1463,6 +1543,7 @@ func _reset_zone_state() -> void:
 	_players.clear()
 	_npcs.clear()
 	chests.clear()
+	gather_nodes.clear()
 	_group_far.clear()
 	casting_target = ""
 	casting_remaining = 0.0

@@ -28,6 +28,8 @@ extends PanelContainer
 ## Terceira aba, **Loja** ([JOGO-23]): **Comprar** lista as peças +0 de todos os conjuntos (vem do servidor em
 ## [method show_shop]) e **Vender** usa os seus itens (vestido não vende; item +1 ou mais pede um segundo toque para
 ## confirmar). Preços prontos do servidor (oferta e [member InventoryState.Item.sell_price]).
+## Quarta aba, **Fornalha** ([JOGO-34]): 2 areia → 1 vidro, com a quantidade ([CraftView]); esconde o item escolhido
+## e a lista de itens.
 ## Pedra de melhoria garantida (Loja premium, [JOGO-27]): com pedras e chance menor que 100%, aparece o botão
 ## "Usar pedra garantida" embaixo do "Melhorar"; ligado, a melhoria não falha e gasta uma pedra (o servidor decide).
 
@@ -41,6 +43,8 @@ signal shop_open_requested
 signal shop_buy_requested(item_id: String)
 ## Confirmou "Vender" na Loja: o item [param uid] da mochila.
 signal shop_sell_requested(uid: String)
+## Fornalha ([JOGO-34]): apertou "Fazer" [param times] vezes a receita [param recipe].
+signal craft_requested(recipe: String, times: int)
 ## Apertou X ou Voltar.
 signal close_pressed
 
@@ -98,6 +102,11 @@ var _shop_section: VBoxContainer = null
 var _shop_tabs: Dictionary[bool, Button] = {}
 var _shop_button: Button = null
 var _pick_label: Label = null
+## Fornalha ([JOGO-34]): receitas, e o que some quando ela está aberta (item escolhido e lista de itens).
+var _furnace_view: CraftView = null
+var _recipes: Array[CraftRecipe] = []
+var _selected_row: HBoxContainer = null
+var _pick_scroll: ScrollContainer = null
 var _pending_inventory: InventoryState = null
 var _pending_message: String = ""
 var _pending_color: Color = Color.WHITE
@@ -147,7 +156,7 @@ func _ready() -> void:
 	# Abas: Melhorar (moedas) e Fundir (item igual, [JOGO-20]).
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 12)
-	for mode: String in ["upgrade", "fuse", "shop"]:
+	for mode: String in ["upgrade", "fuse", "shop", "furnace"]:
 		var tab: Button = PixelMenuPanel.make_button(_tab_title(mode))
 		tab.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -171,6 +180,7 @@ func _ready() -> void:
 	texts.add_child(_selected_attrs)
 	selected.add_child(texts)
 	column.add_child(selected)
+	_selected_row = selected
 
 	_upgrade_section = VBoxContainer.new()
 	_upgrade_section.add_theme_constant_override("separation", 12)
@@ -227,6 +237,15 @@ func _ready() -> void:
 	_shop_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_shop_button.pressed.connect(_on_shop_pressed)
 	_shop_section.add_child(_shop_button)
+	# Fornalha ([JOGO-34]): receitas de vidro.
+	_furnace_view = CraftView.new()
+	_furnace_view.station = "furnace"
+	_furnace_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_furnace_view.craft_requested.connect(func(recipe: String, times: int) -> void:
+		_result_label.text = ""
+		craft_requested.emit(recipe, times))
+	column.add_child(_furnace_view)
+	_furnace_view.set_recipes(_recipes)
 	_result_label = _label("", 24, SUCCESS_COLOR)
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_label)
@@ -239,6 +258,7 @@ func _ready() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
+	_pick_scroll = scroll
 	_pick_grid = GridContainer.new()
 	_pick_grid.columns = 5
 	_pick_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
@@ -267,6 +287,7 @@ func show_inventory(inventory: InventoryState) -> void:
 	_waiting = false
 	if is_node_ready():
 		_refresh()
+		_furnace_view.show_inventory(inventory)
 
 
 ## Moedas do personagem (atualiza o botão: faltando moedas ele desliga).
@@ -323,6 +344,7 @@ func show_notice(text: String) -> void:
 	_show_message(text, FAIL_COLOR)
 	_refresh_button()
 	_refresh_shop()
+	_furnace_view.stop_waiting()
 
 
 ## Forja fechou: aplica o inventário novo e a mensagem guardados.
@@ -347,7 +369,8 @@ func _show_message(text: String, color: Color) -> void:
 	_result_label.add_theme_color_override("font_color", color)
 
 
-## Todos os itens: vestidos primeiro (na ordem dos slots), depois a mochila.
+## Todos os itens: vestidos primeiro (na ordem dos slots), depois a mochila. Materiais e poções ficam de fora: o
+## Ferreiro não melhora, não funde nem compra ([JOGO-34]).
 func _all_items() -> Array[InventoryState.Item]:
 	var items: Array[InventoryState.Item] = []
 	if _inventory == null:
@@ -356,7 +379,9 @@ func _all_items() -> Array[InventoryState.Item]:
 		var worn: InventoryState.Item = _inventory.item_in(slot)
 		if worn != null:
 			items.append(worn)
-	items.append_array(_inventory.bag)
+	for item: InventoryState.Item in _inventory.bag:
+		if not item.is_stackable():
+			items.append(item)
 	return items
 
 
@@ -509,6 +534,11 @@ func _set_mode(mode: String) -> void:
 	_upgrade_section.visible = mode == "upgrade"
 	_fuse_section.visible = mode == "fuse"
 	_shop_section.visible = mode == "shop"
+	var furnace: bool = mode == "furnace"
+	_furnace_view.visible = furnace
+	_selected_row.visible = not furnace
+	_pick_label.visible = not furnace
+	_pick_scroll.visible = not furnace
 	if mode == "shop" and _offers.is_empty():
 		shop_open_requested.emit()
 	_set_shop_buy(_shop_buy)
@@ -520,7 +550,24 @@ static func _tab_title(mode: String) -> String:
 			return "Melhorar"
 		"fuse":
 			return "Fundir"
+		"furnace":
+			return "Fornalha"
 	return "Loja"
+
+
+# --- Fornalha ([JOGO-34]) ---
+
+## Receitas do welcome ([member Network.recipes]): a Fornalha mostra as dela.
+func set_recipes(recipes: Array[CraftRecipe]) -> void:
+	_recipes = recipes
+	if _furnace_view != null:
+		_furnace_view.set_recipes(recipes)
+
+
+## Craft feito na Fornalha ([signal Network.craft_result]).
+func show_craft_result(item_name: String, made: int) -> void:
+	if is_node_ready():
+		_show_message("Pronto! +%d %s" % [made, item_name], SUCCESS_COLOR)
 
 
 # --- Loja ([JOGO-23]) ---

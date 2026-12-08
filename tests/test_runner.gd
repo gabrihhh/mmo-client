@@ -273,6 +273,11 @@ func _test_ui_layout() -> bool:
 		await process_frame
 		await process_frame
 		_check_ui_controls(hud, ui_size, "HUD")
+		# Toda tela da HUD precisa estar em _all_panels: fora dela, _open_panel esconde a tela e só escurece o fundo
+		# (aconteceu com a Bancada de alquimia, [JOGO-34]).
+		for child: Node in hud.get_node("Root").get_children():
+			if child is PanelContainer and (child as PanelContainer).theme_type_variation == &"FullScreenPanel":
+				_check(hud._all_panels().has(child), "tela %s está em Hud._all_panels (%s)" % [child.name, ui_size])
 		for panel: PanelContainer in hud._all_panels():
 			hud._open_panel(panel)
 			# Espera a entrada da janela (cresce até o tamanho final, [UiFx.pop_in]).

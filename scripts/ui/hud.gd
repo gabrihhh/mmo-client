@@ -35,6 +35,14 @@ signal unequip_requested(slot: String, index: int)
 signal bag_move_requested(from: int, to: int)
 ## Confirmou destruir o item [param uid] na ficha ([JOGO-24]).
 signal item_destroy_requested(uid: String)
+## "Dividir" na ficha de uma pilha ([JOGO-34]): [param amount] unidades de [param uid] vão para uma vaga nova.
+signal bag_split_requested(uid: String, amount: int)
+## Alquimia ([JOGO-34]): "Fazer" na Fornalha/Bancada; pôr a poção [param item_id] numa carta de consumível (pela ficha);
+## beber a carta [param card]; "Coletar" o ponto [param node_id].
+signal craft_requested(recipe: String, times: int)
+signal consumable_set_requested(card: int, item_id: String)
+signal consumable_use_requested(card: int)
+signal gather_requested(node_id: String)
 ## Ferreiro ([JOGO-16]): apertou "Melhorar" no item [param uid] com o atributo [param attribute]; [param guaranteed] =
 ## gastar uma pedra garantida da Loja premium ([JOGO-27]).
 signal upgrade_requested(uid: String, attribute: String, guaranteed: bool)
@@ -276,6 +284,9 @@ var _colosseum_result_panel: ColosseumResultPanel = null
 ## Fila do Coliseu ([JOGO-28]): aviso pequeno no topo enquanto espera ("Fila do Coliseu 1x1 · 0:42"); tocar reabre o
 ## painel (onde fica "Sair da fila"). Modo em que está na fila ("" = fora) e desde quando (relógio do aviso).
 var _queue_chip: Button = null
+## "Em combate" ([JOGO-33]): aviso no topo (espadas cruzadas + segundos) e os segundos que faltam (0 = fora).
+var _combat_chip: Button = null
+var _combat_seconds: int = 0
 var _queued_mode: String = ""
 var _queued_since_ms: int = 0
 ## Ferreiro ([JOGO-16]): tela de melhoria e o botão que aparece perto dele.
@@ -295,6 +306,14 @@ var _storage_button: Button = null
 ## Mercado ([JOGO-25]): tela e botão (mesmo lugar do botão do Ferreiro/Armazém; ficam a 12 m um do outro).
 var _market_panel: MarketPanel = null
 var _market_button: Button = null
+## Botões das estações novas do lobby ([CRIA-09]): Alquimia ("Em breve" até as poções) e Loja premium.
+var _alchemy_button: Button = null
+var _premium_station_button: Button = null
+## Alquimia ([JOGO-34]): tela da Bancada, as 2 cartas de consumível (embaixo do ataque e do Menu) e o "Coletar".
+var _alchemy_panel: AlchemyPanel = null
+var _consumable_cards: Array[TouchActionButton] = []
+var _gather_button: Button = null
+var _near_gather: String = ""
 ## Portal ([MUN-06]): janela de destinos e o botão "Teleporte" (só perto do portal).
 var _teleport_panel: TeleportPanel = null
 var _teleport_button: Button = null
@@ -353,6 +372,8 @@ func _ready() -> void:
 	_item_detail.back_pressed.connect(_open_panel.bind(_inventory_panel))
 	_item_detail.action_pressed.connect(_on_item_action)
 	_item_detail.destroy_confirmed.connect(_on_item_destroy)
+	_item_detail.split_requested.connect(_on_item_split)
+	_item_detail.consumable_card_requested.connect(_on_item_to_card)
 	_menu_dimmer.gui_input.connect(_on_dimmer_input)
 	_setup_safe_margins()
 	_vitals_frame.resized.connect(play_area_changed.emit)
@@ -490,9 +511,49 @@ func set_inventory(inventory: InventoryState) -> void:
 	_storage_panel.show_inventory(inventory)
 	_market_panel.show_inventory(inventory)
 	_trade_panel.show_inventory(inventory)
+	_alchemy_panel.show_inventory(inventory)
+	_refresh_consumable_cards()
 	# A ficha aberta mostrava o inventário antigo: volta para a tela do inventário.
 	if _item_detail.visible:
 		_open_panel(_inventory_panel)
+
+
+## "Em combate" ([JOGO-33]): aviso no topo, sem toque (não abre nada). Fica logo acima do aviso da fila do Coliseu.
+func _build_combat_chip() -> void:
+	var root: Control = $Root
+	_combat_chip = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "sword_crossed", 28)
+	_combat_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_combat_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_combat_chip.offset_top = 210.0
+	_combat_chip.offset_left = -130.0
+	_combat_chip.offset_right = 130.0
+	_combat_chip.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+	_combat_chip.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+	_combat_chip.add_theme_color_override("font_disabled_color", Color(1.0, 0.45, 0.4))
+	_combat_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_combat_chip.focus_mode = Control.FOCUS_NONE
+	_combat_chip.modulate = Color(1, 1, 1, 0.9)
+	_combat_chip.visible = false
+	root.add_child(_combat_chip)
+	root.move_child(_combat_chip, _menu_dimmer.get_index())
+
+
+## "Em combate" ([JOGO-33]): segundos que faltam, do servidor (0 = fora). Mostra "Em combate · 7s" no topo (não na
+## arena do Coliseu, onde nada disso vale de qualquer jeito).
+func set_combat(seconds: int) -> void:
+	_combat_seconds = maxi(seconds, 0)
+	var showing: bool = _combat_seconds > 0 and not _arena_mode
+	_combat_chip.visible = showing
+	if showing:
+		var text: String = "Em combate · %ds" % _combat_seconds
+		if _combat_chip.text != text:
+			_combat_chip.text = text
+
+
+## Telas que não abrem "Em combate" ([JOGO-33]): inventário (trocar de item), serviços e portal. A troca e o baú
+## não estão aqui: o servidor já recusa o pedido (a tela só abre com a resposta dele).
+func _combat_blocked_panels() -> Array[PanelContainer]:
+	return [_inventory_panel, _item_detail, _blacksmith_panel, _storage_panel, _market_panel, _premium_panel, _teleport_panel, _alchemy_panel]
 
 
 ## Moedas do personagem ([JOGO-15]), mostradas no Inventário.
@@ -524,6 +585,19 @@ func _on_item_action(item: InventoryState.Item, equipped: bool) -> void:
 	else:
 		equip_requested.emit(item.uid)
 	_open_panel(_inventory_panel)
+
+
+## "Dividir" numa pilha ([JOGO-34]): pede ao servidor e volta para o inventário (a vaga nova aparece com o inventário).
+func _on_item_split(item: InventoryState.Item, amount: int) -> void:
+	bag_split_requested.emit(item.uid, amount)
+	_open_panel(_inventory_panel)
+
+
+## "Carta 1"/"Carta 2" na ficha de uma poção ([JOGO-34]): põe na carta de consumível e volta para o inventário.
+func _on_item_to_card(item: InventoryState.Item, card: int) -> void:
+	consumable_set_requested.emit(card, item.item_id)
+	_open_panel(_inventory_panel)
+	show_toast("%s na carta %d" % [item.name, card + 1])
 
 
 ## "Sim" em destruir: pede ao servidor e volta para o inventário (o item some quando o inventário novo chegar).
@@ -594,6 +668,8 @@ func show_toast(text: String) -> void:
 		_storage_panel.show_notice(text)
 	if _market_panel.visible:
 		_market_panel.show_notice(text)
+	if _alchemy_panel.visible:
+		_alchemy_panel.show_notice(text)
 	var fresh: bool = _toast_left <= 0.0
 	_toast.text = text
 	_fit_toast()
@@ -676,6 +752,7 @@ func _build_social_panels() -> void:
 	_build_ranking_ui()
 	_build_premium_ui()
 	_build_colosseum_ui()
+	_build_combat_chip()
 	_build_social_settings()
 	_build_perf_setting()
 	_build_combat_feel_settings()
@@ -684,6 +761,7 @@ func _build_social_panels() -> void:
 	_build_storage_ui()
 	_build_market_ui()
 	_build_teleport_ui()
+	_build_lobby_station_buttons()
 	_build_chat_ui()
 	_build_chest_ui()
 	_build_trade_ui()
@@ -819,6 +897,178 @@ func set_portal_near(near: bool) -> void:
 		_place_teleport_button()
 	if not near and _teleport_panel.visible:
 		_open_panel(null)
+
+
+## Estações novas do lobby ([CRIA-09]): botões "Alquimia" (poção) e "Loja premium" (diamante) no lugar dos botões
+## do Ferreiro/Mercador/Armazém (só perto delas, [method set_alchemy_near]/[method set_premium_near]). A Alquimia abre a
+## Bancada ([AlchemyPanel], [JOGO-34]); a Loja premium abre a mesma loja do Menu.
+func _build_lobby_station_buttons() -> void:
+	_build_alchemy_ui()
+	_alchemy_button = _make_station_button("Alquimia", "icon_potion")
+	_alchemy_button.pressed.connect(func() -> void: _open_panel(_alchemy_panel))
+	_premium_station_button = _make_station_button("Loja premium", "icon_diamond")
+	_premium_station_button.pressed.connect(_open_panel.bind(_premium_panel))
+	_controls_frame.resized.connect(_place_lobby_station_buttons)
+	_place_lobby_station_buttons()
+
+
+## Botão de estação escondido, acima dos controles (mesmo tamanho dos outros botões de estação).
+func _make_station_button(text: String, icon: String) -> Button:
+	var root: Control = $Root
+	var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(text), icon)
+	button.custom_minimum_size = Vector2(300.0, 84.0)
+	button.visible = false
+	root.add_child(button)
+	root.move_child(button, _menu_dimmer.get_index())
+	return button
+
+
+func _place_lobby_station_buttons() -> void:
+	var view: Vector2 = ($Root as Control).size
+	for button: Button in [_alchemy_button, _premium_station_button]:
+		button.size = button.custom_minimum_size
+		button.position = Vector2((view.x - button.size.x) / 2.0, _controls_frame.position.y - button.size.y - 16.0)
+
+
+## Perto (ou longe) da bancada de alquimia: mostra/esconde o botão; longe, fecha a tela dela.
+func set_alchemy_near(near: bool) -> void:
+	if _alchemy_button.visible != near:
+		_alchemy_button.visible = near
+		_place_lobby_station_buttons()
+	if not near and _alchemy_panel.visible:
+		_open_panel(null)
+		show_toast("Você se afastou da bancada")
+
+
+# --- Alquimia ([JOGO-34]) ---
+
+## Poção → recurso que ela enche (as cartas com o mesmo recurso dividem a recarga). ATENÇÃO: PotionEffect.resource em
+## mmo-server/src/items/stackables.ts.
+const POTION_RESOURCE: Dictionary[String, String] = {"health_potion": "hp", "mana_potion": "mana"}
+## Nome curto na carta de consumível.
+const POTION_SHORT: Dictionary[String, String] = {"health_potion": "Vida", "mana_potion": "Mana"}
+## Tamanho (px) de cada carta de consumível: mais baixa que as cartas, na largura do botão de cima.
+const CONSUMABLE_CARD_SIZE: Vector2 = Vector2(160.0, 76.0)
+
+
+## Tela da Bancada, as 2 cartas de consumível e o botão "Coletar" (mesmo lugar do "Abrir baú").
+func _build_alchemy_ui() -> void:
+	var root: Control = $Root
+	_alchemy_panel = AlchemyPanel.new()
+	root.add_child(_alchemy_panel)
+	_alchemy_panel.close_pressed.connect(_open_panel.bind(null))
+	_alchemy_panel.craft_requested.connect(craft_requested.emit)
+	_blacksmith_panel.craft_requested.connect(craft_requested.emit)
+	# Cartas de consumível: uma embaixo do botão de ataque, outra embaixo do Menu (pedido do dono).
+	for i: int in range(2):
+		var column: Node = (attack_button if i == 0 else _menu_button).get_parent()
+		var card: TouchActionButton = TouchActionButton.new()
+		card.custom_minimum_size = CONSUMABLE_CARD_SIZE
+		card.card_texture = _menu_button.card_texture
+		card.card_pressed_texture = _menu_button.card_pressed_texture
+		card.font_size = 22
+		card.tapped.connect(_on_consumable_tapped.bind(i))
+		column.add_child(card)
+		_consumable_cards.append(card)
+	_refresh_consumable_cards()
+	_gather_button = PixelMenuPanel.make_button("Coletar")
+	_gather_button.custom_minimum_size = Vector2(300.0, 84.0)
+	_gather_button.visible = false
+	_gather_button.pressed.connect(func() -> void: gather_requested.emit(_near_gather))
+	root.add_child(_gather_button)
+	root.move_child(_gather_button, _menu_dimmer.get_index())
+	_controls_frame.resized.connect(_place_gather_button)
+	_place_gather_button()
+
+
+func _place_gather_button() -> void:
+	var view: Vector2 = ($Root as Control).size
+	_gather_button.size = _gather_button.custom_minimum_size
+	_gather_button.position = Vector2((view.x - _gather_button.size.x) / 2.0, _controls_frame.position.y - _gather_button.size.y - 16.0)
+
+
+## As cartas de consumível mostram a poção posta e quantas há; vazia = "Poção / vazia". No Coliseu ficam apagadas
+## (poção não vale lá, [JOGO-28]).
+func _refresh_consumable_cards() -> void:
+	for i: int in range(_consumable_cards.size()):
+		var card: TouchActionButton = _consumable_cards[i]
+		var item_id: String = _inventory.consumable_ids[i] if _inventory != null else ""
+		var count: int = _inventory.consumable_counts[i] if _inventory != null else 0
+		var has: bool = not item_id.is_empty() and count > 0
+		card.text = POTION_SHORT.get(item_id, "Poção") if has else "Poção"
+		card.caption = ("x%d" % count) if has else ("Coliseu" if _arena_mode else "vazia")
+		card.picture = ItemIcons.item(item_id) if has else null
+		# Menu aberto = fundo escurecido visível (não usa is_menu_open: roda antes de todas as telas existirem).
+		card.enabled = not _arena_mode and not _menu_dimmer.visible
+		card.modulate.a = 1.0 if has else 0.6
+		card.queue_redraw()
+
+
+func _on_consumable_tapped(card: int) -> void:
+	if _inventory == null or _inventory.consumable_ids[card].is_empty() or _inventory.consumable_counts[card] <= 0:
+		show_toast("Ponha uma poção aqui: Mochila → toque na poção → Carta %d" % (card + 1))
+		return
+	if _consumable_cards[card].cooldown_remaining() > 0.0:
+		return
+	consumable_use_requested.emit(card)
+
+
+## Bebeu a poção ([signal Network.consumable_used]): as cartas com o mesmo tipo (vida ou mana) entram em recarga.
+func show_consumable_used(_card: int, resource: String, cooldown: float) -> void:
+	if _inventory == null:
+		return
+	for i: int in range(_consumable_cards.size()):
+		if POTION_RESOURCE.get(_inventory.consumable_ids[i], "") == resource:
+			_consumable_cards[i].set_cooldown(cooldown, cooldown)
+
+
+## Receitas do welcome ([member Network.recipes]): Fornalha do Ferreiro e Bancada.
+func set_recipes(recipes: Array[CraftRecipe]) -> void:
+	_blacksmith_panel.set_recipes(recipes)
+	_alchemy_panel.set_recipes(recipes)
+
+
+## Craft feito ([signal Network.craft_result]): mensagem na tela aberta.
+func show_craft_result(item_name: String, made: int) -> void:
+	if _alchemy_panel.visible:
+		_alchemy_panel.show_result(item_name, made)
+	elif _blacksmith_panel.visible:
+		_blacksmith_panel.show_craft_result(item_name, made)
+	else:
+		show_toast("+%d %s" % [made, item_name])
+
+
+## Perto de um ponto de coleta disponível ([param node_id]; "" = nenhum): mostra "Coletar <nome>" ([param label]).
+func set_gather_near(node_id: String, label: String) -> void:
+	if node_id == _near_gather:
+		return
+	_near_gather = node_id
+	_gather_button.text = "Coletar %s" % label if not label.is_empty() else "Coletar"
+	_gather_button.visible = not node_id.is_empty()
+	_place_gather_button()
+
+
+## Coleta ([signal Network.gather_event]): começou → barrinha com o ícone; terminou/cancelou → some, com o aviso.
+func show_gather(state: String, seconds: float, item_name: String, item_id: String) -> void:
+	match state:
+		"started":
+			cast_bar.start(ItemIcons.item(item_id), seconds)
+		"done":
+			cast_bar.stop()
+			show_toast("+1 %s" % item_name)
+		"full":
+			cast_bar.stop()
+			show_toast("Mochila cheia")
+		"cancelled":
+			cast_bar.stop()
+			show_toast("Coleta cancelada")
+
+
+## Perto (ou longe) da estação da Loja premium: mostra/esconde o botão (a loja aberta fica: ela também abre pelo Menu).
+func set_premium_near(near: bool) -> void:
+	if _premium_station_button.visible != near:
+		_premium_station_button.visible = near
+		_place_lobby_station_buttons()
 
 
 ## Mercado: página da busca, seus anúncios e ação feita ([Network]).
@@ -1136,6 +1386,8 @@ func _build_guild_ui() -> void:
 	_guild_button.name = "GuildButton"
 	_guild_button.unique_name_in_owner = false
 	_guild_button.text = "Guilda"
+	# Ícone próprio (escudo azul com espada, [CLI-08]); duplicado de "Jogadores Próximos", vinha com o ícone deles.
+	PixelMenuPanel.set_icon(_guild_button, "icon_guild")
 	_guild_button.visible = true
 	_friends_button.add_sibling(_guild_button)
 	_guild_button.pressed.connect(_open_panel.bind(_guild_panel))
@@ -1281,6 +1533,7 @@ func set_arena_mode(on: bool) -> void:
 	_group_button.visible = not on and _group_button.visible
 	_leave_match_button.visible = on
 	_leave_match_armed = false
+	_refresh_consumable_cards()
 	_leave_match_button.text = "Sair da partida"
 	_arena_bar.visible = on
 	if on:
@@ -1935,11 +2188,18 @@ func is_any_panel_open() -> bool:
 
 ## Todos os painéis do menu (um aberto por vez).
 func _all_panels() -> Array[PanelContainer]:
-	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel]
+	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel]
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.
 func _open_panel(panel: PanelContainer) -> void:
+	# "Em combate" ([JOGO-33]): não abre inventário/serviços/portal. Quem já está numa dessas telas (abriu antes do
+	# combate) ainda navega entre elas (ex.: ficha do item → Voltar); as ações em si o servidor recusa.
+	if _combat_seconds > 0 and panel != null and not panel.visible:
+		var blocked: Array[PanelContainer] = _combat_blocked_panels()
+		if blocked.has(panel) and not blocked.any(func(open: PanelContainer) -> bool: return open.visible):
+			show_toast("Você está em combate.")
+			return
 	# Fechar a janela de uma troca em andamento (X, Cancelar, tocar fora, morrer) cancela a troca ([SOC-05]).
 	if _trade_panel != null and _trade_panel.visible and panel != _trade_panel and _trade_panel.is_active():
 		_trade_panel.clear()
@@ -1960,6 +2220,8 @@ func _open_panel(panel: PanelContainer) -> void:
 	_menu_button.enabled = playing
 	for card: TouchActionButton in _cards:
 		card.enabled = playing and not card.text.is_empty()
+	for card: TouchActionButton in _consumable_cards:
+		card.enabled = playing and not _arena_mode
 	# Solta o joystick se estava sendo usado quando o menu abriu.
 	if not playing:
 		joystick.release()

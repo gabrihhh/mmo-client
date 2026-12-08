@@ -293,6 +293,8 @@ func _target_at(point: Vector2) -> Dictionary:
 ## "ok" = pode soltar ali; "" = soltar ali não faz nada (sem aviso); outro texto = não pode (o aviso).
 func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, target: Dictionary) -> String:
 	var slot_name: String = String(AbilityView.SLOT_LABELS.get(item.slot, item.slot)).to_lower()
+	if item.is_stackable() and (target.has("slot") or target.has("doll")):
+		return "%s não se veste" % item.name
 	if target.has("slot"):
 		var slot: String = target["slot"]
 		if from_bag < 0:

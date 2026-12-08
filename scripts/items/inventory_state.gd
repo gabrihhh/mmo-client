@@ -24,8 +24,14 @@ class Item:
 	## "medium" | "high" ([JOGO-09]). Vazio = sem perfil.
 	## ATENÇÃO: espelha SetProfileView em mmo-server/src/net/protocol.ts.
 	var profile: Dictionary[String, String] = {}
-	## "hand", "head", "chest" ou "feet".
+	## "hand", "head", "chest" ou "feet"; vazio em material e poção (não se vestem, [JOGO-34]).
 	var slot: String = ""
+	## "equipment", "material" ou "potion" ([JOGO-34]).
+	## ATENÇÃO: ItemKind do ItemView em mmo-server/src/net/protocol.ts.
+	var kind: String = "equipment"
+	## Unidades na vaga (peça = 1) e o máximo de uma pilha (peça = 1; empilhável = 99).
+	var count: int = 1
+	var max_stack: int = 1
 	## Ataque simples (só armas); null nos outros.
 	var basic_attack: AbilityView = null
 	var abilities: Array[AbilityView] = []
@@ -49,9 +55,15 @@ class Item:
 	## ATENÇÃO: sellPrice do ItemView em mmo-server/src/net/protocol.ts (conta em src/items/shop.ts).
 	var sell_price: int = 0
 
-	## Nome com o nível: "Espada Longa +3" (+0 = só o nome).
+	## Nome com o nível: "Espada Longa +3" (+0 = só o nome); pilha com a quantidade: "Areia x12" ([JOGO-34]).
 	func display_name() -> String:
+		if is_stackable():
+			return name if count <= 1 else "%s x%d" % [name, count]
 		return name if level <= 0 else "%s +%d" % [name, level]
+
+	## Material ou poção: empilha, não se veste, não vai ao Ferreiro ([JOGO-34]).
+	func is_stackable() -> bool:
+		return kind != "equipment"
 
 	static func from_dict(data: Dictionary) -> Item:
 		var item: Item = Item.new()
@@ -61,6 +73,10 @@ class Item:
 		item.description = Protocol.read_string(data, "description")
 		item.set_name = Protocol.read_string(data, "set")
 		item.slot = Protocol.read_string(data, "slot")
+		var kind: String = Protocol.read_string(data, "kind")
+		item.kind = kind if kind in ["equipment", "material", "potion"] else "equipment"
+		item.count = maxi(1, Protocol.read_int(data, "count", 1))
+		item.max_stack = maxi(1, Protocol.read_int(data, "maxStack", 1))
 		item.bonus_hp = Protocol.read_float(data, "bonusHp")
 		var profile: Dictionary = Protocol.read_dict(data, "profile")
 		for key: String in ["damage", "health", "healing", "cooldown"]:
@@ -104,6 +120,11 @@ var bag_capacity: int = 0
 var storage: Array[Item] = []
 var storage_capacity: int = 0
 var storage_tab_cost: int = 0
+## As 2 cartas de consumível da HUD ([JOGO-34]): poção posta e quantas há somando a mochila. Vazia = id "".
+## ATENÇÃO: consumables do InventoryView em mmo-server/src/net/protocol.ts.
+var consumable_ids: Array[String] = ["", ""]
+var consumable_names: Array[String] = ["", ""]
+var consumable_counts: Array[int] = [0, 0]
 ## Ataque simples sem arma.
 var unarmed_attack: AbilityView = AbilityView.new("punch", "Soco", "Arma", AbilityView.AimType.DIRECTION, 1.5)
 
@@ -125,11 +146,29 @@ static func from_dict(data: Dictionary) -> InventoryState:
 			state.storage.append(stored)
 	state.storage_capacity = Protocol.read_int(data, "storageCapacity")
 	state.storage_tab_cost = Protocol.read_int(data, "storageTabCost")
+	var cards: Variant = data.get("consumables")
+	if cards is Array:
+		var list: Array = cards as Array
+		for i: int in range(mini(2, list.size())):
+			if list[i] is Dictionary:
+				var card: Dictionary = list[i] as Dictionary
+				state.consumable_ids[i] = Protocol.read_string(card, "itemId")
+				state.consumable_names[i] = Protocol.read_string(card, "name")
+				state.consumable_counts[i] = Protocol.read_int(card, "count")
 	var unarmed: Dictionary = Protocol.read_dict(data, "unarmedAttack")
 	if not unarmed.is_empty():
 		state.unarmed_attack = AbilityView.from_dict(unarmed, "hand")
 		state.unarmed_attack.is_basic_attack = true
 	return state
+
+
+## Unidades de [param item_id] somando as pilhas da mochila ([JOGO-34]).
+func count_of(item_id: String) -> int:
+	var total: int = 0
+	for item: Item in bag:
+		if item.item_id == item_id:
+			total += item.count
+	return total
 
 
 ## Item vestido no [param slot], ou null.

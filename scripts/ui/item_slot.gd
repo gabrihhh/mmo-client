@@ -38,6 +38,8 @@ const EMPTY_BORDER: Color = Color(0.45, 0.36, 0.26, 0.55)
 ## Moldura de alvo ao arrastar: pode soltar / não pode.
 const DROP_OK: Color = Color(0.45, 0.95, 0.45)
 const DROP_NO: Color = Color(0.95, 0.35, 0.3)
+## Cor do "x12" (quantidade da pilha, [JOGO-34]).
+const COUNT_COLOR: Color = Color(1.0, 0.97, 0.9)
 ## Cor do "+N" (nível de melhoria, [JOGO-16]).
 const LEVEL_COLOR: Color = Color(1.0, 0.84, 0.3)
 ## Transparência do item enquanto está sendo arrastado (fica o "buraco" de onde saiu).
@@ -184,6 +186,15 @@ func _draw() -> void:
 	else:
 		draw_string(get_theme_default_font(), inner.position + Vector2(0, inner.size.y / 2.0), item.name,
 			HORIZONTAL_ALIGNMENT_CENTER, inner.size.x, 16, Color.WHITE)
+	# Pilha ([JOGO-34]): quantidade com contorno no canto de baixo à direita (1 unidade não mostra).
+	if item.is_stackable() and item.count > 1:
+		var count_font: Font = get_theme_default_font()
+		var count_size: int = int(clampf(size.x * 0.22, 16.0, 32.0))
+		var count_text: String = str(item.count)
+		var count_width: float = count_font.get_string_size(count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, count_size).x
+		var count_at: Vector2 = Vector2(size.x - count_width - BORDER_PX - 4.0, size.y - BORDER_PX - 6.0)
+		draw_string_outline(count_font, count_at, count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, count_size, 6, Color8(24, 16, 12))
+		draw_string(count_font, count_at, count_text, HORIZONTAL_ALIGNMENT_LEFT, -1, count_size, COUNT_COLOR)
 	# Nível de melhoria ([JOGO-16]): "+3" dourado com contorno no canto de cima à direita.
 	if item.level > 0:
 		var font: Font = get_theme_default_font()
