@@ -10,6 +10,8 @@ extends VBoxContainer
 ## - mochila → outra vaga da mochila: **troca de lugar** (vaga livre = vai para o fim);
 ## - vestido → vaga da mochila: **tira** para aquela vaga; se a vaga tem um item do mesmo slot, **troca** com ele.
 ## Quem faz é o servidor ([JOGO-04]); esta tela só pede (sinais) e se refaz quando o inventário novo chega.
+## - mochila (poção) → quadro **Consumível 1/2**: põe a poção na carta de consumível da HUD ([JOGO-34]);
+## - Consumível → mochila: **esvazia** aquele consumível (as poções nunca saíram da mochila).
 ## Arrastando perto da borda de cima/baixo da mochila, ela rola sozinha. Toque rápido num item abre a ficha.
 
 ## Tocou num item ([param equipped] = vestido) para abrir a ficha.
@@ -22,7 +24,11 @@ signal equip_requested(uid: String)
 signal unequip_requested(slot: String, index: int)
 ## Trocar de lugar os itens das vagas [param from] e [param to] da mochila.
 signal bag_move_requested(from: int, to: int)
+## Pôr a poção [param item_id] no consumível [param card] (0 ou 1); vazio = esvaziar ([JOGO-34]).
+signal consumable_set_requested(card: int, item_id: String)
 
+## Lado (px) de cada quadro de consumível ([JOGO-34]).
+const CONSUMABLE_SLOT_PX: float = 104.0
 ## Lado (px) de cada quadro da mochila e colunas da grade.
 const BAG_SLOT_PX: float = 120.0
 const BAG_COLUMNS: int = 5
@@ -47,13 +53,16 @@ var _hint_label: Label = null
 var _bag_scroll: ScrollContainer = null
 var _bag_grid: GridContainer = null
 var _bag_slots: Array[ItemSlot] = []
+## Os 2 quadros de consumível ([JOGO-34]): a poção posta em cada carta da HUD e quantas há na mochila.
+var _consumable_slots: Array[ItemSlot] = []
 var _inventory: InventoryState = null
 var _notice_left: float = 0.0
 
-## Arrasto em andamento: de onde saiu (vaga da mochila ou slot vestido) e o item.
+## Arrasto em andamento: de onde saiu (vaga da mochila, slot vestido ou consumível) e o item.
 var _drag_item: InventoryState.Item = null
 var _drag_from_bag: int = -1
 var _drag_from_slot: String = ""
+var _drag_from_consumable: int = -1
 var _drag_point: Vector2 = Vector2.INF
 var _ghost: TextureRect = null
 
@@ -66,11 +75,12 @@ func _ready() -> void:
 	add_child(_doll)
 	for slot: String in _doll.slot_views():
 		var view: ItemSlot = _doll.slot_view(slot)
-		view.drag_started.connect(_on_drag_started.bind(-1, slot))
+		view.drag_started.connect(_on_drag_started.bind(-1, slot, -1))
 		view.drag_moved.connect(_on_drag_moved)
 		view.drag_ended.connect(_on_drag_ended)
 
 	add_child(_build_status_row())
+	add_child(_build_consumable_row())
 
 	_hint_label = Label.new()
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -138,6 +148,71 @@ func _build_status_row() -> Control:
 	return panel
 
 
+## Linha "Consumível 1" / "Consumível 2" ([JOGO-34]): os quadros das 2 cartas de consumível da HUD. Arrastar uma
+## poção da mochila para cá põe ela na carta; arrastar daqui para a mochila esvazia.
+func _build_consumable_row() -> Control:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	for i: int in range(2):
+		var column: VBoxContainer = VBoxContainer.new()
+		column.add_theme_constant_override("separation", 4)
+		var title: Label = Label.new()
+		title.text = "Consumível %d" % (i + 1)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+		title.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+		column.add_child(title)
+		var view: ItemSlot = ItemSlot.new()
+		view.custom_minimum_size = Vector2(CONSUMABLE_SLOT_PX, CONSUMABLE_SLOT_PX)
+		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		view.show_item(null, "Poção")
+		view.pressed.connect(_on_consumable_pressed.bind(i))
+		view.drag_started.connect(_on_drag_started.bind(-1, "", i))
+		view.drag_moved.connect(_on_drag_moved)
+		view.drag_ended.connect(_on_drag_ended)
+		column.add_child(view)
+		row.add_child(column)
+		_consumable_slots.append(view)
+	return row
+
+
+## A 1ª pilha da mochila da poção posta no consumível [param card]; [code]null[/code] = vazio ou sem ela na mochila.
+func _consumable_stack(card: int) -> InventoryState.Item:
+	if _inventory == null or _inventory.consumable_ids[card].is_empty():
+		return null
+	for stack: InventoryState.Item in _inventory.bag:
+		if stack.item_id == _inventory.consumable_ids[card]:
+			return stack
+	return null
+
+
+## O que o quadro do consumível [param card] mostra: a poção com a soma de todas as pilhas dela na mochila (é o que a
+## carta da HUD bebe). [code]null[/code] = vazio.
+func _consumable_item(card: int) -> InventoryState.Item:
+	var stack: InventoryState.Item = _consumable_stack(card)
+	if stack == null:
+		return null
+	var shown: InventoryState.Item = InventoryState.Item.new()
+	shown.uid = stack.uid
+	shown.item_id = stack.item_id
+	shown.name = stack.name
+	shown.description = stack.description
+	shown.kind = stack.kind
+	shown.max_stack = stack.max_stack
+	shown.count = _inventory.count_of(stack.item_id)
+	return shown
+
+
+## Toque num consumível: cheio abre a ficha da poção (a 1ª pilha da mochila); vazio ensina a pôr.
+func _on_consumable_pressed(card: int) -> void:
+	var stack: InventoryState.Item = _consumable_stack(card)
+	if stack != null:
+		item_pressed.emit(stack, false)
+	else:
+		show_notice("Arraste uma poção da mochila para o Consumível %d" % (card + 1))
+
+
 ## Mostra [param inventory]: quadros vestidos, boneco 3D (do jogador local) e a grade da mochila (vagas livres vazias
 ## até a capacidade).
 func show_inventory(inventory: InventoryState) -> void:
@@ -148,6 +223,10 @@ func show_inventory(inventory: InventoryState) -> void:
 	for child: Node in _bag_grid.get_children():
 		child.queue_free()
 	_bag_slots.clear()
+	for i: int in range(_consumable_slots.size()):
+		var potion: InventoryState.Item = _consumable_item(i)
+		_consumable_slots[i].show_item(potion, "Poção")
+		_consumable_slots[i].draggable = potion != null
 	_bag_label.text = "Mochila %d/%d" % [inventory.bag.size(), inventory.bag_capacity]
 	for i: int in range(maxi(inventory.bag_capacity, inventory.bag.size())):
 		var view: ItemSlot = ItemSlot.new()
@@ -157,7 +236,7 @@ func show_inventory(inventory: InventoryState) -> void:
 			view.show_item(item)
 			view.draggable = true
 			view.pressed.connect(item_pressed.emit.bind(item, false))
-			view.drag_started.connect(_on_drag_started.bind(i, ""))
+			view.drag_started.connect(_on_drag_started.bind(i, "", -1))
 			view.drag_moved.connect(_on_drag_moved)
 			view.drag_ended.connect(_on_drag_ended)
 		else:
@@ -234,12 +313,16 @@ func _on_equipped_pressed(slot: String) -> void:
 		item_pressed.emit(item, true)
 
 
-func _on_drag_started(bag_index: int, slot: String) -> void:
+func _on_drag_started(bag_index: int, slot: String, consumable: int) -> void:
 	if _inventory == null:
 		return
 	_drag_from_bag = bag_index
 	_drag_from_slot = slot
-	_drag_item = _inventory.bag[bag_index] if bag_index >= 0 else _inventory.item_in(slot)
+	_drag_from_consumable = consumable
+	if consumable >= 0:
+		_drag_item = _consumable_item(consumable)
+	else:
+		_drag_item = _inventory.bag[bag_index] if bag_index >= 0 else _inventory.item_in(slot)
 	if _drag_item == null:
 		_cancel_drag()
 		return
@@ -262,8 +345,17 @@ func _on_drag_ended(point: Vector2) -> void:
 	var item: InventoryState.Item = _drag_item
 	var from_bag: int = _drag_from_bag
 	var from_slot: String = _drag_from_slot
+	var from_consumable: int = _drag_from_consumable
 	var target: Dictionary = _target_at(point)
 	_cancel_drag()
+	if from_consumable >= 0:
+		# Consumível → mochila: esvazia (a poção já está na mochila); solto no outro consumível: muda de carta.
+		if target.has("bag"):
+			consumable_set_requested.emit(from_consumable, "")
+		elif target.has("consumable") and int(target["consumable"]) != from_consumable:
+			consumable_set_requested.emit(int(target["consumable"]), item.item_id)
+			consumable_set_requested.emit(from_consumable, "")
+		return
 	if target.is_empty():
 		return
 	var verdict: String = _verdict(item, from_bag, from_slot, target)
@@ -274,13 +366,16 @@ func _on_drag_ended(point: Vector2) -> void:
 
 
 ## Alvo embaixo de [param point]: {"bag": índice} (vaga da mochila visível), {"slot": slot} (quadro vestido) ou
-## {"doll": true} (o boneco). Vazio = nada.
+## {"doll": true} (o boneco) ou {"consumable": 0 ou 1}. Vazio = nada.
 func _target_at(point: Vector2) -> Dictionary:
 	if point == Vector2.INF:
 		return {}
 	for slot: String in _doll.slot_views():
 		if _doll.slot_view(slot).get_global_rect().has_point(point):
 			return {"slot": slot}
+	for i: int in range(_consumable_slots.size()):
+		if _consumable_slots[i].get_global_rect().has_point(point):
+			return {"consumable": i}
 	if _doll.character_global_rect().has_point(point):
 		return {"doll": true}
 	if _bag_scroll.get_global_rect().has_point(point):
@@ -293,6 +388,13 @@ func _target_at(point: Vector2) -> Dictionary:
 ## "ok" = pode soltar ali; "" = soltar ali não faz nada (sem aviso); outro texto = não pode (o aviso).
 func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, target: Dictionary) -> String:
 	var slot_name: String = String(AbilityView.SLOT_LABELS.get(item.slot, item.slot)).to_lower()
+	# Consumível ([JOGO-34]): só poção da mochila entra; tirar de um consumível = soltar na mochila ou no outro.
+	if _drag_from_consumable >= 0:
+		return "ok" if target.has("bag") or target.has("consumable") else ""
+	if target.has("consumable"):
+		if from_bag < 0:
+			return ""
+		return "ok" if item.kind == "potion" else "Só poção vai no consumível"
 	if item.is_stackable() and (target.has("slot") or target.has("doll")):
 		return "%s não se veste" % item.name
 	if target.has("slot"):
@@ -316,6 +418,9 @@ func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, targe
 
 
 func _apply_drop(item: InventoryState.Item, from_bag: int, from_slot: String, target: Dictionary) -> void:
+	if target.has("consumable"):
+		consumable_set_requested.emit(int(target["consumable"]), item.item_id)
+		return
 	if target.has("slot") or target.has("doll"):
 		equip_requested.emit(item.uid)
 		return
@@ -338,6 +443,8 @@ func _update_highlights() -> void:
 		_doll.slot_view(slot).drop_highlight = level if target.get("slot", "") == slot else 0
 	for i: int in range(_bag_slots.size()):
 		_bag_slots[i].drop_highlight = level if target.has("bag") and int(target["bag"]) == i else 0
+	for i: int in range(_consumable_slots.size()):
+		_consumable_slots[i].drop_highlight = level if target.has("consumable") and int(target["consumable"]) == i else 0
 	_doll.set_character_highlight(target.has("doll") and level > 0)
 
 
@@ -345,6 +452,7 @@ func _cancel_drag() -> void:
 	_drag_item = null
 	_drag_from_bag = -1
 	_drag_from_slot = ""
+	_drag_from_consumable = -1
 	_drag_point = Vector2.INF
 	if _ghost != null:
 		_ghost.visible = false
@@ -352,7 +460,7 @@ func _cancel_drag() -> void:
 		for slot: String in _doll.slot_views():
 			_doll.slot_view(slot).drop_highlight = 0
 		_doll.set_character_highlight(false)
-	for view: ItemSlot in _bag_slots:
+	for view: ItemSlot in _bag_slots + _consumable_slots:
 		if is_instance_valid(view):
 			view.drop_highlight = 0
 

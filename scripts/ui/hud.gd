@@ -227,6 +227,8 @@ var _side_base: Dictionary[Control, Vector2] = {}
 ## Botão do ataque simples.
 @onready var attack_button: TouchActionButton = %AttackButton
 @onready var _menu_button: TouchActionButton = %MenuButton
+## Linha das 2 cartas de consumível ([JOGO-34]): lado a lado, embaixo do ataque e do Menu.
+@onready var _consumable_row: HBoxContainer = %ConsumableRow
 ## Barra de carregamento do lançamento (acima dos controles, [CLI-08]): o [CombatController] liga e desliga.
 @onready var cast_bar: CastBar = %CastBar
 
@@ -369,6 +371,7 @@ func _ready() -> void:
 	_inventory_view.equip_requested.connect(equip_requested.emit)
 	_inventory_view.unequip_requested.connect(unequip_requested.emit)
 	_inventory_view.bag_move_requested.connect(bag_move_requested.emit)
+	_inventory_view.consumable_set_requested.connect(consumable_set_requested.emit)
 	_item_detail.back_pressed.connect(_open_panel.bind(_inventory_panel))
 	_item_detail.action_pressed.connect(_on_item_action)
 	_item_detail.destroy_confirmed.connect(_on_item_destroy)
@@ -528,6 +531,10 @@ func _build_combat_chip() -> void:
 	_combat_chip.offset_left = -130.0
 	_combat_chip.offset_right = 130.0
 	_combat_chip.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+	# Sem corte: com "…" ligado (padrão do make_button) o texto "Em combate · 7s" não cabia e aparecia "Em combate…".
+	# O chip cresce para os dois lados até caber o texto inteiro.
+	_combat_chip.clip_text = false
+	_combat_chip.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_combat_chip.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 	_combat_chip.add_theme_color_override("font_disabled_color", Color(1.0, 0.45, 0.4))
 	_combat_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -593,11 +600,11 @@ func _on_item_split(item: InventoryState.Item, amount: int) -> void:
 	_open_panel(_inventory_panel)
 
 
-## "Carta 1"/"Carta 2" na ficha de uma poção ([JOGO-34]): põe na carta de consumível e volta para o inventário.
+## "Consumível 1"/"Consumível 2" na ficha de uma poção ([JOGO-34]): põe na carta de consumível e volta para o inventário.
 func _on_item_to_card(item: InventoryState.Item, card: int) -> void:
 	consumable_set_requested.emit(card, item.item_id)
 	_open_panel(_inventory_panel)
-	show_toast("%s na carta %d" % [item.name, card + 1])
+	show_toast("%s no consumível %d" % [item.name, card + 1])
 
 
 ## "Sim" em destruir: pede ao servidor e volta para o inventário (o item some quando o inventário novo chegar).
@@ -959,16 +966,15 @@ func _build_alchemy_ui() -> void:
 	_alchemy_panel.close_pressed.connect(_open_panel.bind(null))
 	_alchemy_panel.craft_requested.connect(craft_requested.emit)
 	_blacksmith_panel.craft_requested.connect(craft_requested.emit)
-	# Cartas de consumível: uma embaixo do botão de ataque, outra embaixo do Menu (pedido do dono).
+	# Cartas de consumível: lado a lado numa linha embaixo do ataque e do Menu (pedido do dono, 2026-12-08).
 	for i: int in range(2):
-		var column: Node = (attack_button if i == 0 else _menu_button).get_parent()
 		var card: TouchActionButton = TouchActionButton.new()
 		card.custom_minimum_size = CONSUMABLE_CARD_SIZE
 		card.card_texture = _menu_button.card_texture
 		card.card_pressed_texture = _menu_button.card_pressed_texture
 		card.font_size = 22
 		card.tapped.connect(_on_consumable_tapped.bind(i))
-		column.add_child(card)
+		_consumable_row.add_child(card)
 		_consumable_cards.append(card)
 	_refresh_consumable_cards()
 	_gather_button = PixelMenuPanel.make_button("Coletar")
@@ -1006,7 +1012,7 @@ func _refresh_consumable_cards() -> void:
 
 func _on_consumable_tapped(card: int) -> void:
 	if _inventory == null or _inventory.consumable_ids[card].is_empty() or _inventory.consumable_counts[card] <= 0:
-		show_toast("Ponha uma poção aqui: Mochila → toque na poção → Carta %d" % (card + 1))
+		show_toast("Ponha uma poção aqui: Inventário → arraste a poção para o Consumível %d" % (card + 1))
 		return
 	if _consumable_cards[card].cooldown_remaining() > 0.0:
 		return

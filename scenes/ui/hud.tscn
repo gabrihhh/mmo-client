@@ -261,18 +261,29 @@ custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="AttackColumn" type="VBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow"]
+[node name="ActionBlock" type="VBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow"]
 layout_mode = 2
 size_flags_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 10
 
-[node name="AttackTopPad" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/AttackColumn"]
-custom_minimum_size = Vector2(0, 30)
+[node name="ActionRow" type="HBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="AttackColumn" type="VBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow"]
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="AttackTopPad" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow/AttackColumn"]
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="AttackButton" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/AttackColumn"]
+[node name="AttackButton" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow/AttackColumn"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 160)
 layout_mode = 2
@@ -283,23 +294,23 @@ button_pressed_texture = ExtResource("9_round_pressed")
 icon_texture = ExtResource("10_sword")
 font_size = 28
 
-[node name="SpacerRight" type="Control" parent="Root/ControlsFrame/VBox/BottomRow"]
+[node name="SpacerRight" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow"]
 custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="MenuColumn" type="VBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow"]
+[node name="MenuColumn" type="VBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow"]
 layout_mode = 2
 size_flags_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="MenuTopPad" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/MenuColumn"]
-custom_minimum_size = Vector2(0, 62)
+[node name="MenuTopPad" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow/MenuColumn"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 mouse_filter = 2
 
-[node name="MenuButton" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/MenuColumn"]
+[node name="MenuButton" type="Control" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock/ActionRow/MenuColumn"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 96)
 layout_mode = 2
@@ -309,6 +320,12 @@ card_texture = ExtResource("16_card")
 card_pressed_texture = ExtResource("17_card_pressed")
 icon_texture = ExtResource("12_icon_menu")
 font_size = 28
+
+[node name="ConsumableRow" type="HBoxContainer" parent="Root/ControlsFrame/VBox/BottomRow/ActionBlock"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
 
 [node name="SpacerEnd" type="Control" parent="Root/ControlsFrame/VBox/BottomRow"]
 custom_minimum_size = Vector2(16, 0)

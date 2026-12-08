@@ -7,8 +7,8 @@ extends PanelContainer
 ## pela pergunta "Você deseja destruir…?" com Sim / Não ([JOGO-24]). Item melhorado ([JOGO-16]): nome com "+N"
 ## e uma etiqueta por atributo com os pontos e o efeito (valem para o personagem enquanto o item está vestido).
 ## Material ou poção ([JOGO-34]): "Material · 12 de 99" e, no lugar de "Vestir", "Dividir" (com 2+ unidades: metade
-## vai para uma vaga nova, para vender, trocar ou guardar só uma parte). Poção: "Carta 1" / "Carta 2" põem ela numa das
-## cartas de consumível da HUD.
+## vai para uma vaga nova, para vender, trocar ou guardar só uma parte). Poção: "Consumível 1" / "Consumível 2" põem
+## ela numa das cartas de consumível da HUD.
 ##
 ## Montada em código a cada [method show_item]; os números vêm do servidor (só exibição, [JOGO-04]).
 
@@ -20,7 +20,7 @@ signal destroy_confirmed(item: InventoryState.Item)
 signal back_pressed
 ## Apertou "Dividir" numa pilha ([JOGO-34]): [param amount] unidades vão para uma vaga nova.
 signal split_requested(item: InventoryState.Item, amount: int)
-## Apertou "Carta 1"/"Carta 2" numa poção ([JOGO-34]): [param card] = 0 ou 1.
+## Apertou "Consumível 1"/"Consumível 2" numa poção ([JOGO-34]): [param card] = 0 ou 1.
 signal consumable_card_requested(item: InventoryState.Item, card: int)
 
 ## Rótulo do tipo de empilhável na ficha ([JOGO-34]).
@@ -103,7 +103,7 @@ func _show_buttons() -> void:
 		var cards: HBoxContainer = HBoxContainer.new()
 		cards.add_theme_constant_override("separation", 16)
 		for card: int in range(2):
-			var to_card: Button = _button("Carta %d" % (card + 1))
+			var to_card: Button = _button("Consumível %d" % (card + 1))
 			to_card.pressed.connect(func() -> void: consumable_card_requested.emit(_item, card))
 			cards.add_child(to_card)
 		_footer.add_child(cards)
