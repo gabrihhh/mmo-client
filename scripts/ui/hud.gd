@@ -199,6 +199,8 @@ var _shake_buttons: Dictionary[float, Button] = {}
 ## Configuração em abas ([method _settings_rows]): nome da aba → lista das opções dela / botão da aba.
 var _settings_boxes: Dictionary[String, VBoxContainer] = {}
 var _settings_tab_buttons: Dictionary[String, Button] = {}
+## Linha das abas da Configuração (abas de pasta, [PixelTabBar]).
+var _settings_tab_bar: PixelTabBar = null
 ## Botões do volume geral (Configuração → Áudio): volume → botão.
 var _volume_buttons: Dictionary[float, Button] = {}
 ## "Sair do jogo?" Sim/Não, aberto pelo botão voltar do Android com nada aberto ([method handle_back]).
@@ -1927,17 +1929,17 @@ func _add_setting_row(tab: String, title: String) -> HBoxContainer:
 
 
 ## Lista de opções da aba [param tab] da Configuração. Na primeira chamada monta, entre o título e o "Voltar", a
-## linha de abas ([constant _SETTINGS_TABS]) e embaixo dela a lista que rola com o dedo quando não cabe (título, abas
+## linha de abas de pasta ([constant _SETTINGS_TABS], [PixelTabBar]) e embaixo dela a lista que rola com o dedo quando não cabe (título, abas
 ## e "Voltar" ficam sempre à vista; altura máxima [constant _SETTINGS_ROWS_HEIGHT]). Só a lista da aba escolhida aparece.
 func _settings_rows(tab: String) -> VBoxContainer:
 	if _settings_boxes.is_empty():
 		var back: Button = %SettingsBackButton
 		var column: VBoxContainer = back.get_parent() as VBoxContainer
-		var tab_row: HBoxContainer = HBoxContainer.new()
-		tab_row.name = "SettingsTabs"
-		tab_row.add_theme_constant_override("separation", 8)
-		column.add_child(tab_row)
-		column.move_child(tab_row, back.get_index())
+		_settings_tab_bar = PixelTabBar.new()
+		_settings_tab_bar.name = "SettingsTabs"
+		_settings_tab_bar.tab_selected.connect(_select_settings_tab)
+		column.add_child(_settings_tab_bar)
+		column.move_child(_settings_tab_bar, back.get_index())
 		var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 		scroll.name = "OptionsScroll"
 		scroll.custom_minimum_size = Vector2(0.0, _SETTINGS_ROWS_HEIGHT)
@@ -1948,10 +1950,7 @@ func _settings_rows(tab: String) -> VBoxContainer:
 		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(holder)
 		for tab_name: String in _SETTINGS_TABS:
-			var button: Button = PixelMenuPanel.make_tab(tab_name)
-			button.pressed.connect(_select_settings_tab.bind(tab_name))
-			tab_row.add_child(button)
-			_settings_tab_buttons[tab_name] = button
+			_settings_tab_buttons[tab_name] = _settings_tab_bar.add_tab(tab_name, tab_name)
 			var box: VBoxContainer = VBoxContainer.new()
 			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			box.add_theme_constant_override("separation", 20)
@@ -1963,7 +1962,7 @@ func _settings_rows(tab: String) -> VBoxContainer:
 ## Depois de todas as opções criadas: esconde as abas vazias e abre a primeira.
 func _finish_settings_tabs() -> void:
 	for tab_name: String in _SETTINGS_TABS:
-		_settings_tab_buttons[tab_name].visible = _settings_boxes[tab_name].get_child_count() > 0
+		_settings_tab_bar.set_tab_visible(tab_name, _settings_boxes[tab_name].get_child_count() > 0)
 	_select_settings_tab(SETTINGS_TAB_VIDEO)
 
 
@@ -1971,7 +1970,7 @@ func _finish_settings_tabs() -> void:
 func _select_settings_tab(tab: String) -> void:
 	for tab_name: String in _SETTINGS_TABS:
 		_settings_boxes[tab_name].visible = tab_name == tab
-		PixelMenuPanel.mark_tab(_settings_tab_buttons[tab_name], tab_name == tab)
+	_settings_tab_bar.select(tab)
 	var scroll: ScrollContainer = _settings_boxes[tab].get_parent().get_parent() as ScrollContainer
 	scroll.scroll_vertical = 0
 

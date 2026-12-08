@@ -1,9 +1,9 @@
 class_name RankingPanel
 extends PixelMenuPanel
-## Menu → "Ranking" ([SOC-07]). Abas de cima: **Monstros** (XP ganha matando monstros), **PvP** (jogadores mortos) e
+## Menu → "Ranking" ([SOC-07]). Abas de cima (pasta, [PixelTabBar]): **Monstros** (XP ganha matando monstros), **PvP** (jogadores mortos) e
 ## **Guilda** (com as sub-abas Monstros / PvP: soma dos membros atuais) e **Coliseu** ([JOGO-28], sub-abas 1x1 / 2x2 /
-## 3x3: global = pontos de ranking atuais, diário/semanal = pontos ganhos no período). Abas de baixo: **Diário**, **Semanal** e
-## **Global**. A lista mostra o top 100 ("1. Nome ...... valor", os três primeiros em ouro/prata/bronze) e embaixo a
+## 3x3: global = pontos de ranking atuais, diário/semanal = pontos ganhos no período). Embaixo, o período: **Diário**, **Semanal** e
+## **Global** (escolha do período: cartas acesas, não abas). A lista mostra o top 100 ("1. Nome ...... valor", os três primeiros em ouro/prata/bronze) e embaixo a
 ## minha posição (ou a da minha guilda). Ao abrir ou trocar de aba pede a tabela ([signal ranking_requested]); a
 ## [Hud] devolve a resposta por [method show_ranking]. O servidor recalcula no máximo a cada minuto.
 
@@ -34,12 +34,12 @@ var _guild_kind: String = "monsters"
 var _colosseum_kind: String = RankingData.CATEGORY_COLOSSEUM_1X1
 var _period: String = RankingData.PERIOD_DAILY
 
-var _top_buttons: Dictionary[String, Button] = {}
-var _guild_buttons: Dictionary[String, Button] = {}
+## Abas de cima (pasta), sub-abas da Guilda e do Coliseu (sublinhadas, [PixelTabBar]) e os botões de período
+## (escolha de valor, cartas acesas de [method PixelMenuPanel.mark_tab]).
+var _top_bar: PixelTabBar = null
+var _guild_bar: PixelTabBar = null
+var _colosseum_bar: PixelTabBar = null
 var _period_buttons: Dictionary[String, Button] = {}
-var _guild_row: HBoxContainer = null
-var _colosseum_buttons: Dictionary[String, Button] = {}
-var _colosseum_row: HBoxContainer = null
 var _info: Label = null
 var _list: VBoxContainer = null
 var _me_label: Label = null
@@ -63,12 +63,13 @@ var _cache: Dictionary[String, CacheEntry] = {}
 func _init() -> void:
 	super(HEIGHT_PX)
 	set_title("Ranking")
-	body.add_child(_make_tabs(_TOP_TABS, _top_buttons, _on_top_tab))
-	_guild_row = _make_tabs(_GUILD_TABS, _guild_buttons, _on_guild_tab)
-	body.add_child(_guild_row)
-	_colosseum_row = _make_tabs(_COLOSSEUM_TABS, _colosseum_buttons, _on_colosseum_tab)
-	body.add_child(_colosseum_row)
-	body.add_child(_make_tabs(_PERIOD_TABS, _period_buttons, _on_period_tab))
+	_top_bar = _make_bar(_TOP_TABS, PixelTabBar.Level.MAIN, _on_top_tab)
+	body.add_child(_top_bar)
+	_guild_bar = _make_bar(_GUILD_TABS, PixelTabBar.Level.SUB, _on_guild_tab)
+	body.add_child(_guild_bar)
+	_colosseum_bar = _make_bar(_COLOSSEUM_TABS, PixelTabBar.Level.SUB, _on_colosseum_tab)
+	body.add_child(_colosseum_bar)
+	body.add_child(_make_period_row())
 	_info = PixelMenuPanel.make_label("", KEY_COLOR)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -176,31 +177,36 @@ func _on_period_tab(id: String) -> void:
 	_request()
 
 
-## Uma linha de abas: um botão por item de [param tabs] (id → texto), guardados em [param store].
-func _make_tabs(tabs: Dictionary[String, String], store: Dictionary[String, Button], on_pressed: Callable) -> HBoxContainer:
+## Uma linha de abas [PixelTabBar] do nível [param level]: uma aba por item de [param tabs] (id → texto).
+func _make_bar(tabs: Dictionary[String, String], level: PixelTabBar.Level, on_selected: Callable) -> PixelTabBar:
+	var bar: PixelTabBar = PixelTabBar.new(level)
+	for id: String in tabs.keys():
+		bar.add_tab(id, tabs[id])
+	bar.tab_selected.connect(on_selected)
+	return bar
+
+
+## Diário / Semanal / Global: escolha do período (não é aba: cartas acesas, [method PixelMenuPanel.make_tab]).
+func _make_period_row() -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	for id: String in tabs.keys():
-		var button: Button = PixelMenuPanel.make_tab(tabs[id])
-		button.pressed.connect(on_pressed.bind(id))
+	for id: String in _PERIOD_TABS.keys():
+		var button: Button = PixelMenuPanel.make_tab(_PERIOD_TABS[id])
+		button.pressed.connect(_on_period_tab.bind(id))
 		row.add_child(button)
-		store[id] = button
+		_period_buttons[id] = button
 	return row
 
 
-## Acende a aba escolhida de cada linha ([method PixelMenuPanel.mark_tab]) e apaga as outras; sub-abas da guilda só com "Guilda".
+## Acende a aba/sub-aba/período escolhidos e apaga os outros; sub-abas da Guilda só com "Guilda", do Coliseu só com "Coliseu".
 func _refresh_tabs() -> void:
-	_mark(_top_buttons, _top)
-	_mark(_guild_buttons, _guild_kind)
-	_mark(_period_buttons, _period)
-	_mark(_colosseum_buttons, _colosseum_kind)
-	_guild_row.visible = _top == "guild"
-	_colosseum_row.visible = _top == "colosseum"
-
-
-func _mark(buttons: Dictionary[String, Button], selected: String) -> void:
-	for id: String in buttons.keys():
-		PixelMenuPanel.mark_tab(buttons[id], id == selected)
+	_top_bar.select(_top)
+	_guild_bar.select(_guild_kind)
+	_colosseum_bar.select(_colosseum_kind)
+	for id: String in _period_buttons.keys():
+		PixelMenuPanel.mark_tab(_period_buttons[id], id == _period)
+	_guild_bar.visible = _top == "guild"
+	_colosseum_bar.visible = _top == "colosseum"
 
 
 ## Linha "posição  nome ........ valor": fundo alternado, pódio colorido (com faixa na cor da medalha) e a minha

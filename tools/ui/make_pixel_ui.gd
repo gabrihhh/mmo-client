@@ -7,7 +7,8 @@ extends SceneTree
 ## diamante da Loja premium; poção da bancada de alquimia; mão do "Coletar"; mão do "Coletar";
 ## a fonte pixel art não tem emoji), o **X vermelho**
 ## dos botões de fechar ([method PixelMenuPanel.make_close_button]) e as peças da
-## tela de login ([CLI-05]): campo de texto (normal e selecionado) e o piso de pedra do fundo.
+## tela de login ([CLI-05]): campo de texto (normal e selecionado) e o piso de pedra do fundo. Também as abas de
+## pasta da [PixelTabBar] (`tab_on`, `tab_off`, `tab_hover`, [CLI-07]).
 ##
 ## Tudo é desenhado pixel a pixel aqui (sem Meshy, sem imagem de fora): mudar uma cor ou um desenho e rodar de novo.
 ## Os mapas de pixels usam uma letra por cor ([constant PALETTE]); "." = transparente. Depois de pintar, cada
@@ -32,6 +33,10 @@ const CARD_SCALE: int = 3
 ## Lado do fundo da carta antes de ampliar; a margem do 9-slice é [constant CARD_MARGIN] (o tema/botão usa ×CARD_SCALE).
 const CARD_SIZE: int = 12
 const CARD_MARGIN: int = 4
+## Estados da aba de pasta ([method _tab]): apagada, apagada com o mouse em cima e escolhida.
+const TAB_OFF: int = 0
+const TAB_HOVER: int = 1
+const TAB_ON: int = 2
 
 ## Lado do piso de pedra do fundo do login (repetido na tela, ampliado pela cena).
 const TILE_SIZE: int = 16
@@ -608,6 +613,11 @@ func _init() -> void:
 		var frame: Image = _frame(opaque)
 		frame.resize(FRAME_SIZE * FRAME_SCALE, FRAME_SIZE * FRAME_SCALE, Image.INTERPOLATE_NEAREST)
 		_save(frame, "panel" if opaque else "frame")
+	# Abas de verdade ([PixelTabBar], [CLI-07]): escolhida (encaixa no conteúdo), apagada e apagada com o mouse em cima.
+	for state: int in [TAB_OFF, TAB_HOVER, TAB_ON]:
+		var tab: Image = _tab(state)
+		tab.resize(CARD_SIZE * CARD_SCALE, CARD_SIZE * CARD_SCALE, Image.INTERPOLATE_NEAREST)
+		_save(tab, ["tab_off", "tab_hover", "tab_on"][state])
 	for focused: bool in [false, true]:
 		var field: Image = _input(focused)
 		field.resize(CARD_SIZE * CARD_SCALE, CARD_SIZE * CARD_SCALE, Image.INTERPOLATE_NEAREST)
@@ -749,6 +759,47 @@ func _card(pressed: bool) -> Image:
 			image.set_pixel(x, y, color)
 	for c: Vector2i in [Vector2i(0, 0), Vector2i(n - 1, 0), Vector2i(0, n - 1), Vector2i(n - 1, n - 1)]:
 		image.set_pixelv(c, Color(0, 0, 0, 0))
+	return image
+
+
+## Aba de pasta ([constant CARD_SIZE] px antes de ampliar, ×[constant CARD_SCALE]) da [PixelTabBar]. [param state] =
+## [constant TAB_ON]: escolhida, com as mesmas faixas do topo da moldura (contorno, dourado claro, dourado médio,
+## contorno) em cima e dos lados, **aberta embaixo** e com o fundo marrom opaco do `panel.png`: o 9-slice estica o
+## meio até a linha da barra e a aba parece sair do conteúdo. [constant TAB_OFF]/[constant TAB_HOVER]: apagada, 2
+## pixels mais baixa (topo transparente), filete dourado escuro e fundo mais escuro (com o mouse: um pouco mais claro).
+## As cores das faixas batem com [constant PixelTabBar.LINE_COLORS] (a linha embaixo das abas).
+func _tab(state: int) -> Image:
+	var n: int = CARD_SIZE
+	var image: Image = Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	var mid_gold: Color = PALETTE["G"].lerp(PALETTE["g"], 0.5)
+	var top: int = 0 if state == TAB_ON else 2
+	var fill: Color = Color8(34, 24, 18)
+	if state == TAB_OFF:
+		fill = Color8(22, 15, 11)
+	elif state == TAB_HOVER:
+		fill = Color8(46, 33, 24)
+	for y: int in range(top, n):
+		for x: int in range(n):
+			var edge: int = mini(y - top, mini(x, n - 1 - x))
+			var color: Color = fill
+			if state == TAB_ON:
+				match edge:
+					0, 3:
+						color = PALETTE["k"]
+					1:
+						color = PALETTE["G"] if x == n - 2 and y > 1 else PALETTE["g"]
+					2:
+						color = mid_gold
+			else:
+				match edge:
+					0, 2:
+						color = PALETTE["k"]
+					1:
+						color = PALETTE["B"] if x == n - 2 and y > top + 1 else PALETTE["G"]
+			image.set_pixel(x, y, color)
+	# Cantos de cima arredondados (1 pixel transparente).
+	image.set_pixel(0, top, Color(0, 0, 0, 0))
+	image.set_pixel(n - 1, top, Color(0, 0, 0, 0))
 	return image
 
 

@@ -7,7 +7,7 @@ extends PanelContainer
 ## ┌──────── Armazém ──────── [X]┐
 ## │ (●) 1.234 moedas              │
 ## │ Armazém 12/40                 │
-## │ [1][2]  [+ Aba · 7.500]       │  abas de 20 espaços; comprar pede 2º toque
+## │ [1][2]  [+ Aba · 7.500]       │  abas de pasta de 20 espaços ([PixelTabBar]); comprar pede 2º toque
 ## │ [■][■][■][■][■]               │  aba aberta (4 × 5): tocar tira p/ a mochila
 ## │ ...                           │
 ## │ Mochila 8/30 · toque p/ guardar│
@@ -43,7 +43,9 @@ var _tab: int = 0
 var _confirm_buy: bool = false
 var _gold_label: Label = null
 var _storage_label: Label = null
-var _tabs_row: HBoxContainer = null
+## Abas de pasta "1", "2"... ([PixelTabBar]); o "+ Aba" fica no fim da linha delas ([member PixelTabBar.row]).
+var _tab_bar: PixelTabBar = null
+var _buy_button: Button = null
 var _storage_grid: GridContainer = null
 var _bag_label: Label = null
 var _bag_grid: GridContainer = null
@@ -92,9 +94,9 @@ func _ready() -> void:
 
 	_storage_label = _label("Armazém", 24, Color.WHITE)
 	column.add_child(_storage_label)
-	_tabs_row = HBoxContainer.new()
-	_tabs_row.add_theme_constant_override("separation", 10)
-	column.add_child(_tabs_row)
+	_tab_bar = PixelTabBar.new()
+	_tab_bar.tab_selected.connect(func(id: String) -> void: _open_tab(int(id)))
+	column.add_child(_tab_bar)
 	_storage_grid = _grid()
 	column.add_child(_storage_grid)
 
@@ -162,15 +164,15 @@ func _refresh() -> void:
 	_storage_label.text = "Armazém %d/%d · toque para tirar" % [storage.size(), capacity]
 	_bag_label.text = "Mochila %d/%d · toque para guardar" % [bag.size(), bag_capacity]
 
-	for child: Node in _tabs_row.get_children():
-		_tabs_row.remove_child(child)
-		child.queue_free()
+	_tab_bar.clear_tabs()
+	if _buy_button != null:
+		_tab_bar.row.remove_child(_buy_button)
+		_buy_button.queue_free()
 	for i: int in range(tabs):
-		var tab: Button = PixelMenuPanel.make_button(str(i + 1))
+		var tab: Button = _tab_bar.add_tab(str(i), str(i + 1))
 		tab.custom_minimum_size = Vector2(PixelMenuPanel.TOUCH_MIN_PX, PixelMenuPanel.TOUCH_MIN_PX)
-		PixelMenuPanel.mark_tab(tab, i == _tab)
-		tab.pressed.connect(_open_tab.bind(i))
-		_tabs_row.add_child(tab)
+		tab.size_flags_horizontal = Control.SIZE_FILL
+	_tab_bar.select(str(_tab))
 	var buy: Button = PixelMenuPanel.make_button(("Confirmar: %s moedas?" if _confirm_buy else "+ Aba · %s") % InventoryView.format_gold(tab_cost))
 	buy.custom_minimum_size = Vector2(0.0, 64.0)
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -179,7 +181,8 @@ func _refresh() -> void:
 		# Nasce no lugar do "+ Aba": o 2º toque de um toque duplo não pode confirmar a compra.
 		UiFx.hold_off(buy)
 	buy.pressed.connect(_on_buy_pressed)
-	_tabs_row.add_child(buy)
+	_tab_bar.row.add_child(buy)
+	_buy_button = buy
 
 	_fill(_storage_grid, storage.slice(_tab * TAB_SIZE, (_tab + 1) * TAB_SIZE), TAB_SIZE, take_requested)
 	_fill(_bag_grid, bag, bag.size(), put_requested)

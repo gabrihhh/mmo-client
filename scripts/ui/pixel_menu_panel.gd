@@ -7,7 +7,8 @@ extends PanelContainer
 ## Usado pelos painéis sociais ([SOC-02]: Jogadores Próximos, opções do jogador, Atributos); as próximas etapas
 ## (Grupo, Amigos) reaproveitam. A [Hud] abre/fecha (um painel por vez, fundo escurecido atrás).
 ##
-## Também é a caixa de peças da interface ([CLI-07]): botões, abas ([method make_tab] / [method mark_tab]), lista que
+## Também é a caixa de peças da interface ([CLI-07]): botões, botões de escolha ([method make_tab] / [method mark_tab];
+## abas de verdade são [PixelTabBar]), lista que
 ## rola ([method make_scroll]), seção, divisória, estado vazio e o quadradinho de online. Carregando = [SkeletonLoader];
 ## animações e travas contra toque duplo = [UiFx].
 
@@ -207,6 +208,26 @@ static func make_section(text: String) -> VBoxContainer:
 	return box
 
 
+## Prende [param control] (âncoras de tela inteira) numa **coluna no meio da tela** de no máximo [param max_width_px]
+## de largura, menos [param side_margin_px] de cada lado; acompanha a janela quando ela muda de tamanho. Tela larga (PC,
+## [CLI-15]; tablet deitado) não estica formulário e botões até as bordas: login/cadastro e escolha de personagem
+## ([CLI-05], [CLI-09]). No celular em pé a tela tem 720 px de largura: fica igual a antes.
+static func keep_center_column(control: Control, max_width_px: float, side_margin_px: float = 0.0) -> void:
+	var viewport: Viewport = control.get_viewport()
+	var fit: Callable = func() -> void:
+		var width: float = minf(control.get_viewport_rect().size.x, max_width_px)
+		control.anchor_left = 0.5
+		control.anchor_right = 0.5
+		control.offset_left = -width / 2.0 + side_margin_px
+		control.offset_right = width / 2.0 - side_margin_px
+	fit.call()
+	viewport.size_changed.connect(fit)
+	# A janela (viewport raiz) continua depois de trocar de cena: solta a ligação junto com a tela.
+	control.tree_exiting.connect(func() -> void:
+		if viewport.size_changed.is_connected(fit):
+			viewport.size_changed.disconnect(fit), CONNECT_ONE_SHOT)
+
+
 ## Lista que rola na vertical (sem rolagem lateral), com a zona morta de toque ([constant SCROLL_DEADZONE_PX]) e a
 ## barra fina do tema. Os botões dentro dela usam `MOUSE_FILTER_PASS` para o arrasto chegar até aqui.
 static func make_scroll() -> ScrollContainer:
@@ -221,16 +242,19 @@ static func make_scroll() -> ScrollContainer:
 ## que o botão tem ao entrar na árvore (botão: 24 px de cada lado; aba já marcada, [method mark_tab]: só 6 px) +
 ## [param extra_px]. Sem isto o Godot não conta o texto com corte/"…" ligado (sobrava só o ícone) e, com o estilo de aba
 ## (6 px de margem), as letras encostavam na moldura. A largura é medida quando o botão entra na árvore (antes o tema
-## não está resolvido); texto que muda depois não remede.
+## não está resolvido); texto que muda depois não remede. Largura mínima já posta no botão continua valendo (aba "1"
+## do Armazém: no mínimo o tamanho de toque).
 static func fit_text_width(button: Button, extra_px: float = 0.0) -> void:
 	button.clip_text = false
 	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	button.ready.connect(func() -> void:
-		button.custom_minimum_size.x = button.get_minimum_size().x + extra_px, CONNECT_ONE_SHOT)
+		button.custom_minimum_size.x = maxf(button.custom_minimum_size.x, button.get_minimum_size().x + extra_px),
+		CONNECT_ONE_SHOT)
 
 
-## Botão de aba (linha de abas: Ranking, Loja, Chat...). Marcar a escolhida com [method mark_tab].
-## Fonte menor e pouco espaço nas laterais (variação `PixelTab`): "Monstros", "Semanal" cabem em 4 abas por linha.
+## Botão de **escolha de valor** numa linha (volume, Público/Amigos, Diário/Semanal/Global do Ranking, modo do Coliseu).
+## Marcar o escolhido com [method mark_tab]. Fonte menor e pouco espaço nas laterais (variação `PixelTab`). Aba que
+## troca o conteúdo da tela não é isto: é [PixelTabBar] (aba de pasta / sub-aba sublinhada, [CLI-07]).
 static func make_tab(text: String) -> Button:
 	var button: Button = make_button(text)
 	button.theme_type_variation = &"PixelTab"

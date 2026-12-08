@@ -322,6 +322,8 @@ func _check_toast_and_settings(hud: Hud, ui_size: Vector2i) -> void:
 	_check(hud._settings_tab_buttons[Hud.SETTINGS_TAB_CONTROLS].visible == InputActions.is_desktop(),
 		"aba Controles só no PC (%s)" % ui_size)
 	hud._select_settings_tab(Hud.SETTINGS_TAB_VIDEO)
+	_check_tab_bar()
+	await _check_center_column()
 	var card: TouchActionButton = hud._consumable_cards[0]
 	card.picture_only = true
 	card.text = ""
@@ -400,6 +402,71 @@ func _check_ui_controls(hud: Hud, ui_size: Vector2i, where: String) -> void:
 			"botão pequeno demais (%.0f×%.0f px): %s" % [rect.size.x, rect.size.y, label])
 		if not _inside_scroll(control):
 			_check(screen.encloses(rect), "fora da tela (%s): %s" % [rect, label])
+		if control.get_parent() != null and control.get_parent().get_parent() is PixelTabBar:
+			_check_tab_text(control as Button, label)
+
+
+## Login/cadastro e escolha de personagem no PC ([method PixelMenuPanel.keep_center_column]): numa tela 16:9 a coluna
+## fica no meio com no máximo 720 px (antes o formulário esticava até as bordas) e acompanha a janela mudando.
+func _check_center_column() -> void:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = Vector2i(2276, 1280)
+	root.add_child(viewport)
+	var column: Control = Control.new()
+	column.set_anchors_preset(Control.PRESET_FULL_RECT)
+	viewport.add_child(column)
+	PixelMenuPanel.keep_center_column(column, 720.0, 40.0)
+	await process_frame
+	_check(is_equal_approx(column.size.x, 640.0) and is_equal_approx(column.get_rect().get_center().x, 1138.0),
+		"coluna do login no meio com 720 px numa tela 16:9 (veio %s)" % column.get_rect())
+	viewport.size = Vector2i(600, 1280)
+	await process_frame
+	_check(is_equal_approx(column.size.x, 520.0), "coluna acompanha a janela estreita (veio %s)" % column.get_rect())
+	viewport.free()
+
+
+## [PixelTabBar]: tocar acende a aba e avisa; [method PixelTabBar.select] acende sem avisar; a escolhida tem outro
+## fundo (aba de pasta) e a sub-aba é outro desenho (só o traço embaixo). Loja: sub-abas só dentro de "Loja".
+func _check_tab_bar() -> void:
+	var bar: PixelTabBar = PixelTabBar.new()
+	bar.add_tab("a", "A")
+	bar.add_tab("b", "B")
+	var picked: Array[String] = []
+	bar.tab_selected.connect(func(id: String) -> void: picked.append(id))
+	bar.select("a")
+	_check(picked.is_empty() and bar.selected == "a", "PixelTabBar.select acende sem emitir")
+	bar.get_tab("b").pressed.emit()
+	_check(picked == ["b"] and bar.selected == "b", "tocar na aba acende e emite tab_selected")
+	_check(bar.get_tab("a").get_theme_stylebox("normal") != bar.get_tab("b").get_theme_stylebox("normal"),
+		"aba escolhida tem outro fundo")
+	var sub: PixelTabBar = PixelTabBar.new(PixelTabBar.Level.SUB)
+	sub.add_tab("x", "X")
+	sub.select("x")
+	_check(sub.get_tab("x").get_theme_stylebox("normal") is StyleBoxFlat
+		and bar.get_tab("b").get_theme_stylebox("normal") is StyleBoxTexture, "sub-aba tem outro desenho que a aba de pasta")
+	bar.free()
+	sub.free()
+	var shop: PremiumShopPanel = PremiumShopPanel.new()
+	_check(shop._product_bar.visible and shop._main_bar.selected == PremiumShopPanel._MAIN_PRODUCTS,
+		"Loja abre em Loja com as sub-abas de produto")
+	shop._main_bar.get_tab("history").pressed.emit()
+	_check(not shop._product_bar.visible and shop._tab == "history", "Histórico esconde as sub-abas")
+	shop._main_bar.get_tab(PremiumShopPanel._MAIN_PRODUCTS).pressed.emit()
+	_check(shop._tab == PremiumState.CATEGORY_VIP, "voltar para Loja reabre a última sub-aba")
+	shop.free()
+
+
+## Aba de [PixelTabBar]: o texto cabe inteiro (sem "…": "Conveniência" na Loja, "Meus anúncios" no Mercado).
+func _check_tab_text(button: Button, label: String) -> void:
+	var font: Font = button.get_theme_font("font")
+	var font_px: int = button.get_theme_font_size("font_size")
+	var text_px: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
+	var style: StyleBox = button.get_theme_stylebox("normal")
+	var icon_px: float = 0.0
+	if button.icon != null:
+		icon_px = button.icon.get_width() + button.get_theme_constant("h_separation")
+	var room: float = button.size.x - style.get_content_margin(SIDE_LEFT) - style.get_content_margin(SIDE_RIGHT) - icon_px
+	_check(text_px <= room + 0.5, "texto da aba não cabe (%.0f de %.0f px): %s" % [text_px, room, label])
 
 
 ## Nome legível da janela: a classe do script (RankingPanel...) ou o nome do nó.

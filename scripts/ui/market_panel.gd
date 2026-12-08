@@ -50,7 +50,8 @@ var _mine: Array[MarketListing] = []
 var _max_listings: int = 10
 
 var _gold_label: Label = null
-var _tab_buttons: Dictionary[String, Button] = {}
+## Abas de pasta Comprar / Vender / Meus anúncios ([PixelTabBar]).
+var _tab_bar: PixelTabBar = null
 var _sections: Dictionary[String, Control] = {}
 var _search: LineEdit = null
 var _slot_buttons: Dictionary[String, Button] = {}
@@ -111,17 +112,11 @@ func _ready() -> void:
 	gold_row.add_child(_gold_label)
 	column.add_child(gold_row)
 
-	var tabs: HBoxContainer = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	column.add_child(tabs)
+	_tab_bar = PixelTabBar.new()
+	column.add_child(_tab_bar)
 	for tab: String in ["buy", "sell", "mine"]:
-		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(TAB_TITLES[tab]), TAB_ICONS[tab], 36)
-		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 26)
-		button.pressed.connect(_set_tab.bind(tab))
-		tabs.add_child(button)
-		_tab_buttons[tab] = button
+		_tab_bar.add_tab(tab, TAB_TITLES[tab], TAB_ICONS[tab])
+	_tab_bar.tab_selected.connect(_set_tab)
 
 	_sections["buy"] = _build_buy()
 	_sections["sell"] = _build_sell()
@@ -335,8 +330,8 @@ func show_notice(text: String) -> void:
 func _set_tab(tab: String) -> void:
 	_tab = tab
 	_confirm_id = ""
-	for key: String in _tab_buttons:
-		PixelMenuPanel.mark_tab(_tab_buttons[key], key == tab)
+	_tab_bar.select(tab)
+	for key: String in _sections:
 		_sections[key].visible = key == tab
 	if tab == "sell":
 		_refresh_sell()

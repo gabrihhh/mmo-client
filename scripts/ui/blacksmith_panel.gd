@@ -86,7 +86,8 @@ var _forge: UpgradeForge = null
 ## Aba aberta ("upgrade" = Melhorar, "fuse" = Fundir) e, na Fundir, o item igual escolhido para sacrificar.
 var _mode: String = "upgrade"
 var _material_uid: String = ""
-var _tab_buttons: Dictionary[String, Button] = {}
+## Abas de pasta Melhorar / Fundir / Loja / Fornalha ([PixelTabBar]).
+var _tab_bar: PixelTabBar = null
 var _upgrade_section: VBoxContainer = null
 var _fuse_section: VBoxContainer = null
 var _fuse_hint: Label = null
@@ -99,7 +100,8 @@ var _offer_prices: Dictionary[String, int] = {}
 var _shop_buy: bool = true
 var _sell_confirm_uid: String = ""
 var _shop_section: VBoxContainer = null
-var _shop_tabs: Dictionary[bool, Button] = {}
+## Sub-abas sublinhadas da Loja: "buy" = Comprar, "sell" = Vender.
+var _shop_bar: PixelTabBar = null
 var _shop_button: Button = null
 var _pick_label: Label = null
 ## Fornalha ([JOGO-34]): receitas, e o que some quando ela está aberta (item escolhido e lista de itens).
@@ -153,17 +155,12 @@ func _ready() -> void:
 	gold_row.add_child(_gold_label)
 	column.add_child(gold_row)
 
-	# Abas: Melhorar (moedas) e Fundir (item igual, [JOGO-20]).
-	var tabs: HBoxContainer = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 12)
+	# Abas de pasta ([PixelTabBar]): Melhorar (moedas), Fundir (item igual, [JOGO-20]), Loja ([JOGO-23]) e Fornalha ([JOGO-34]).
+	_tab_bar = PixelTabBar.new()
 	for mode: String in ["upgrade", "fuse", "shop", "furnace"]:
-		var tab: Button = PixelMenuPanel.make_button(_tab_title(mode))
-		tab.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.pressed.connect(_set_mode.bind(mode))
-		tabs.add_child(tab)
-		_tab_buttons[mode] = tab
-	column.add_child(tabs)
+		_tab_bar.add_tab(mode, _tab_title(mode))
+	_tab_bar.tab_selected.connect(_set_mode)
+	column.add_child(_tab_bar)
 
 	var selected: HBoxContainer = HBoxContainer.new()
 	selected.add_theme_constant_override("separation", 16)
@@ -223,16 +220,11 @@ func _ready() -> void:
 	_shop_section = VBoxContainer.new()
 	_shop_section.add_theme_constant_override("separation", 12)
 	column.add_child(_shop_section)
-	var shop_tabs: HBoxContainer = HBoxContainer.new()
-	shop_tabs.add_theme_constant_override("separation", 12)
-	for buy: bool in [true, false]:
-		# Aba de texto centralizado (antes `make_button(..., true)` alinhava "Comprar"/"Vender" à esquerda).
-		var shop_tab: Button = PixelMenuPanel.make_tab("Comprar" if buy else "Vender")
-		shop_tab.custom_minimum_size = Vector2(0.0, ATTRIBUTE_BUTTON_PX)
-		shop_tab.pressed.connect(_set_shop_buy.bind(buy))
-		shop_tabs.add_child(shop_tab)
-		_shop_tabs[buy] = shop_tab
-	_shop_section.add_child(shop_tabs)
+	_shop_bar = PixelTabBar.new(PixelTabBar.Level.SUB)
+	_shop_bar.add_tab("buy", "Comprar")
+	_shop_bar.add_tab("sell", "Vender")
+	_shop_bar.tab_selected.connect(func(id: String) -> void: _set_shop_buy(id == "buy"))
+	_shop_section.add_child(_shop_bar)
 	_shop_button = PixelMenuPanel.make_button("Comprar")
 	_shop_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_shop_button.pressed.connect(_on_shop_pressed)
@@ -527,10 +519,7 @@ func _set_mode(mode: String) -> void:
 	_mode = mode
 	_material_uid = ""
 	_result_label.text = ""
-	for key: String in _tab_buttons.keys():
-		var tab: Button = _tab_buttons[key]
-		tab.text = _tab_title(key)
-		PixelMenuPanel.mark_tab(tab, key == mode)
+	_tab_bar.select(mode)
 	_upgrade_section.visible = mode == "upgrade"
 	_fuse_section.visible = mode == "fuse"
 	_shop_section.visible = mode == "shop"
@@ -611,10 +600,7 @@ func _set_shop_buy(buy: bool) -> void:
 		_selected_uid = ""
 	_shop_buy = buy
 	_sell_confirm_uid = ""
-	for key: bool in _shop_tabs.keys():
-		var tab: Button = _shop_tabs[key]
-		tab.button_pressed = key == buy
-		PixelMenuPanel.mark_tab(tab, key == buy)
+	_shop_bar.select("buy" if buy else "sell")
 	_refresh()
 
 

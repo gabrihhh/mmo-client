@@ -14,6 +14,10 @@ extends Node3D
 ## Confirmar manda `choose_body` com o corpo e a arma → o servidor salva, veste a arma, e o [Network] entra na zona →
 ## abre a zona. Se a conexão cair, volta para o login.
 
+## Largura máxima (px) da coluna da interface no PC/tela larga ([method PixelMenuPanel.keep_center_column]).
+const COLUMN_WIDTH_PX: float = 720.0
+## Formato da tela de referência (celular em pé, 720×1280): a cena foi enquadrada nele.
+const DESIGN_ASPECT: float = 720.0 / 1280.0
 ## Tela de login (se a conexão cair).
 const LOGIN_SCENE: String = "res://scenes/ui/login.tscn"
 ## Distância (m) de cada personagem ao centro, em X.
@@ -77,9 +81,25 @@ var _class_rows: Dictionary[String, Button] = {}
 var _start_button: Button = null
 ## Câmera do passo 1 (para voltar).
 var _camera_home: Transform3D = Transform3D.IDENTITY
+## Abertura horizontal (graus) da câmera na cena, para o celular em pé ([method _fit_camera]).
+var _design_fov: float = 52.0
 ## Texto original do título e da dica (passo 1).
 var _title_body_step: String = ""
 var _hint_body_step: String = ""
+
+
+## Abertura da câmera: no celular em pé, a da cena (largura fixa, `fov` horizontal). Tela mais larga que 9:16 (PC,
+## [CLI-15]; tablet deitado): altura fixa com a abertura vertical que o celular tem — os personagens ficam do mesmo
+## tamanho na altura da tela e sobra cenário dos lados. Antes, com a largura fixa numa tela 16:9, eles ficavam enormes
+## e cortados.
+func _fit_camera() -> void:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	if view.y <= 0.0 or view.x / view.y <= DESIGN_ASPECT:
+		_camera.keep_aspect = Camera3D.KEEP_WIDTH
+		_camera.fov = _design_fov
+		return
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(_design_fov) / 2.0) / DESIGN_ASPECT))
 
 
 func _ready() -> void:
@@ -92,6 +112,12 @@ func _ready() -> void:
 	network.connection_error.connect(_on_disconnected)
 	network.left_zone.connect(_on_disconnected)
 
+	# PC / tela larga: textos e botões numa coluna da largura do celular, no meio, embaixo dos personagens (a câmera
+	# mantém a altura: os dois ficam no centro da tela; antes os botões esticavam até as bordas).
+	PixelMenuPanel.keep_center_column($UI/Root as Control, COLUMN_WIDTH_PX)
+	_design_fov = _camera.fov
+	_fit_camera()
+	get_viewport().size_changed.connect(_fit_camera)
 	_camera_home = _camera.transform
 	_title_body_step = _title.text
 	_hint_body_step = _hint_label.text

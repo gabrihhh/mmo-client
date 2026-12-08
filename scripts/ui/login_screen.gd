@@ -33,6 +33,11 @@ const RECONNECT_MAX_SECONDS: float = 8.0
 var _reconnect_attempt: int = 0
 var _reconnect_timer: SceneTreeTimer = null
 
+## Largura máxima (px) da coluna do título e do formulário (a largura de referência do celular, 720) e a folga de
+## cada lado dentro dela ([method PixelMenuPanel.keep_center_column]).
+const COLUMN_WIDTH_PX: float = 720.0
+const COLUMN_MARGIN_PX: float = 40.0
+
 @onready var _status_label: Label = %StatusLabel
 ## Carregando pixel art, visível só enquanto espera o servidor.
 @onready var _loader: PixelLoader = %Loader
@@ -81,6 +86,8 @@ var _reset_new_password: String = ""
 
 
 func _ready() -> void:
+	# PC / tela larga: título e formulário numa coluna da largura do celular, no meio (antes esticavam até as bordas).
+	PixelMenuPanel.keep_center_column($Center as Control, COLUMN_WIDTH_PX, COLUMN_MARGIN_PX)
 	if Network.instance == null:
 		# Aberta sem passar pelo boot (ex.: F6 no editor): o boot cria o Network e volta para cá.
 		get_tree().change_scene_to_file.call_deferred(GameBoot.SCENE)

@@ -1,8 +1,8 @@
 class_name PremiumShopPanel
 extends PixelMenuPanel
 ## Menu → "Loja" ([JOGO-27]): a Loja premium, aberta de qualquer lugar (sem NPC). No topo o saldo de Diamantes e o que
-## está ativo (VIP, poção de XP, pedras, proteções). Abas: **Visual** (em breve), **VIP**, **Conveniência**, **Poder**,
-## **Diamantes** (os pacotes) e **Histórico**. Cada produto mostra descrição e preço; comprar pede **confirmação**
+## está ativo (VIP, poção de XP, pedras, proteções). Abas de pasta ([PixelTabBar]): **Loja** (sub-abas sublinhadas
+## **Visual** (em breve), **VIP**, **Conveniência** e **Poder**), **Diamantes** (os pacotes) e **Histórico**. Cada produto mostra descrição e preço; comprar pede **confirmação**
 ## (1º toque arma, 2º compra). Sem Diamantes, o botão leva aos pacotes. Tudo vem do servidor ([PremiumState]); o
 ## servidor decide a compra. Hoje os pacotes só funcionam com a compra de TESTE do servidor de dev (sem dinheiro); a
 ## compra pela Google Play / App Store é a etapa 2 ([INFRA-14]).
@@ -31,6 +31,12 @@ const _TABS: Dictionary[String, String] = {
 	"packs": "Diamantes",
 	"history": "Histórico",
 }
+## Abas de pasta: "products" junta as quatro de produto ([constant _PRODUCT_TABS], sub-abas sublinhadas).
+const _MAIN_PRODUCTS: String = "products"
+const _MAIN_TABS: Dictionary[String, String] = {_MAIN_PRODUCTS: "Loja", "packs": "Diamantes", "history": "Histórico"}
+const _PRODUCT_TABS: Array[String] = [
+	"visual", PremiumState.CATEGORY_VIP, PremiumState.CATEGORY_CONVENIENCE, PremiumState.CATEGORY_POWER,
+]
 
 var _state: PremiumState = null
 var _tab: String = PremiumState.CATEGORY_VIP
@@ -45,7 +51,11 @@ var _busy: bool = false
 var _busy_serial: int = 0
 ## Segundos até soltar uma compra sem resposta.
 const BUSY_TIMEOUT: float = 10.0
-var _tab_buttons: Dictionary[String, Button] = {}
+## Abas de pasta (Loja / Diamantes / Histórico) e sub-abas dos produtos (Visual / VIP / Conveniência / Poder).
+var _main_bar: PixelTabBar = null
+var _product_bar: PixelTabBar = null
+## Última sub-aba de produto aberta: voltar para "Loja" reabre ela.
+var _product_tab: String = PremiumState.CATEGORY_VIP
 var _balance: Button = null
 var _status: Label = null
 var _message: Label = null
@@ -62,10 +72,16 @@ func _init() -> void:
 	_status = PixelMenuPanel.make_label("", DIM_COLOR)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_status)
-	var ids: Array[String] = []
-	ids.assign(_TABS.keys())
-	body.add_child(_make_tab_row(ids.slice(0, 4)))
-	body.add_child(_make_tab_row(ids.slice(4)))
+	_main_bar = PixelTabBar.new()
+	for id: String in _MAIN_TABS:
+		_main_bar.add_tab(id, _MAIN_TABS[id])
+	_main_bar.tab_selected.connect(func(id: String) -> void: _set_tab(_product_tab if id == _MAIN_PRODUCTS else id))
+	body.add_child(_main_bar)
+	_product_bar = PixelTabBar.new(PixelTabBar.Level.SUB)
+	for id: String in _PRODUCT_TABS:
+		_product_bar.add_tab(id, _TABS[id])
+	_product_bar.tab_selected.connect(_set_tab)
+	body.add_child(_product_bar)
 	_message = PixelMenuPanel.make_label("", OK_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_message)
@@ -123,23 +139,12 @@ func show_not_enough() -> void:
 	_set_tab("packs")
 
 
-func _make_tab_row(ids: Array[String]) -> HBoxContainer:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	for id: String in ids:
-		var button: Button = PixelMenuPanel.make_tab(_TABS[id])
-		button.add_theme_font_size_override("font_size", TAB_FONT_PX)
-		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
-		button.pressed.connect(_set_tab.bind(id))
-		row.add_child(button)
-		_tab_buttons[id] = button
-	return row
-
-
 func _set_tab(id: String) -> void:
 	if id == _tab:
 		return
 	_tab = id
+	if id in _PRODUCT_TABS:
+		_product_tab = id
 	_confirm_id = ""
 	if id == "history":
 		_history = []
@@ -150,8 +155,10 @@ func _set_tab(id: String) -> void:
 
 ## Redesenha saldo, abas e a lista da aba aberta.
 func _refresh() -> void:
-	for id: String in _tab_buttons.keys():
-		PixelMenuPanel.mark_tab(_tab_buttons[id], id == _tab)
+	var in_products: bool = _tab in _PRODUCT_TABS
+	_main_bar.select(_MAIN_PRODUCTS if in_products else _tab)
+	_product_bar.select(_tab)
+	_product_bar.visible = in_products
 	for child: Node in _list.get_children():
 		child.queue_free()
 	if _state == null:
