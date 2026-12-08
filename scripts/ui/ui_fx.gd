@@ -70,11 +70,7 @@ static func guard(button: BaseButton, seconds: float = GUARD_SECONDS) -> void:
 			return
 		button.set_meta(_GUARD_META, int(button.mouse_filter))
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tree.create_timer(seconds).timeout.connect(func() -> void:
-			if is_instance_valid(button) and button.has_meta(_GUARD_META):
-				var previous: int = int(button.get_meta(_GUARD_META))
-				button.mouse_filter = previous as Control.MouseFilter
-				button.remove_meta(_GUARD_META)))
+		_release_later(tree, button, seconds))
 
 
 ## O [param button] acabou de aparecer no lugar de outro (ex.: "Comprar" virou "Confirmar"): ignora toques por
@@ -86,17 +82,26 @@ static func hold_off(button: BaseButton, seconds: float = GUARD_SECONDS) -> void
 		return
 	button.set_meta(_GUARD_META, int(button.mouse_filter))
 	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var restore: Callable = func() -> void:
-		if is_instance_valid(button) and button.has_meta(_GUARD_META):
-			var previous: int = int(button.get_meta(_GUARD_META))
-			button.mouse_filter = previous as Control.MouseFilter
-			button.remove_meta(_GUARD_META)
 	if button.is_inside_tree():
-		button.get_tree().create_timer(seconds).timeout.connect(restore)
+		_release_later(button.get_tree(), button, seconds)
 	else:
-		# Ainda fora da árvore (acabou de ser criado): conta a partir de quando entrar.
+		# Ainda fora da árvore (acabou de ser criado): conta a partir de quando entrar. Este lambda é do próprio
+		# botão (sinal dele): some junto com ele.
 		button.tree_entered.connect(func() -> void:
-			button.get_tree().create_timer(seconds).timeout.connect(restore), CONNECT_ONE_SHOT)
+			_release_later(button.get_tree(), button, seconds), CONNECT_ONE_SHOT)
+
+
+## Solta a trava do [param button] (devolve o filtro de toque guardado) depois de [param seconds]. O timer guarda só
+## uma referência fraca: o botão pode ser apagado antes (ex.: a lista do baú é refeita quando o servidor responde ao
+## "pegar") e um lambda que capturasse o botão direto soltaria "Lambda capture at index 0 was freed" no log.
+static func _release_later(tree: SceneTree, button: BaseButton, seconds: float) -> void:
+	var button_ref: WeakRef = weakref(button)
+	tree.create_timer(seconds).timeout.connect(func() -> void:
+		var alive: BaseButton = button_ref.get_ref() as BaseButton
+		if alive != null and alive.has_meta(_GUARD_META):
+			var previous: int = int(alive.get_meta(_GUARD_META))
+			alive.mouse_filter = previous as Control.MouseFilter
+			alive.remove_meta(_GUARD_META))
 
 
 ## Tween novo do [param control], matando o anterior (abrir de novo no meio da animação não briga com ela).
