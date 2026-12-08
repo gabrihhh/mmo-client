@@ -13,6 +13,10 @@ extends VBoxContainer
 ## - mochila (poção) → quadro **Consumível 1/2**: põe a poção na carta de consumível da HUD ([JOGO-34]);
 ## - Consumível → mochila: **esvazia** aquele consumível (as poções nunca saíram da mochila).
 ## Arrastando perto da borda de cima/baixo da mochila, ela rola sozinha. Toque rápido num item abre a ficha.
+##
+## **PC** ([CLI-15]): duas colunas lado a lado (a janela é mais larga que a coluna 9:16, [method Hud._apply_desktop_column]):
+## à esquerda o boneco, as moedas e os consumíveis; à direita a dica e a mochila, com [constant DESKTOP_BAG_COLUMNS]
+## colunas.
 
 ## Tocou num item ([param equipped] = vestido) para abrir a ficha.
 signal item_pressed(item: InventoryState.Item, equipped: bool)
@@ -32,6 +36,12 @@ const CONSUMABLE_SLOT_PX: float = 104.0
 ## Lado (px) de cada quadro da mochila e colunas da grade.
 const BAG_SLOT_PX: float = 120.0
 const BAG_COLUMNS: int = 5
+## PC: colunas da mochila (ela fica sozinha na metade da direita da janela larga).
+const DESKTOP_BAG_COLUMNS: int = 6
+## PC: altura (px) da vitrine do boneco (a coluna da esquerda é toda dela).
+const DESKTOP_DOLL_HEIGHT_PX: float = 640.0
+## PC: espaço (px) entre as duas colunas.
+const DESKTOP_COLUMN_GAP: int = 28
 ## Altura (px) da vitrine do boneco.
 const DOLL_HEIGHT_PX: float = 500.0
 ## Dica que fica na linha de aviso quando não há aviso.
@@ -69,25 +79,41 @@ var _ghost: TextureRect = null
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 12)
+	# Celular: tudo uma coisa embaixo da outra. PC: coluna do personagem (left) e coluna da mochila (right).
+	var left: BoxContainer = self
+	var right: BoxContainer = self
+	var wide: bool = InputActions.is_desktop()
+	if wide:
+		var columns: HBoxContainer = HBoxContainer.new()
+		columns.name = "Columns"
+		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		columns.add_theme_constant_override("separation", DESKTOP_COLUMN_GAP)
+		add_child(columns)
+		left = VBoxContainer.new()
+		right = VBoxContainer.new()
+		for column: BoxContainer in [left, right]:
+			column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			column.add_theme_constant_override("separation", 12)
+			columns.add_child(column)
 	_doll = PaperDoll.new()
-	_doll.custom_minimum_size = Vector2(0.0, DOLL_HEIGHT_PX)
+	_doll.custom_minimum_size = Vector2(0.0, DESKTOP_DOLL_HEIGHT_PX if wide else DOLL_HEIGHT_PX)
 	_doll.slot_pressed.connect(_on_equipped_pressed)
-	add_child(_doll)
+	left.add_child(_doll)
 	for slot: String in _doll.slot_views():
 		var view: ItemSlot = _doll.slot_view(slot)
 		view.drag_started.connect(_on_drag_started.bind(-1, slot, -1))
 		view.drag_moved.connect(_on_drag_moved)
 		view.drag_ended.connect(_on_drag_ended)
 
-	add_child(_build_status_row())
-	add_child(_build_consumable_row())
+	left.add_child(_build_status_row())
+	left.add_child(_build_consumable_row())
 
 	_hint_label = Label.new()
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_set_hint(HINT, false)
-	add_child(_hint_label)
+	right.add_child(_hint_label)
 
 	_bag_scroll = ScrollContainer.new()
 	_bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -95,9 +121,9 @@ func _ready() -> void:
 	_bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# Mesma folga do toque do quadro: deslizar menos que isso ainda pode virar "segurar para arrastar".
 	_bag_scroll.scroll_deadzone = int(ItemSlot.DRAG_CANCEL_PX)
-	add_child(_bag_scroll)
+	right.add_child(_bag_scroll)
 	_bag_grid = GridContainer.new()
-	_bag_grid.columns = BAG_COLUMNS
+	_bag_grid.columns = DESKTOP_BAG_COLUMNS if wide else BAG_COLUMNS
 	_bag_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	_bag_grid.add_theme_constant_override("h_separation", 12)
 	_bag_grid.add_theme_constant_override("v_separation", 12)

@@ -285,16 +285,50 @@ func _test_ui_layout() -> bool:
 			# Espera a entrada da janela (cresce até o tamanho final, [UiFx.pop_in]).
 			await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
 			_check_ui_controls(hud, ui_size, _panel_label(panel))
+			if InputActions.is_desktop() and is_equal_approx(panel.anchor_top, 0.5):
+				# PC: janela centrada na escala certa já na 1ª abertura (antes media a altura de escondida e abria
+				# minúscula: Amigos e Jogadores Próximos, 2026-12-08).
+				var room: float = ui_size.y - Hud.DESKTOP_PANEL_MARGIN * 2.0
+				var expected: float = minf(1.0, room / panel.size.y)
+				_check(absf(panel.scale.y - expected) < 0.01, "PC: %s na escala certa (%s; %.2f, veio %.2f)" % [_panel_label(panel), ui_size, expected, panel.scale.y])
 		hud._open_panel(null)
 		await process_frame
 		hud.handle_back()
 		_check(hud._quit_panel.visible, "voltar sem nada aberto abre \"Sair do jogo?\" (%s)" % ui_size)
 		hud.handle_back()
 		_check(not hud.is_any_panel_open(), "voltar fecha a janela aberta (%s)" % ui_size)
+		await _check_toast_and_settings(hud, ui_size)
 		if InputActions.is_desktop():
 			_check_desktop_hud(hud, ui_size)
 		viewport.free()
 	return true
+
+
+## Aviso longo (2 linhas, ex.: "PvP liberado") fica uma pílula baixa no topo: antes virava um arco da tela inteira
+## (2026-12-08). Configuração em abas: Vídeo abre primeiro e só a lista da aba escolhida aparece. Consumível com poção
+## mostra só a figura e a quantidade (sem o nome).
+func _check_toast_and_settings(hud: Hud, ui_size: Vector2i) -> void:
+	hud.show_toast("Entrando em Campina (nv 1-10) · PvP liberado (até 10 níveis de diferença) — texto bem comprido")
+	await process_frame
+	await process_frame
+	var toast: Label = hud._toast
+	_check(toast.size.y < 160.0 and toast.size.x <= ui_size.x,
+		"aviso longo cabe numa pílula baixa (%s; veio %s)" % [ui_size, toast.size])
+	_check(hud._settings_boxes[Hud.SETTINGS_TAB_VIDEO].visible and not hud._settings_boxes[Hud.SETTINGS_TAB_GAME].visible,
+		"Configuração abre na aba Vídeo (%s)" % ui_size)
+	hud._select_settings_tab(Hud.SETTINGS_TAB_GAME)
+	_check(hud._settings_boxes[Hud.SETTINGS_TAB_GAME].visible and not hud._settings_boxes[Hud.SETTINGS_TAB_VIDEO].visible,
+		"aba Jogo mostra só as opções dela (%s)" % ui_size)
+	_check(hud._settings_tab_buttons[Hud.SETTINGS_TAB_CONTROLS].visible == InputActions.is_desktop(),
+		"aba Controles só no PC (%s)" % ui_size)
+	hud._select_settings_tab(Hud.SETTINGS_TAB_VIDEO)
+	var card: TouchActionButton = hud._consumable_cards[0]
+	card.picture_only = true
+	card.text = ""
+	card.badge = "7"
+	card.picture = ItemIcons.item("health_potion")
+	_check(not card._label.visible and card._badge_label.visible and card._badge_label.text == "7",
+		"consumível com poção: só figura e quantidade (%s)" % ui_size)
 
 
 ## PC ([CLI-15]): HUD numa coluna 9:16 centrada, Esc abre o Menu e fecha a janela, atalho abre e fecha a janela.
@@ -359,7 +393,10 @@ func _check_ui_controls(hud: Hud, ui_size: Vector2i, where: String) -> void:
 			continue
 		var rect: Rect2 = control.get_global_rect()
 		var label: String = "%s em %s: %s" % [where, ui_size, hud.get_path_to(control)]
-		_check(minf(rect.size.x, rect.size.y) >= PixelMenuPanel.TOUCH_MIN_PX - 0.5,
+		# PC: janela alta encolhida para caber com folga ([method Hud._fit_desktop_panel]); no mouse o mínimo de toque
+		# vale na escala da janela.
+		var shrink: float = control.get_global_transform().get_scale().y if InputActions.is_desktop() else 1.0
+		_check(minf(rect.size.x, rect.size.y) >= PixelMenuPanel.TOUCH_MIN_PX * shrink - 0.5,
 			"botão pequeno demais (%.0f×%.0f px): %s" % [rect.size.x, rect.size.y, label])
 		if not _inside_scroll(control):
 			_check(screen.encloses(rect), "fora da tela (%s): %s" % [rect, label])

@@ -19,22 +19,39 @@ const GUARD_SECONDS: float = 0.6
 ## Chave do metadado onde fica o tween em andamento de cada controle (um por vez: o novo mata o antigo).
 const _TWEEN_META: StringName = &"_ui_fx_tween"
 const _GUARD_META: StringName = &"_ui_fx_guard"
+## Metadado com a escala "parada" do painel (PC encolhe a janela alta para caber na tela, [method Hud._fit_desktop_panel]).
+## [method pop_in] termina nela em vez de 1.
+const REST_SCALE_META: StringName = &"_ui_fx_rest_scale"
 
 
-## Painel apareceu: sobe de [constant OPEN_FROM_SCALE] e de transparente até o normal, a partir do centro.
+## Painel apareceu: sobe de [constant OPEN_FROM_SCALE] e de transparente até o normal (ou até a escala guardada em
+## [constant REST_SCALE_META]), a partir do centro.
 static func pop_in(control: Control) -> void:
-	var size: Vector2 = control.size if control.size != Vector2.ZERO else control.get_combined_minimum_size()
-	control.pivot_offset = size / 2.0
+	# Centro pela proporção (não em px): continua no meio se o painel mudar de tamanho depois de aberto.
+	control.pivot_offset = Vector2.ZERO
+	control.pivot_offset_ratio = Vector2(0.5, 0.5)
+	var rest: Vector2 = control.get_meta(REST_SCALE_META, Vector2.ONE)
 	var tween: Tween = _new_tween(control)
 	if tween == null:
-		control.scale = Vector2.ONE
+		control.scale = rest
 		control.modulate.a = 1.0
 		return
-	control.scale = Vector2.ONE * OPEN_FROM_SCALE
+	control.scale = rest * OPEN_FROM_SCALE
 	control.modulate.a = 0.0
 	tween.set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tween.tween_property(control, "scale", Vector2.ONE, OPEN_SECONDS)
+	tween.tween_property(control, "scale", rest, OPEN_SECONDS)
 	tween.tween_property(control, "modulate:a", 1.0, OPEN_SECONDS * 0.8).set_trans(Tween.TRANS_LINEAR)
+
+
+## Pula para o fim da entrada do painel: para a animação e põe a escala guardada em [constant REST_SCALE_META] e a
+## opacidade cheia (a escala certa mudou no meio da animação, [method Hud._fit_desktop_panel]).
+static func settle(control: Control) -> void:
+	if control.has_meta(_TWEEN_META):
+		var old: Variant = control.get_meta(_TWEEN_META)
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	control.scale = control.get_meta(REST_SCALE_META, Vector2.ONE)
+	control.modulate.a = 1.0
 
 
 ## Só o fade de entrada (fundo escurecido, avisos).

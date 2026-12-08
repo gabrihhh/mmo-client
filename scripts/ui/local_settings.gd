@@ -2,13 +2,14 @@ class_name LocalSettings
 extends RefCounted
 ## Opções guardadas só NESTE aparelho (não na conta), em `user://settings.cfg` ([CLI-08]): mostrar o medidor de
 ## desempenho (ping, variação da rede, FPS; [PerfOverlay], [INFRA-12]), força do tremor de tela e "Reduzir clarões"
-## ([JOGO-30]); no PC, o modo da janela e as teclas ([CLI-15]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
+## ([JOGO-30]), volume geral; no PC, o modo da janela e as teclas ([CLI-15]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
 
 const _PATH: String = "user://settings.cfg"
 const _SECTION: String = "hud"
 const _KEY_PERF: String = "show_perf"
 const _KEY_SHAKE: String = "shake_strength"
 const _KEY_REDUCE_FLASH: String = "reduce_flash"
+const _KEY_VOLUME: String = "volume"
 ## PC ([CLI-15]): modo da janela e as teclas trocadas pelo jogador ([KeyBindings]).
 const _SECTION_WINDOW: String = "window"
 const _KEY_WINDOW_MODE: String = "mode"
@@ -16,6 +17,8 @@ const _SECTION_KEYS: String = "keys"
 
 ## Forças de tremor oferecidas na Configuração (0 = desligado, 0,5 = fraco, 1 = normal).
 const SHAKE_LEVELS: Array[float] = [1.0, 0.5, 0.0]
+## Volumes oferecidos na Configuração → Áudio (fração do volume cheio; 0 = mudo).
+const VOLUME_LEVELS: Array[float] = [1.0, 0.6, 0.3, 0.0]
 
 static var _config: ConfigFile = null
 
@@ -72,6 +75,28 @@ static func reduce_flash() -> bool:
 static func set_reduce_flash(enabled: bool) -> void:
 	_loaded().set_value(_SECTION, _KEY_REDUCE_FLASH, enabled)
 	_save()
+
+
+## Volume geral (0..1; padrão 1). Vale para todo som do jogo (barramento Master).
+static func volume() -> float:
+	var value: Variant = _loaded().get_value(_SECTION, _KEY_VOLUME, 1.0)
+	if value is float or value is int:
+		return clampf(float(value), 0.0, 1.0)
+	return 1.0
+
+
+## Grava o volume geral (0..1) e já aplica ([method apply_volume]).
+static func set_volume(level: float) -> void:
+	_loaded().set_value(_SECTION, _KEY_VOLUME, clampf(level, 0.0, 1.0))
+	_save()
+	apply_volume()
+
+
+## Põe o volume guardado no barramento Master (0 = mudo). Chamado pelo [GameBoot] e ao trocar na Configuração.
+static func apply_volume() -> void:
+	var level: float = volume()
+	AudioServer.set_bus_mute(0, level <= 0.0)
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(level, 0.0001)))
 
 
 ## Modo da janela no PC ([WindowSettings.Mode], [CLI-15]); [param fallback] se nunca foi escolhido.

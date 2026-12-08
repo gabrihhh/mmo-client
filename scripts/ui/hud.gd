@@ -196,8 +196,11 @@ var _perf_overlay: PerfOverlay = null
 var _perf_buttons: Dictionary[bool, Button] = {}
 ## Botões da Configuração de sensação do combate ([JOGO-30]): força do tremor → botão; reduzir clarões → botão.
 var _shake_buttons: Dictionary[float, Button] = {}
-## Lista rolável das opções da Configuração ([method _settings_rows]).
-var _settings_rows_box: VBoxContainer = null
+## Configuração em abas ([method _settings_rows]): nome da aba → lista das opções dela / botão da aba.
+var _settings_boxes: Dictionary[String, VBoxContainer] = {}
+var _settings_tab_buttons: Dictionary[String, Button] = {}
+## Botões do volume geral (Configuração → Áudio): volume → botão.
+var _volume_buttons: Dictionary[float, Button] = {}
 ## "Sair do jogo?" Sim/Não, aberto pelo botão voltar do Android com nada aberto ([method handle_back]).
 var _quit_panel: PixelMenuPanel = null
 ## Último (vida, máxima, escudo) mostrado: [method set_health] ignora snapshot repetido.
@@ -205,7 +208,14 @@ var _last_health: Vector3 = Vector3(-1.0, -1.0, -1.0)
 ## Último (nível, XP, XP do próximo) mostrado: [method set_experience] ignora snapshot repetido.
 var _last_experience: Vector3 = Vector3(-1.0, -1.0, -1.0)
 ## Altura (px da tela de referência) da lista de opções da Configuração; o resto rola.
-const _SETTINGS_ROWS_HEIGHT: float = 560.0
+const _SETTINGS_ROWS_HEIGHT: float = 500.0
+## Abas da Configuração, nesta ordem (pedido do dono, 2026-12-08: antes era tudo numa lista só). Aba sem nenhuma opção
+## (Controles no celular) não aparece.
+const SETTINGS_TAB_VIDEO: String = "Vídeo"
+const SETTINGS_TAB_AUDIO: String = "Áudio"
+const SETTINGS_TAB_GAME: String = "Jogo"
+const SETTINGS_TAB_CONTROLS: String = "Controles"
+const _SETTINGS_TABS: Array[String] = [SETTINGS_TAB_VIDEO, SETTINGS_TAB_AUDIO, SETTINGS_TAB_GAME, SETTINGS_TAB_CONTROLS]
 var _flash_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
 ## Margens laterais (offset_left, offset_right) da cena dos mesmos nós: a área segura dos lados soma a elas.
@@ -411,7 +421,7 @@ func _setup_safe_margins() -> void:
 		_top_base[node] = Vector2(node.offset_top, node.offset_bottom)
 	for node: Control in [_controls_frame, _cast_bar_node]:
 		_bottom_base[node] = Vector2(node.offset_top, node.offset_bottom)
-	for node: Control in [_vitals_frame, _xp_row, _status_label, _toast, _controls_frame, _cast_bar_node]:
+	for node: Control in [_vitals_frame, _xp_row, _status_label, _controls_frame, _cast_bar_node]:
 		_side_base[node] = Vector2(node.offset_left, node.offset_right)
 	get_viewport().size_changed.connect(_apply_safe_margins)
 	_apply_safe_margins()
@@ -696,20 +706,37 @@ func show_toast(text: String) -> void:
 ## Ajusta a pílula do aviso ao texto: uma linha da largura do texto, centrada; texto que não cabe na tela
 ## (menos [constant _TOAST_SIDE_PX] de cada lado) quebra em linhas com a largura máxima.
 func _fit_toast() -> void:
+	var box: StyleBox = _toast.get_theme_stylebox(&"normal")
+	var max_width: float = maxf(_toast.get_parent_area_size().x - _TOAST_SIDE_PX * 2.0, 120.0)
+	# Largura de uma linha medida pelo próprio Label (inclui o contorno da letra e a margem da pílula).
+	_toast.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# + 2 px: folga do arredondamento, para a última letra não pular de linha.
+	var one_line: float = ceilf(_toast.get_minimum_size().x) + 2.0
+	var wraps: bool = one_line > max_width
+	var width: float = max_width if wraps else one_line
+	# Quebra ligada antes das bordas: com ela desligada a largura mínima (a linha inteira) prendia a pílula larga e
+	# fora do centro.
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+	# Altura pelas linhas quebradas na largura final: deixar o Label se medir sozinho fazia ele quebrar o texto na
+	# largura antiga (estreita) e a pílula virava um arco da tela inteira (aviso de PvP em 2 linhas, 2026-12-08).
 	var font: Font = _toast.get_theme_font(&"font")
 	var font_size: int = _toast.get_theme_font_size(&"font_size")
-	var box: StyleBox = _toast.get_theme_stylebox(&"normal")
-	var padding: float = box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT)
-	var max_width: float = maxf(_toast.get_parent_area_size().x - _TOAST_SIDE_PX * 2.0, 120.0)
-	var text_width: float = font.get_string_size(_toast.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	# + 2 px: folga do arredondamento, para a última letra não pular de linha.
-	var width: float = minf(ceilf(text_width + padding) + 2.0, max_width)
-	_toast.autowrap_mode = TextServer.AUTOWRAP_OFF if width < max_width else TextServer.AUTOWRAP_WORD_SMART
+	var inner: float = width - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) - 2.0
+	var text_height: float = font.get_height(font_size)
+	if wraps:
+		text_height = font.get_multiline_string_size(_toast.text, HORIZONTAL_ALIGNMENT_CENTER, inner, font_size).y
+	var height: float = ceilf(text_height + box.get_margin(SIDE_TOP) + box.get_margin(SIDE_BOTTOM))
 	_toast.offset_left = -width / 2.0
 	_toast.offset_right = width / 2.0
-	_toast.size.x = width
-	# Volta à altura mínima (texto de 2 linhas antes não deixa a pílula alta depois).
-	_toast.size.y = 0.0
+	_toast.offset_bottom = _toast.offset_top + height
+	# O Label só refaz a medida depois de saber a largura nova: encolhe de novo no fim do quadro.
+	_shrink_toast.call_deferred(height)
+
+
+## Volta a pílula do aviso para [param height] px de altura (a medida velha do Label a deixava esticada).
+func _shrink_toast(height: float) -> void:
+	_toast.offset_bottom = _toast.offset_top + height
+	_toast.size.y = height
 
 
 ## true com algum painel do menu aberto.
@@ -768,7 +795,9 @@ func _build_social_panels() -> void:
 	_build_social_settings()
 	_build_perf_setting()
 	_build_combat_feel_settings()
+	_build_audio_settings()
 	_build_desktop_settings()
+	_finish_settings_tabs()
 	_build_back_button()
 	_build_blacksmith_ui()
 	_build_storage_ui()
@@ -959,8 +988,6 @@ func set_alchemy_near(near: bool) -> void:
 ## Poção → recurso que ela enche (as cartas com o mesmo recurso dividem a recarga). ATENÇÃO: PotionEffect.resource em
 ## mmo-server/src/items/stackables.ts.
 const POTION_RESOURCE: Dictionary[String, String] = {"health_potion": "hp", "mana_potion": "mana"}
-## Nome curto na carta de consumível.
-const POTION_SHORT: Dictionary[String, String] = {"health_potion": "Vida", "mana_potion": "Mana"}
 ## Lado (px) do botão quadrado de coletar (a mão).
 const GATHER_BUTTON_PX: float = 112.0
 ## Tamanho (px) da mão dentro do botão de coletar.
@@ -1014,8 +1041,13 @@ func _refresh_consumable_cards() -> void:
 		var item_id: String = _inventory.consumable_ids[i] if _inventory != null else ""
 		var count: int = _inventory.consumable_counts[i] if _inventory != null else 0
 		var has: bool = not item_id.is_empty() and count > 0
-		card.text = POTION_SHORT.get(item_id, "Poção") if has else "Poção"
-		card.caption = ("x%d" % count) if has else ("Coliseu" if _arena_mode else "vazia")
+		# Na HUD só a figura da poção e quantas há (sem o nome: "Vida" saía da carta; pedido do dono, 2026-12-08).
+		# Vazia: no celular "Poção / vazia"; no PC só a tecla (a carta apagada já diz que está vazia).
+		var desktop: bool = InputActions.is_desktop()
+		card.picture_only = true
+		card.text = "" if has or desktop else "Poção"
+		card.caption = "" if has or desktop else ("Coliseu" if _arena_mode else "vazia")
+		card.badge = str(count) if has else ""
 		card.picture = ItemIcons.item(item_id) if has else null
 		# Menu aberto = fundo escurecido visível (não usa is_menu_open: roda antes de todas as telas existirem).
 		card.enabled = not _arena_mode and not _menu_dimmer.visible
@@ -1814,7 +1846,7 @@ func _on_guild_member_chosen(player_id: String, title: String) -> void:
 ## "Perfil" com Público/Amigos/Ninguém ([SOC-08]); o escolhido aceso (filete e texto dourados, [method PixelMenuPanel.mark_tab]), os outros apagados. Acima do "Voltar".
 func _build_social_settings() -> void:
 	for key: String in _SOCIAL_ROWS.keys():
-		var buttons: HBoxContainer = _add_setting_row(_SOCIAL_ROWS[key])
+		var buttons: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, _SOCIAL_ROWS[key])
 		var options: Dictionary = _SOCIAL_OPTIONS[key]
 		for value: String in options.keys():
 			var button: Button = PixelMenuPanel.make_button("")
@@ -1838,7 +1870,7 @@ func _build_perf_setting() -> void:
 	_perf_overlay.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	$Root.add_child(_perf_overlay)
 	_perf_overlay.visible = LocalSettings.show_perf()
-	var buttons: HBoxContainer = _add_setting_row("Medidor de desempenho")
+	var buttons: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "Medidor de desempenho")
 	for value: bool in [true, false]:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1866,14 +1898,14 @@ func _refresh_perf_buttons() -> void:
 ## Sensação do combate ([JOGO-30]), salvo só neste aparelho ([LocalSettings]): "Tremor de tela" Normal/Fraco/Desligado
 ## e "Reduzir clarões" Sim/Não (o clarão de golpe vira uma tinta fraca). Acima do "Voltar".
 func _build_combat_feel_settings() -> void:
-	var shake_row: HBoxContainer = _add_setting_row("Tremor de tela")
+	var shake_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Tremor de tela")
 	for level: float in LocalSettings.SHAKE_LEVELS:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_shake_option.bind(level))
 		shake_row.add_child(button)
 		_shake_buttons[level] = button
-	var flash_row: HBoxContainer = _add_setting_row("Reduzir clarões")
+	var flash_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Reduzir clarões")
 	for value: bool in [true, false]:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1883,10 +1915,10 @@ func _build_combat_feel_settings() -> void:
 	_refresh_combat_feel_buttons()
 
 
-## Linha da Configuração: título [param title] + linha de botões vazia (devolvida), no fim da lista de opções
+## Linha da Configuração: título [param title] + linha de botões vazia (devolvida), no fim da aba [param tab]
 ## ([method _settings_rows]).
-func _add_setting_row(title: String) -> HBoxContainer:
-	var rows: VBoxContainer = _settings_rows()
+func _add_setting_row(tab: String, title: String) -> HBoxContainer:
+	var rows: VBoxContainer = _settings_rows(tab)
 	rows.add_child(PixelMenuPanel.make_label(title))
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
@@ -1894,25 +1926,75 @@ func _add_setting_row(title: String) -> HBoxContainer:
 	return buttons
 
 
-## Lista de opções da Configuração, criada na primeira chamada entre o título e o "Voltar": rola com o dedo quando
-## não cabe (título e "Voltar" ficam sempre à vista). Altura máxima: [constant _SETTINGS_ROWS_HEIGHT].
-func _settings_rows() -> VBoxContainer:
-	if _settings_rows_box != null:
-		return _settings_rows_box
-	var back: Button = %SettingsBackButton
-	var column: VBoxContainer = back.get_parent() as VBoxContainer
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.name = "OptionsScroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(0.0, _SETTINGS_ROWS_HEIGHT)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
-	column.move_child(scroll, back.get_index())
-	_settings_rows_box = VBoxContainer.new()
-	_settings_rows_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settings_rows_box.add_theme_constant_override("separation", 20)
-	scroll.add_child(_settings_rows_box)
-	return _settings_rows_box
+## Lista de opções da aba [param tab] da Configuração. Na primeira chamada monta, entre o título e o "Voltar", a
+## linha de abas ([constant _SETTINGS_TABS]) e embaixo dela a lista que rola com o dedo quando não cabe (título, abas
+## e "Voltar" ficam sempre à vista; altura máxima [constant _SETTINGS_ROWS_HEIGHT]). Só a lista da aba escolhida aparece.
+func _settings_rows(tab: String) -> VBoxContainer:
+	if _settings_boxes.is_empty():
+		var back: Button = %SettingsBackButton
+		var column: VBoxContainer = back.get_parent() as VBoxContainer
+		var tab_row: HBoxContainer = HBoxContainer.new()
+		tab_row.name = "SettingsTabs"
+		tab_row.add_theme_constant_override("separation", 8)
+		column.add_child(tab_row)
+		column.move_child(tab_row, back.get_index())
+		var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
+		scroll.name = "OptionsScroll"
+		scroll.custom_minimum_size = Vector2(0.0, _SETTINGS_ROWS_HEIGHT)
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(scroll)
+		column.move_child(scroll, back.get_index())
+		var holder: VBoxContainer = VBoxContainer.new()
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(holder)
+		for tab_name: String in _SETTINGS_TABS:
+			var button: Button = PixelMenuPanel.make_tab(tab_name)
+			button.pressed.connect(_select_settings_tab.bind(tab_name))
+			tab_row.add_child(button)
+			_settings_tab_buttons[tab_name] = button
+			var box: VBoxContainer = VBoxContainer.new()
+			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			box.add_theme_constant_override("separation", 20)
+			holder.add_child(box)
+			_settings_boxes[tab_name] = box
+	return _settings_boxes[tab]
+
+
+## Depois de todas as opções criadas: esconde as abas vazias e abre a primeira.
+func _finish_settings_tabs() -> void:
+	for tab_name: String in _SETTINGS_TABS:
+		_settings_tab_buttons[tab_name].visible = _settings_boxes[tab_name].get_child_count() > 0
+	_select_settings_tab(SETTINGS_TAB_VIDEO)
+
+
+## Mostra só as opções da aba [param tab] da Configuração e acende o botão dela.
+func _select_settings_tab(tab: String) -> void:
+	for tab_name: String in _SETTINGS_TABS:
+		_settings_boxes[tab_name].visible = tab_name == tab
+		PixelMenuPanel.mark_tab(_settings_tab_buttons[tab_name], tab_name == tab)
+	var scroll: ScrollContainer = _settings_boxes[tab].get_parent().get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
+
+
+## Configuração → Áudio: "Volume geral" 100% / 60% / 30% / Mudo, salvo só neste aparelho ([LocalSettings]).
+## O jogo ainda não tem sons: a escolha já fica guardada e vale quando eles chegarem.
+func _build_audio_settings() -> void:
+	var row: HBoxContainer = _add_setting_row(SETTINGS_TAB_AUDIO, "Volume geral")
+	for level: float in LocalSettings.VOLUME_LEVELS:
+		var button: Button = PixelMenuPanel.make_button("Mudo" if level <= 0.0 else "%d%%" % roundi(level * 100.0))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(func() -> void:
+			LocalSettings.set_volume(level)
+			_refresh_volume_buttons())
+		row.add_child(button)
+		_volume_buttons[level] = button
+	_refresh_volume_buttons()
+
+
+func _refresh_volume_buttons() -> void:
+	var current: float = LocalSettings.volume()
+	for level: float in _volume_buttons:
+		PixelMenuPanel.mark_tab(_volume_buttons[level], is_equal_approx(current, level))
 
 
 func _on_shake_option(level: float) -> void:
@@ -2200,6 +2282,10 @@ const DESKTOP_MENU_FONT_PX: int = 24
 const DESKTOP_VITALS_WIDTH: float = 540.0
 ## PC: espaço (px) entre os grupos da barra (cartas | ataque | consumíveis | Menu).
 const DESKTOP_BAR_SEPARATION: int = 16
+## PC: folga (px) que toda janela deixa em cima e embaixo (pedido do dono, 2026-12-08: o Menu encostava nas bordas).
+const DESKTOP_PANEL_MARGIN: float = 56.0
+## PC: largura máxima (px) do Inventário, que abre largo com boneco e mochila lado a lado ([InventoryView]).
+const DESKTOP_WIDE_PANEL_MAX: float = 1500.0
 
 
 ## PC: menus numa coluna em pé no meio da tela (o mundo continua na tela toda, mostrando mais dos lados, [CLI-02]).
@@ -2216,7 +2302,7 @@ func _setup_desktop_layout() -> void:
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_constant_override("separation", DESKTOP_BAR_SEPARATION)
 	_card_row.get_parent().add_child(bar)
-	# Cartas de habilidade só com a figura, sem o nome (pedido do dono). Consumíveis mantêm o texto (mostram quantas há).
+	# Cartas de habilidade só com a figura, sem o nome (pedido do dono). Consumíveis também ([method _refresh_consumable_cards]).
 	for card: TouchActionButton in _cards:
 		card.custom_minimum_size = DESKTOP_CARD_SIZE
 		card.picture_only = true
@@ -2261,6 +2347,51 @@ func _apply_desktop_column() -> void:
 	var outside: float = (view.x - width) / 2.0
 	_menu_dimmer.offset_left = -outside
 	_menu_dimmer.offset_right = outside
+	# Inventário: mais largo que a coluna (boneco e mochila lado a lado), até DESKTOP_WIDE_PANEL_MAX.
+	var wide: float = maxf(width, minf(view.x - DESKTOP_PANEL_MARGIN * 2.0, DESKTOP_WIDE_PANEL_MAX))
+	_inventory_panel.offset_left = -(wide - width) / 2.0
+	_inventory_panel.offset_right = (wide - width) / 2.0
+	for panel: PanelContainer in _all_panels():
+		if panel != null and panel.visible:
+			_fit_desktop_panel(panel)
+
+
+## PC: a janela [param panel] deixa [constant DESKTOP_PANEL_MARGIN] px livres em cima e embaixo. Janela de tela
+## inteira (Inventário, ficha do item...) encolhe nas bordas; janela centrada (Menu, Configuração...) mais alta que o
+## espaço é reduzida por escala, inteira e no meio (a animação de abrir termina nessa escala, [UiFx]). No celular, nada.
+func _fit_desktop_panel(panel: PanelContainer) -> void:
+	if not InputActions.is_desktop():
+		return
+	if is_zero_approx(panel.anchor_top) and is_equal_approx(panel.anchor_bottom, 1.0):
+		panel.offset_top = DESKTOP_PANEL_MARGIN
+		panel.offset_bottom = -DESKTOP_PANEL_MARGIN
+		return
+	# Na 1ª abertura a medida ainda é a de quando estava escondida (Amigos: 2731 px em vez de 980) e a janela abria
+	# minúscula (2026-12-08): remede quando ela se arruma (sinal resized) e corrige a escala.
+	if not panel.resized.is_connected(_on_desktop_panel_resized):
+		panel.resized.connect(_on_desktop_panel_resized.bind(panel))
+	panel.set_meta(UiFx.REST_SCALE_META, Vector2.ONE * _desktop_panel_factor(panel))
+	# Centro pela proporção: a janela que muda de tamanho depois (lista que chega do servidor) continua no meio.
+	panel.pivot_offset = Vector2.ZERO
+	panel.pivot_offset_ratio = Vector2(0.5, 0.5)
+	panel.scale = panel.get_meta(UiFx.REST_SCALE_META)
+
+
+## PC: escala (até 1) para a janela centrada [param panel] caber na altura da tela menos as folgas.
+func _desktop_panel_factor(panel: PanelContainer) -> float:
+	var room: float = get_viewport().get_visible_rect().size.y - DESKTOP_PANEL_MARGIN * 2.0
+	var height: float = panel.size.y
+	return minf(1.0, room / height) if height > 0.0 else 1.0
+
+
+## PC: a janela aberta mudou de tamanho (arrumou o conteúdo, lista nova): se a escala certa mudou, aplica na hora.
+func _on_desktop_panel_resized(panel: PanelContainer) -> void:
+	if not panel.visible:
+		return
+	var factor: Vector2 = Vector2.ONE * _desktop_panel_factor(panel)
+	if not factor.is_equal_approx(panel.get_meta(UiFx.REST_SCALE_META, Vector2.ONE)):
+		panel.set_meta(UiFx.REST_SCALE_META, factor)
+		UiFx.settle(panel)
 
 
 ## Escreve no canto de cada carta a tecla dela ([KeyBindings]); no celular, nada.
@@ -2318,7 +2449,7 @@ func _build_desktop_settings() -> void:
 	_key_bindings_panel.bindings_changed.connect(refresh_key_hints)
 	if not InputActions.is_desktop():
 		return
-	var window_row: HBoxContainer = _add_setting_row("Tela")
+	var window_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Tela")
 	for mode: int in [WindowSettings.Mode.FULLSCREEN, WindowSettings.Mode.WINDOWED, WindowSettings.Mode.BORDERLESS]:
 		var button: Button = PixelMenuPanel.make_button(WindowSettings.title(mode as WindowSettings.Mode))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2328,7 +2459,7 @@ func _build_desktop_settings() -> void:
 		window_row.add_child(button)
 		_window_buttons[mode] = button
 	_refresh_window_buttons()
-	var keys_row: HBoxContainer = _add_setting_row("Teclas")
+	var keys_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_CONTROLS, "Teclas")
 	var keys_button: Button = PixelMenuPanel.make_button("Trocar teclas")
 	keys_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys_button.pressed.connect(_open_panel.bind(_key_bindings_panel))
@@ -2388,6 +2519,8 @@ func _open_panel(panel: PanelContainer) -> void:
 	for candidate: PanelContainer in _all_panels():
 		var opening: bool = candidate == panel and not candidate.visible
 		candidate.visible = candidate == panel
+		if candidate == panel:
+			_fit_desktop_panel(candidate)
 		# Entrada curta (cresce e aparece, [CLI-07]); só ao abrir, não quando o mesmo painel é "reaberto" para atualizar.
 		if opening:
 			UiFx.pop_in(candidate)
@@ -2459,3 +2592,14 @@ func _set_bar_color(bar: ProgressBar, color: Color) -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 
 
+
+
+## Desenvolvimento ([DevScreenshot] `--dev-open=`): abre a janela [param panel_name] (menu, inventario, config,
+## teclas, mapa) para conferir num print sem clicar.
+func dev_open(panel_name: String) -> void:
+	var panels: Dictionary[String, PanelContainer] = {
+		"menu": _menu_panel, "inventario": _inventory_panel, "config": _settings_panel,
+		"teclas": _key_bindings_panel, "mapa": _map_panel, "amigos": _friends_panel, "proximos": _nearby_panel,
+	}
+	if panels.has(panel_name):
+		_open_panel(panels[panel_name])

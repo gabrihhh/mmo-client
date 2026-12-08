@@ -28,6 +28,9 @@ func _ready() -> void:
 	# PC: tela cheia ou a janela escolhida na Configuração; teclas escolhidas ([CLI-15]).
 	WindowSettings.apply_saved()
 	InputActions.register_defaults()
+	# PC: cursor pixel art que muda enquanto o botão está apertado ([CursorSkin]).
+	CursorSkin.attach_if_desktop(get_tree())
+	LocalSettings.apply_volume()
 	# Dev: `--dev-window=LxA` e `--screenshot=` ([DevScreenshot]).
 	DevScreenshot.attach_if_requested(get_tree())
 	get_tree().change_scene_to_file.call_deferred(LOGIN_SCENE)

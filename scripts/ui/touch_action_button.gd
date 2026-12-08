@@ -104,10 +104,17 @@ const CARD_TEXTURE_BORDER: int = 9
 		if _label != null:
 			_layout_labels()
 			queue_redraw()
+## Número pequeno no canto de baixo à direita, por cima da figura (consumível: quantas poções há, "12"). Vazio = nada.
+@export var badge: String = "":
+	set(value):
+		badge = value
+		_update_badge()
 ## Tamanho da fonte de [member key_hint] (px).
 const KEY_HINT_FONT_PX: int = 20
 ## Etiqueta da tecla ([member key_hint]); criada na primeira vez que a tecla é posta.
 var _key_hint_label: Label = null
+## Etiqueta de [member badge]; criada na primeira vez que há um número.
+var _badge_label: Label = null
 ## Cor do "relógio" de recarga (setor escuro que vai encolhendo).
 @export var cooldown_color: Color = Color(0.0, 0.0, 0.0, 0.62)
 
@@ -301,6 +308,32 @@ func _update_key_hint() -> void:
 	_key_hint_label.text = key_hint
 	_key_hint_label.visible = not key_hint.is_empty()
 	_key_hint_label.reset_size()
+
+
+## Número de [member badge]: letra clara com contorno escuro no canto de baixo à direita, dentro da borda. [Label]
+## filho (desenhado por cima da figura); vazio = escondido.
+func _update_badge() -> void:
+	if _badge_label == null:
+		if badge.is_empty():
+			return
+		_badge_label = Label.new()
+		_badge_label.name = "Badge"
+		_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		_badge_label.add_theme_font_size_override("font_size", KEY_HINT_FONT_PX)
+		_badge_label.add_theme_color_override("font_color", Color.WHITE)
+		_badge_label.add_theme_constant_override("outline_size", 6)
+		_badge_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		_badge_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(_badge_label)
+	var inset: float = _frame_inset() + 3.0 if shape == Shape.CARD else 0.0
+	_badge_label.offset_left = inset
+	_badge_label.offset_top = inset
+	_badge_label.offset_right = -inset
+	_badge_label.offset_bottom = -inset + 2.0
+	_badge_label.text = badge
+	_badge_label.visible = not badge.is_empty()
 
 
 ## Fundo da carta: textura pixel art em 9-slice ([member card_texture]; apertada = [member card_pressed_texture])
