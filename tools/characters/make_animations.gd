@@ -45,17 +45,24 @@ const MESHY_TWO_HANDED: Dictionary[String, Array] = {"Attack2H": ["attack_sword"
 ## da espada do Cavaleiro ([JOGO-08]). Mesmo arquivo para os dois corpos (o rig do Mixamo é reconvertido em cada um).
 const MIXAMO_GREAT_SWORD: Dictionary[String, Array] = {"mixamo_com": ["attack_greatsword", 0.0, -1.0]}
 ## Animações do Mixamo por tipo de arma ([ART-11], 2026-11-15; mesmas opções de download do [ART-06]). A pegada da
-## arma sai da própria animação. Besta = as de rifle (parado = 1º quadro do tiro, mirando; mixamo_rifle_idle.fbx é uma
-## cópia do mixamo_firing_rifle.fbx porque cada arquivo dá um nome só por clipe).
+## arma sai da própria animação. Besta = as de rifle (parado = 1º quadro do tiro, mirando, como pose fixa: [constant POSE];
+## mixamo_rifle_idle.fbx é uma cópia do mixamo_firing_rifle.fbx porque cada arquivo dá um nome só por clipe).
+## > mudança (2026-12-08): o parado era o trecho 0–0,04 s do tiro em loop; o recuo já começa ali e o Atirador tremia
+## parado "como se atirasse" ~25 vezes por segundo. Agora é um quadro só, congelado.
 const MIXAMO_RIFLE_RUN: Dictionary[String, Array] = {"mixamo_com": ["run_rifle", 0.0, -1.0]}
 const MIXAMO_FIRING_RIFLE: Dictionary[String, Array] = {"mixamo_com": ["shoot_rifle", 0.0, -1.0]}
-const MIXAMO_RIFLE_IDLE: Dictionary[String, Array] = {"mixamo_com": ["idle_rifle", 0.0, 0.04]}
+const MIXAMO_RIFLE_IDLE: Dictionary[String, Array] = {"mixamo_com": ["idle_rifle", 0.0, POSE]}
 const MIXAMO_DAGGER_STAB: Dictionary[String, Array] = {"mixamo_com": ["attack_daggers", 0.2, 1.6]}
 const MIXAMO_MAGIC_HEAL: Dictionary[String, Array] = {"mixamo_com": ["cast_heal", 0.3, 1.9]}
 ## Nome do clipe numa fonte que significa "o primeiro clipe do arquivo" (animações próprias das pastas dos itens).
 const FIRST_CLIP: String = "*"
 ## Clipe inteiro (sem corte): fim negativo.
 const WHOLE: float = -1.0
+## Pose fixa: no lugar do fim, congela o quadro do início num clipe parado de [constant POSE_LENGTH] s (postura sem
+## movimento; um trecho curtinho em loop vira tremedeira).
+const POSE: float = -2.0
+## Duração (s) do clipe de uma pose fixa ([constant POSE]).
+const POSE_LENGTH: float = 1.0
 ## Personagens: cena, biblioteca gerada e fontes ("glb" → {nome do clipe no .glb → [nome no jogo, início, fim]}).
 ## Se duas fontes dão o mesmo nome no jogo, vale a primeira.
 ## Corpos voxel ([CRIA-08], [ART-03]): o .glb do voxel não tem animação; tudo vem de outros rigs e é reconvertido
@@ -293,9 +300,12 @@ func _keep_in_place(anim: Animation, track: int, source_rest: Vector3, target_re
 	print("  quadril: deslocamento X/Z removido (máx %.3f m), altura %.2f → %.2f m (×%.2f)" % [drift, source_rest.y, target_rest.y, ratio])
 
 
-## Cópia de [param source] só com o trecho [param from]..[param to] s (to < 0 = até o fim), começando em 0. Põe uma
-## chave interpolada nas duas pontas de cada trilha para o corte não pular.
+## Cópia de [param source] só com o trecho [param from]..[param to] s (to = [constant WHOLE] = até o fim), começando
+## em 0. Põe uma chave interpolada nas duas pontas de cada trilha para o corte não pular. to = [constant POSE]: só o
+## quadro de [param from], parado por [constant POSE_LENGTH] s.
 func _trim(source: Animation, from: float, to: float) -> Animation:
+	if to == POSE:
+		return _freeze(source, from)
 	var anim: Animation = source.duplicate(true) as Animation
 	var end: float = source.length if to < 0.0 else minf(to, source.length)
 	if from <= 0.0 and end >= source.length:
@@ -314,6 +324,20 @@ func _trim(source: Animation, from: float, to: float) -> Animation:
 		anim.track_insert_key(track, 0.0, first)
 		anim.track_insert_key(track, end - from, last)
 	anim.length = end - from
+	return anim
+
+
+## Cópia de [param source] parada no quadro de [param time] s: cada trilha com o mesmo valor no começo e no fim
+## ([constant POSE_LENGTH] s).
+func _freeze(source: Animation, time: float) -> Animation:
+	var anim: Animation = source.duplicate(true) as Animation
+	for track: int in range(anim.get_track_count()):
+		var value: Variant = _sample(source, track, anim.track_get_type(track), time)
+		for key: int in range(anim.track_get_key_count(track) - 1, -1, -1):
+			anim.track_remove_key(track, key)
+		anim.track_insert_key(track, 0.0, value)
+		anim.track_insert_key(track, POSE_LENGTH, value)
+	anim.length = POSE_LENGTH
 	return anim
 
 
