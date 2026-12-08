@@ -2,14 +2,13 @@ class_name TeleportPanel
 extends PixelMenuPanel
 ## Janela de **teleporte** do portal ([MUN-06]): abre pelo botão "Teleporte" que aparece perto do portal ([Hud]). Uma
 ## linha por destino do portal desta zona ([member Network.teleports]): o nome e a faixa de nível recomendada. Tocar =
-## ir ([signal teleport_requested]); o servidor confere (perto do portal, vivo) e manda o welcome da zona nova, e a cena
+## ir ([signal teleport_requested]): a tela de carregamento cobre na hora ([Zone]); o servidor confere (perto do portal, vivo) e manda o welcome da zona nova, e a cena
 ## troca sozinha.
 ##
 ## ```
 ## ┌──────── Portal ──────── [X]┐
 ## │ [mapa] Mapa 0-40 · nv 0-40  │
 ## │ Para onde você quer ir?     │
-## │ [Fechar]                    │
 ## └─────────────────────────────┘
 ## ```
 
@@ -27,7 +26,8 @@ var _hint: Label = null
 func _init() -> void:
 	super(HEIGHT_PX)
 	set_title("Portal")
-	back_button.text = "Fechar"
+	# Sem botão de baixo: o X do cabeçalho fecha (o "Fechar" não fazia nada, pedido do dono 2026-12-08).
+	back_button.visible = false
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

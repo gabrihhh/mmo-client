@@ -6,6 +6,9 @@ extends CanvasLayer
 ## (esmaecendo) [constant SETTLE_FRAMES] quadros depois de ficar pronta — o tempo de as animações rodarem e as
 ## roupas assentarem. Nunca fica presa: some sozinha depois de [constant MAX_SECONDS].
 ##
+## Também cobre na hora em que se toca num destino do portal ([MUN-06]), com [member title] "Atravessando o portal…":
+## a [Zone] não chama [method update] nela, então fica até a cena trocar (ou [method finish] se o portal recusar).
+##
 ## O mundo continua desenhando por trás (a câmera não para): é isso que compila os shaders enquanto a tela cobre.
 
 ## Quadros a esperar depois de tudo pronto (animações aplicadas, itens vestidos, shaders compilados).
@@ -20,6 +23,9 @@ const FADE_SECONDS: float = 0.3
 const LAYER: int = 100
 ## Fundo (o mesmo escuro das telas de login/escolha).
 const BACKGROUND: Color = Color8(20, 16, 14)
+
+## Texto em cima do carregamento (mudar antes de pôr na árvore).
+var title: String = "Entrando no mundo…"
 
 var _root: Control = null
 var _elapsed: float = 0.0
@@ -47,12 +53,12 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 28)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(column)
-	var title: Label = Label.new()
-	title.text = "Entrando no mundo…"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", PixelMenuPanel.TITLE_FONT_PX)
-	title.add_theme_color_override("font_color", PixelMenuPanel.TITLE_COLOR)
-	column.add_child(title)
+	var title_label: Label = Label.new()
+	title_label.text = title
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", PixelMenuPanel.TITLE_FONT_PX)
+	title_label.add_theme_color_override("font_color", PixelMenuPanel.TITLE_COLOR)
+	column.add_child(title_label)
 	var loader: PixelLoader = PixelLoader.new()
 	loader.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(loader)

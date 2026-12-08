@@ -440,6 +440,9 @@ const ERR_VERSION_MISMATCH: String = "version_mismatch"
 const ERR_INVALID_SESSION: String = "invalid_session"
 ## Erro: [constant MSG_INSPECT] de quem não está (mais) na zona.
 const ERR_PLAYER_NOT_FOUND: String = "player_not_found"
+## Erro: o portal recusou o teleporte ([MUN-06]); a [Zone] tira a tela "Atravessando o portal…".
+## ATENÇÃO: ErrorCode.TeleportDenied em mmo-server/src/net/protocol.ts.
+const ERR_TELEPORT_DENIED: String = "teleport_denied"
 ## Erros dos pedidos de grupo ([SOC-03]); viram aviso na tela (a mensagem vem pronta do servidor).
 const ERR_NOT_GROUP_LEADER: String = "not_group_leader"
 const ERR_GROUP_FULL: String = "group_full"

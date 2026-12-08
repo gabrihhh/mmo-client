@@ -4,7 +4,7 @@ extends SceneTree
 ## e do Menu (normal e apertado), botão redondo
 ## (ataque e "Desfocar"), espada, espada riscada, os ícones do menu (☰, mochila, mapa, engrenagem, sair), os ícones do
 ## chat (balões, grupo, guilda, envelope, globo), do Mercado/Armazém (moeda, baú, elmo, peitoral, bota, lista, setas;
-## diamante da Loja premium; poção da bancada de alquimia;
+## diamante da Loja premium; poção da bancada de alquimia; mão do "Coletar"; mão do "Coletar";
 ## a fonte pixel art não tem emoji), o **X vermelho**
 ## dos botões de fechar ([method PixelMenuPanel.make_close_button]) e as peças da
 ## tela de login ([CLI-05]): campo de texto (normal e selecionado) e o piso de pedra do fundo.
@@ -60,6 +60,9 @@ const PALETTE: Dictionary[String, Color] = {
 	# Diamante da Loja premium ([JOGO-27]): ciano claro/escuro.
 	"c": Color8(120, 230, 250),
 	"C": Color8(40, 140, 200),
+	# Mão do "Coletar" ([JOGO-34]): pele clara/sombra.
+	"h": Color8(244, 196, 150),
+	"H": Color8(196, 136, 92),
 }
 
 ## Espada na diagonal, ponta para cima/direita (16×16). w/s = lâmina clara/sombra, g/G = guarda e pomo, b/B = cabo.
@@ -425,6 +428,25 @@ const ICON_POTION: Array[String] = [
 	"......SSSS......",
 	"................",
 ]
+## Mão aberta (botão "Coletar" dos pontos de coleta, [JOGO-34]): palma de frente, 4 dedos para cima e o polegar.
+const ICON_HAND: Array[String] = [
+	"................",
+	"......hh........",
+	"...hh.hh.hh.....",
+	"...hh.hh.hh.....",
+	"...hh.hh.hh.hh..",
+	"...hh.hh.hh.hh..",
+	"...hh.hh.hh.hh..",
+	"...hhhhhhhhhhh..",
+	"hh.hhhhhhhhhhH..",
+	"hhhhhhhhhhhhhH..",
+	".hhhhhhhhhhhhH..",
+	"..hhhhhhhhhhhH..",
+	"...hhhhhhhhhH...",
+	"....hhhhhhhH....",
+	".....HHHHHH.....",
+	"................",
+]
 ## Baú (Armazém): madeira com faixas e fechadura douradas.
 const ICON_CHEST: Array[String] = [
 	"................",
@@ -565,6 +587,7 @@ func _init() -> void:
 	_save(_outlined(_from_map(ICON_COIN)), "icon_coin")
 	_save(_outlined(_from_map(ICON_DIAMOND)), "icon_diamond")
 	_save(_outlined(_from_map(ICON_POTION)), "icon_potion")
+	_save(_outlined(_from_map(ICON_HAND)), "icon_hand")
 	_save(_outlined(_from_map(ICON_CHEST)), "icon_chest")
 	_save(_outlined(_from_map(ICON_HELM)), "icon_helm")
 	_save(_outlined(_from_map(ICON_ARMOR)), "icon_armor")

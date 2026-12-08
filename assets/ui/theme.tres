@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=34 format=3]
+[gd_resource type="Theme" load_steps=36 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/ui/pixel/frame.png" id="1_frame"]
 [ext_resource type="Texture2D" path="res://assets/ui/pixel/card.png" id="2_card"]
@@ -325,6 +325,30 @@ texture_margin_top = 12.0
 texture_margin_right = 12.0
 texture_margin_bottom = 12.0
 
+; Abas com ícone (PixelIconTab / PixelIconTabOn: abas do chat, filtros do Mercado): 20 px nas laterais, senão o
+; ícone ficava em cima da borda da carta. PixelMenuPanel.mark_tab escolhe quando o botão tem ícone. Ver [CLI-07].
+[sub_resource type="StyleBoxTexture" id="PixelIconTab_normal"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+texture = ExtResource("2_card")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="PixelIconTab_pressed"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+texture = ExtResource("3_card_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
 [resource]
 LineEdit/colors/font_placeholder_color = Color(1, 1, 1, 0.4)
 LineEdit/styles/normal = SubResource("LineEdit_normal")
@@ -370,6 +394,16 @@ PixelTabOn/colors/font_hover_color = Color(1, 0.9, 0.7, 1)
 PixelTabOn/colors/font_pressed_color = Color(1, 0.85, 0.6, 1)
 PixelTabOn/styles/normal = SubResource("PixelTab_pressed")
 PixelTabOn/styles/hover = SubResource("PixelTab_pressed")
+PixelIconTab/base_type = &"PixelTab"
+PixelIconTab/styles/normal = SubResource("PixelIconTab_normal")
+PixelIconTab/styles/hover = SubResource("PixelIconTab_normal")
+PixelIconTab/styles/pressed = SubResource("PixelIconTab_pressed")
+PixelIconTab/styles/disabled = SubResource("PixelIconTab_normal")
+PixelIconTabOn/base_type = &"PixelTabOn"
+PixelIconTabOn/styles/normal = SubResource("PixelIconTab_pressed")
+PixelIconTabOn/styles/hover = SubResource("PixelIconTab_pressed")
+PixelIconTabOn/styles/pressed = SubResource("PixelIconTab_pressed")
+PixelIconTabOn/styles/disabled = SubResource("PixelIconTab_pressed")
 Toast/base_type = &"Label"
 Toast/colors/font_color = Color(1, 0.85, 0.6, 1)
 Toast/colors/font_outline_color = Color(0.06, 0.05, 0.08, 0.9)

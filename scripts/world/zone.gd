@@ -28,6 +28,8 @@ var _stations: Dictionary[String, Node3D] = {}
 var _aim_preview: AimPreview = null
 ## "Entrando no mundo…" até tudo estar pronto ([ZoneLoadingScreen]); null depois que some.
 var _loading_screen: ZoneLoadingScreen = null
+## "Atravessando o portal…" do toque num destino até a cena trocar ([MUN-06]); null fora disso.
+var _portal_cover: ZoneLoadingScreen = null
 var _combat: CombatController = null
 ## Projéteis do servidor na tela, por id do evento "projectile" ([JOGO-08]).
 var _projectiles: Dictionary[int, ProjectileVisual] = {}
@@ -107,7 +109,7 @@ func _ready() -> void:
 	_hud.market_cancel_requested.connect(Network.instance.send_market_cancel)
 	# Portal ([MUN-06]): destinos do welcome; tocar num destino pede o teleporte (o welcome novo troca a cena).
 	_hud.set_teleports(Network.instance.teleports)
-	_hud.teleport_requested.connect(Network.instance.send_teleport)
+	_hud.teleport_requested.connect(_on_teleport_requested)
 	Network.instance.market_page_received.connect(_hud.show_market_page)
 	Network.instance.market_mine_received.connect(_hud.show_market_mine)
 	Network.instance.market_result.connect(_hud.show_market_result)
@@ -401,6 +403,34 @@ func _on_colosseum_state(state: ColosseumData.MatchState) -> void:
 	_hud.set_colosseum_state(state)
 	for remote_id: String in _remote_players:
 		_remote_players[remote_id].set_ally(Network.instance.is_group_member(remote_id))
+
+
+## Tempo máximo (s) da cobertura do portal sem resposta do servidor.
+const _PORTAL_COVER_TIMEOUT_S: float = 10.0
+
+
+## Tocou num destino do portal ([MUN-06]): cobre a tela NA HORA (sem esperar a resposta) e pede o teleporte. O
+## welcome da zona nova troca a cena (a cobertura vai junto); recusa ([constant Protocol.ERR_TELEPORT_DENIED]) ou
+## nenhuma resposta em [constant _PORTAL_COVER_TIMEOUT_S] tira a cobertura.
+func _on_teleport_requested(zone: String) -> void:
+	if _portal_cover == null:
+		_portal_cover = ZoneLoadingScreen.new()
+		_portal_cover.title = "Atravessando o portal…"
+		add_child(_portal_cover)
+		# Timer filho da cobertura: some com ela (cena trocada ou recusa), então nunca tira uma cobertura nova.
+		var timer: Timer = Timer.new()
+		timer.one_shot = true
+		timer.autostart = true
+		timer.wait_time = _PORTAL_COVER_TIMEOUT_S
+		timer.timeout.connect(_end_portal_cover)
+		_portal_cover.add_child(timer)
+	Network.instance.send_teleport(zone)
+
+
+func _end_portal_cover() -> void:
+	if _portal_cover != null and is_instance_valid(_portal_cover):
+		_portal_cover.finish()
+	_portal_cover = null
 
 
 ## O servidor mandou outro welcome (entrou/saiu da arena do Coliseu, [JOGO-28]): troca para a cena da zona nova, que
@@ -790,6 +820,8 @@ func _on_group_notice(_code: String, message: String) -> void:
 ## Recusa do servidor (ex.: mochila cheia, recarga): aviso na tela; se era uma carta animada no toque, para.
 func _on_server_error(code: String, message: String) -> void:
 	_hud.show_toast(message)
+	if code == Protocol.ERR_TELEPORT_DENIED:
+		_end_portal_cover()
 	if code == Protocol.ERR_PLAYER_NOT_FOUND:
 		_hud.show_attributes_error(message)
 	elif code == Protocol.ERR_NOT_ENOUGH_DIAMONDS:
@@ -876,7 +908,7 @@ func _check_region(own: PlayerState) -> void:
 var _gather_nodes: GatherNodes = null
 
 
-## Botão "Coletar <nome>" quando há um ponto disponível perto (vivo).
+## Botão de coletar (a mão) quando há um ponto disponível perto (vivo).
 func _update_gather_button(own: PlayerState) -> void:
 	var node: GatherNode = null if own.dead or _gather_nodes == null else _gather_nodes.nearest_available(own.x, own.z)
 	_hud.set_gather_near("" if node == null else node.id, "" if node == null else GatherNodes.NAMES.get(node.item_id, ""))

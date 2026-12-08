@@ -888,7 +888,6 @@ func _open_teleport() -> void:
 
 func _on_teleport_chosen(zone: String) -> void:
 	_open_panel(null)
-	show_toast("Atravessando o portal...")
 	teleport_requested.emit(zone)
 
 
@@ -897,8 +896,10 @@ func set_teleports(destinations: Array[TeleportDestination]) -> void:
 	_teleports = destinations
 
 
-## Perto (ou longe) do portal ([MUN-06]): mostra/esconde o botão; longe, fecha a janela.
+## Perto (ou longe) do portal ([MUN-06]): mostra/esconde o botão; longe, fecha a janela. "Em combate" ([JOGO-33]) o
+## botão nem aparece (o servidor recusaria o teleporte).
 func set_portal_near(near: bool) -> void:
+	near = near and _combat_seconds <= 0
 	if _teleport_button.visible != near:
 		_teleport_button.visible = near
 		_place_teleport_button()
@@ -954,11 +955,15 @@ func set_alchemy_near(near: bool) -> void:
 const POTION_RESOURCE: Dictionary[String, String] = {"health_potion": "hp", "mana_potion": "mana"}
 ## Nome curto na carta de consumível.
 const POTION_SHORT: Dictionary[String, String] = {"health_potion": "Vida", "mana_potion": "Mana"}
+## Lado (px) do botão quadrado de coletar (a mão).
+const GATHER_BUTTON_PX: float = 112.0
+## Tamanho (px) da mão dentro do botão de coletar.
+const GATHER_ICON_PX: int = 72
 ## Tamanho (px) de cada carta de consumível: mais baixa que as cartas, na largura do botão de cima.
 const CONSUMABLE_CARD_SIZE: Vector2 = Vector2(160.0, 76.0)
 
 
-## Tela da Bancada, as 2 cartas de consumível e o botão "Coletar" (mesmo lugar do "Abrir baú").
+## Tela da Bancada, as 2 cartas de consumível e o botão de coletar (a mão; mesmo lugar do "Abrir baú").
 func _build_alchemy_ui() -> void:
 	var root: Control = $Root
 	_alchemy_panel = AlchemyPanel.new()
@@ -977,8 +982,10 @@ func _build_alchemy_ui() -> void:
 		_consumable_row.add_child(card)
 		_consumable_cards.append(card)
 	_refresh_consumable_cards()
-	_gather_button = PixelMenuPanel.make_button("Coletar")
-	_gather_button.custom_minimum_size = Vector2(300.0, 84.0)
+	# Só a mão (pedido do dono, 2026-12-08): "Coletar Cogumelo..." cortava; vale para todo ponto de coleta.
+	_gather_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "icon_hand", GATHER_ICON_PX)
+	_gather_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gather_button.custom_minimum_size = Vector2(GATHER_BUTTON_PX, GATHER_BUTTON_PX)
 	_gather_button.visible = false
 	_gather_button.pressed.connect(func() -> void: gather_requested.emit(_near_gather))
 	root.add_child(_gather_button)
@@ -1044,12 +1051,13 @@ func show_craft_result(item_name: String, made: int) -> void:
 		show_toast("+%d %s" % [made, item_name])
 
 
-## Perto de um ponto de coleta disponível ([param node_id]; "" = nenhum): mostra "Coletar <nome>" ([param label]).
+## Perto de um ponto de coleta disponível ([param node_id]; "" = nenhum): mostra a mão de coletar. [param label]
+## ("Cogumelo vermelho") só vai na dica do botão: na tela fica só o ícone.
 func set_gather_near(node_id: String, label: String) -> void:
 	if node_id == _near_gather:
 		return
 	_near_gather = node_id
-	_gather_button.text = "Coletar %s" % label if not label.is_empty() else "Coletar"
+	_gather_button.tooltip_text = "Coletar %s" % label if not label.is_empty() else "Coletar"
 	_gather_button.visible = not node_id.is_empty()
 	_place_gather_button()
 

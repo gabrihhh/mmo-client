@@ -243,7 +243,12 @@ static func make_tab(text: String) -> Button:
 ## Aba escolhida = fundo de carta apertada com filete e texto dourados (variação `PixelTabOn` do tema); as outras
 ## ficam apagadas. Não mexe no texto (antes o "✓ " na frente fazia as abas mudarem de largura a cada troca).
 static func mark_tab(button: Button, selected: bool) -> void:
-	button.theme_type_variation = &"PixelTabOn" if selected else &"PixelTab"
+	# Aba com ícone (chat, filtros do Mercado): variação com mais espaço nas laterais (PixelIconTab*), senão o ícone
+	# encostava na borda da carta.
+	if button.icon != null:
+		button.theme_type_variation = &"PixelIconTabOn" if selected else &"PixelIconTab"
+	else:
+		button.theme_type_variation = &"PixelTabOn" if selected else &"PixelTab"
 	button.modulate = Color(1, 1, 1) if selected else Color(1, 1, 1, 0.6)
 
 

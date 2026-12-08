@@ -7,7 +7,7 @@ extends Node3D
 ## sozinho quando o tempo dele acaba ([method GatherNode.is_available]). Também diz qual ponto está perto do jogador
 ## ([method nearest_available]) para o botão "Coletar".
 
-## Nome de cada item de coleta (botão "Coletar Areia"). ATENÇÃO: nomes de STACKABLES em
+## Nome de cada item de coleta (dica do botão de coletar, a mão). ATENÇÃO: nomes de STACKABLES em
 ## mmo-server/src/items/stackables.ts.
 const NAMES: Dictionary[String, String] = {"sand": "Areia", "red_mushroom": "Cogumelo vermelho", "blue_mushroom": "Cogumelo azul"}
 ## Modelo de cada tipo (voxel do mmo-create: montinho-areia-voxel, cogumelo-vermelho-voxel, cogumelo-azul-voxel).
