@@ -5,14 +5,22 @@ extends Camera3D
 ## Fica como filha do jogador na cena, mas usa top_level para não herdar a
 ## rotação dele: só a posição acompanha o alvo. Tremor de tela ([JOGO-30], [ScreenShake]) entra por cima do
 ## acompanhamento, sem nunca mexer no ponto seguido.
+##
+## **Girar com o dedo** ([CLI-02]): arrastar na horizontal num lugar da tela SEM botão (toque que nenhum controle
+## pegou: chega em [method _unhandled_input]) gira a câmera em volta do personagem. O giro do jogador
+## ([member turn_degrees]) é estático: vale para a câmera da próxima zona também (portal, reconexão).
 
 enum ProjectionMode { PERSPECTIVE, ORTHOGRAPHIC }
+
+## Giro (graus) de um arrasto da largura inteira da tela. Arrastar para a direita vira a vista para a direita.
+const DRAG_TURN_DEGREES_PER_SCREEN: float = 180.0
 
 ## Nó seguido. Vazio = usa o nó pai.
 @export var target: Node3D
 ## Inclinação (eixo X), em graus. Mais negativo = mais de cima (-90 = olhando reto para baixo).
 @export var pitch_degrees: float = -55.0
-## Giro (eixo Y), em graus. O movimento do jogador é relativo a este ângulo.
+## Giro padrão (eixo Y), em graus. O jogador soma [member turn_degrees] arrastando o dedo; o movimento é relativo
+## ao giro total ([method get_yaw_radians]).
 @export var yaw_degrees: float = 45.0
 @export var projection_mode: ProjectionMode = ProjectionMode.PERSPECTIVE
 ## Campo de visão HORIZONTAL (graus) na tela de referência ([member reference_aspect]), em perspectiva.
@@ -45,6 +53,11 @@ enum ProjectionMode { PERSPECTIVE, ORTHOGRAPHIC }
 var shake: ScreenShake = ScreenShake.new()
 ## Posição suavizada SEM o tremor (o acompanhamento parte daqui, então tremor e seguir não brigam).
 var _follow_position: Vector3 = Vector3.ZERO
+## Giro somado a [member yaw_degrees] pelo jogador arrastando o dedo (graus, -180..180). Estático: sobrevive
+## à troca de zona (a câmera é recriada). O mapa do Menu ([ZoneMap]) gira junto.
+static var turn_degrees: float = 0.0
+## Índice do dedo que está girando a câmera; -1 = nenhum.
+var _turn_touch_index: int = -1
 
 
 func _ready() -> void:
@@ -59,7 +72,7 @@ func _ready() -> void:
 ## Aplica rotação e projeção a partir dos @export e do formato da tela (chamado também quando a
 ## janela muda de tamanho).
 func apply_settings() -> void:
-	rotation_degrees = Vector3(pitch_degrees, yaw_degrees, 0.0)
+	rotation_degrees = Vector3(pitch_degrees, _total_yaw_degrees(), 0.0)
 	_apply_shake_rotation()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = screen.x / screen.y if screen.y > 0.0 else reference_aspect
@@ -107,7 +120,55 @@ func add_trauma(amount: float) -> void:
 
 ## Giro da câmera em radianos; usado para converter input de tela em direção no mundo.
 func get_yaw_radians() -> float:
-	return deg_to_rad(yaw_degrees)
+	return deg_to_rad(_total_yaw_degrees())
+
+
+## Giro que o jogador somou à câmera (rad); usado pelo mapa do Menu para girar igual.
+static func turn_radians() -> float:
+	return deg_to_rad(turn_degrees)
+
+
+## Soma [param degrees] ao giro da câmera em volta do ponto focado (positivo = vista vira para a esquerda).
+func turn_by(degrees: float) -> void:
+	if is_zero_approx(degrees):
+		return
+	var before: Vector3 = _desired_position() if target != null else Vector3.ZERO
+	turn_degrees = wrapf(turn_degrees + degrees, -180.0, 180.0)
+	if target != null:
+		# Gira o ponto suavizado junto: senão a suavização cortaria caminho por dentro do círculo e o
+		# personagem sairia do lugar na tela durante o giro.
+		_follow_position += _desired_position() - before
+	_apply_shake_rotation()
+
+
+## Arrasto horizontal fora dos botões gira a câmera. Só chegam aqui toques que nenhum controle pegou: o
+## joystick e as cartas consomem os seus em _input, e botões/painéis (MOUSE_FILTER_STOP) no _gui_input.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch: InputEventScreenTouch = event as InputEventScreenTouch
+		if touch.pressed and _turn_touch_index == -1:
+			_turn_touch_index = touch.index
+		elif not touch.pressed and touch.index == _turn_touch_index:
+			_turn_touch_index = -1
+	elif event is InputEventScreenDrag:
+		var drag: InputEventScreenDrag = event as InputEventScreenDrag
+		if drag.index != _turn_touch_index:
+			return
+		var width: float = get_viewport().get_visible_rect().size.x
+		if width > 0.0:
+			turn_by(-drag.relative.x / width * DRAG_TURN_DEGREES_PER_SCREEN)
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	# App em segundo plano: o dedo pode soltar sem o evento chegar.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_turn_touch_index = -1
+
+
+## Giro total em Y (graus): o padrão da cena + o que o jogador girou.
+func _total_yaw_degrees() -> float:
+	return yaw_degrees + turn_degrees
 
 
 func _process(delta: float) -> void:
@@ -128,11 +189,11 @@ func _process(delta: float) -> void:
 
 ## Giro do tremor no próprio eixo da câmera (zero em repouso).
 func _apply_shake_rotation() -> void:
-	rotation = Vector3(deg_to_rad(pitch_degrees), deg_to_rad(yaw_degrees), shake.roll)
+	rotation = Vector3(deg_to_rad(pitch_degrees), deg_to_rad(_total_yaw_degrees()), shake.roll)
 
 
 func _desired_position() -> Vector3:
 	var focus: Vector3 = target.global_position + Vector3.UP * focus_height
 	# Direção "para trás" da câmera SEM o giro do tremor (o ponto seguido não pode tremer).
-	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(pitch_degrees), deg_to_rad(yaw_degrees), 0.0)).z
+	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(pitch_degrees), deg_to_rad(_total_yaw_degrees()), 0.0)).z
 	return focus + back * distance

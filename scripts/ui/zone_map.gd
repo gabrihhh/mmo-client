@@ -23,7 +23,8 @@ extends Control
 ##
 ## Só desenha: lê as posições do [Network] (último snapshot) a cada quadro enquanto está visível.
 
-## Giro do mapa, igual ao da câmera em Y (rad). ATENÇÃO: IsometricCamera (45°, [CLI-02]).
+## Giro do mapa, igual ao padrão da câmera em Y (rad). ATENÇÃO: IsometricCamera (45°, [CLI-02]). O giro que o
+## jogador deu na câmera ([member IsometricCamera.turn_degrees]) entra por cima, em [method _yaw].
 const MAP_YAW: float = PI / 4.0
 ## Altura (px) reservada embaixo para a legenda.
 const LEGEND_HEIGHT: float = 56.0
@@ -269,9 +270,9 @@ func world_to_map(x: float, z: float) -> Vector2:
 	return _map_center() + Vector2(x, z).rotated(_yaw()) * _pixels_per_meter()
 
 
-## Giro total do desenho: o da câmera + o que o jogador girou.
+## Giro total do desenho: o padrão da câmera + o giro do dedo na câmera + o que o jogador girou no mapa.
 func _yaw() -> float:
-	return MAP_YAW + _turn
+	return MAP_YAW + IsometricCamera.turn_radians() + _turn
 
 
 ## Px por metro: no zoom 1 o losango da zona (lado 2 × half girado 45°) cabe na área do mapa.
