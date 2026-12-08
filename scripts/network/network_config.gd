@@ -11,8 +11,9 @@ const SERVER_URL_SETTING: String = "mmo/network/server_url"
 ## Valor usado se a configuração não existir.
 const DEFAULT_SERVER_URL: String = "ws://localhost:2567"
 
-## Id da zona enviado no join. ATENÇÃO: precisa existir em mmo-server/src/zones/zones.ts.
-const ZONE_ID: String = "zone_1"
+## Id da zona enviado no join: o lobby ([MUN-06]). Quem saiu do jogo num mapa volta para ele (o servidor decide pela
+## posição salva). ATENÇÃO: = LOBBY_ZONE_ID em mmo-server/src/zones/zones.ts.
+const ZONE_ID: String = "lobby"
 
 
 

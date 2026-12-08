@@ -1,16 +1,14 @@
 class_name ZoneInfo
 extends RefCounted
-## Zonas de nível e fogueiras da zona 1 ([JOGO-18]), lidas do `zone_1_info.json` que o exportador do mapa grava a
-## partir do `spawn.blend` ([ART-10]): `regions` (nome, nível recomendado, contorno, buracos e onde vai o nome) e
-## `fires` (centro, tamanho e raio sem flores de cada fogueira).
+## Zonas de nível e fogueiras da zona atual ([JOGO-18]), lidas do `<zona>_info.json` ([ZoneCatalog]) que o exportador
+## grava a partir do `spawn.blend` ([ART-10]): `regions` (nome, nível recomendado, contorno, buracos e onde vai o nome)
+## e `fires` (centro, tamanho e raio do chão do acampamento de cada fogueira). O lobby não tem ([MUN-06]).
 ##
 ## Usado pelo mapa do Menu ([ZoneMap]: contorno colorido + nome de cada zona), pelo aviso "Entrando em ..." ao trocar
-## de zona ([method region_at]) e pelo cenário ([Zone1Scenery]: fogo animado e chão dos acampamentos sem flores).
+## de zona ([method region_at]) e pelo cenário ([VoxelZoneScenery]: fogo animado).
 ## Lido uma vez e guardado (estático). Só visual: quem decide nível de monstro é o servidor.
 ## ATENÇÃO: formato escrito por mmo-client/tools/blender/blender_export_zone.py (read_regions, read_fires).
 
-## Arquivo exportado (importado pelo Godot como recurso JSON).
-const INFO_PATH: String = "res://assets/zones/zone_1/zone_1_info.json"
 
 
 ## Uma zona de nível: nome, nível recomendado (de [member min_level] a [member max_level]) e a forma no chão
@@ -50,6 +48,21 @@ class Fire:
 
 
 static var _loaded: bool = false
+## Arquivo da zona ligada ([method use_zone]; vazio = zona sem zonas de nível).
+static var _info_path: String = ""
+static var _zone_bound: bool = false
+
+
+## Liga as zonas de nível/fogueiras da zona atual ([ZoneCatalog]); lidas na primeira consulta. Chamado pelo cenário.
+static func use_zone() -> void:
+	var info_path: String = ZoneCatalog.path("info")
+	if _zone_bound and info_path == _info_path:
+		return
+	_zone_bound = true
+	_info_path = info_path
+	_loaded = false
+	_regions = []
+	_fires = []
 static var _regions: Array[Region] = []
 static var _fires: Array[Fire] = []
 
@@ -75,24 +88,20 @@ static func region_at(x: float, z: float) -> Region:
 	return null
 
 
-## true se (x, z) cai no chão de algum acampamento (sem flores nem grama ali).
-static func is_camp_ground(x: float, z: float) -> bool:
-	for fire: Fire in fires():
-		if fire.clear_radius > 0.0 and Vector2(x - fire.position.x, z - fire.position.z).length() < fire.clear_radius:
-			return true
-	return false
-
-
 static func _load() -> void:
 	if _loaded:
 		return
+	if not _zone_bound:
+		use_zone()
 	_loaded = true
-	if not ResourceLoader.exists(INFO_PATH):
-		push_warning("ZoneInfo: %s não existe (rode tools/blender/export_zone.py)" % INFO_PATH)
+	if _info_path.is_empty():
 		return
-	var json: JSON = load(INFO_PATH) as JSON
+	if not ResourceLoader.exists(_info_path):
+		push_warning("ZoneInfo: %s não existe (rode tools/blender/export_zone.py)" % _info_path)
+		return
+	var json: JSON = load(_info_path) as JSON
 	if json == null or not (json.data is Dictionary):
-		push_warning("ZoneInfo: %s inválido" % INFO_PATH)
+		push_warning("ZoneInfo: %s inválido" % _info_path)
 		return
 	var data: Dictionary = json.data
 	var region_list: Variant = data.get("regions")

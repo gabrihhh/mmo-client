@@ -2,7 +2,7 @@ class_name CampfireFlame
 extends Node3D
 ## Fogo animado de uma fogueira dos acampamentos ([JOGO-18]): três chamas low poly (cones sem luz, cor própria) que
 ## tremem e giram, e brasas que sobem e somem. A lenha e as pedras vêm do mapa do Blender (objeto `fogueira_*`);
-## isto fica em cima delas ([Zone1Scenery] põe uma por fogueira de [ZoneInfo]).
+## isto fica em cima delas ([VoxelZoneScenery] põe uma por fogueira de [ZoneInfo]).
 ##
 ## Leve para o celular: sem luz de verdade nem partículas da GPU, malhas e materiais divididos por todas as
 ## fogueiras, e só anima quando está na tela ([VisibleOnScreenNotifier3D]).

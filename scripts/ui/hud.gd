@@ -65,6 +65,8 @@ signal market_mine_requested
 signal market_sell_requested(uid: String, price: int)
 signal market_buy_requested(listing_id: String)
 signal market_cancel_requested(listing_id: String)
+## Portal ([MUN-06]): tocou num destino da janela de teleporte.
+signal teleport_requested(zone: String)
 signal chest_take_requested(chest_id: String, loot_id: String)
 ## Pediu os Atributos do jogador [param player_id] ([SOC-02]); a resposta volta por [method show_attributes].
 signal inspect_requested(player_id: String)
@@ -293,6 +295,10 @@ var _storage_button: Button = null
 ## Mercado ([JOGO-25]): tela e botão (mesmo lugar do botão do Ferreiro/Armazém; ficam a 12 m um do outro).
 var _market_panel: MarketPanel = null
 var _market_button: Button = null
+## Portal ([MUN-06]): janela de destinos e o botão "Teleporte" (só perto do portal).
+var _teleport_panel: TeleportPanel = null
+var _teleport_button: Button = null
+var _teleports: Array[TeleportDestination] = []
 ## Chat ([SOC-09]): painel, botão do chat (ícone de balões, com as não lidas) e o resumo das últimas mensagens em cima dos controles.
 var _chat_panel: ChatPanel = null
 var _chat_button: Button = null
@@ -406,6 +412,8 @@ func _apply_safe_margins() -> void:
 		_place_storage_button()
 	if _market_button != null:
 		_place_market_button()
+	if _teleport_button != null:
+		_place_teleport_button()
 	if _chat_button != null:
 		_place_chat_ui()
 	if _perf_overlay != null:
@@ -675,6 +683,7 @@ func _build_social_panels() -> void:
 	_build_blacksmith_ui()
 	_build_storage_ui()
 	_build_market_ui()
+	_build_teleport_ui()
 	_build_chat_ui()
 	_build_chest_ui()
 	_build_trade_ui()
@@ -759,6 +768,57 @@ func set_market_near(near: bool) -> void:
 	if not near and _market_panel.visible:
 		_open_panel(null)
 		show_toast("Você se afastou do Mercador")
+
+
+## Portal ([MUN-06]): botão "Teleporte" (mapa) um pouco acima do lugar dos botões do Ferreiro/Mercador/Armazém (só
+## perto do portal, [method set_portal_near]) e a janela com os destinos.
+func _build_teleport_ui() -> void:
+	var root: Control = $Root
+	_teleport_panel = TeleportPanel.new()
+	root.add_child(_teleport_panel)
+	_teleport_panel.close_pressed.connect(_open_panel.bind(null))
+	_teleport_panel.teleport_requested.connect(_on_teleport_chosen)
+	_teleport_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Teleporte"), "icon_map")
+	_teleport_button.custom_minimum_size = Vector2(260.0, 84.0)
+	_teleport_button.visible = false
+	_teleport_button.pressed.connect(_open_teleport)
+	root.add_child(_teleport_button)
+	root.move_child(_teleport_button, _menu_dimmer.get_index())
+	_controls_frame.resized.connect(_place_teleport_button)
+	_place_teleport_button()
+
+
+func _place_teleport_button() -> void:
+	var view: Vector2 = ($Root as Control).size
+	_teleport_button.size = _teleport_button.custom_minimum_size
+	# Uma fileira acima dos botões das estações (o portal fica perto delas na praça do lobby).
+	_teleport_button.position = Vector2((view.x - _teleport_button.size.x) / 2.0,
+			_controls_frame.position.y - _teleport_button.size.y * 2.0 - 32.0)
+
+
+func _open_teleport() -> void:
+	_teleport_panel.show_destinations(_teleports)
+	_open_panel(_teleport_panel)
+
+
+func _on_teleport_chosen(zone: String) -> void:
+	_open_panel(null)
+	show_toast("Atravessando o portal...")
+	teleport_requested.emit(zone)
+
+
+## Destinos do portal desta zona (do welcome, [member Network.teleports]).
+func set_teleports(destinations: Array[TeleportDestination]) -> void:
+	_teleports = destinations
+
+
+## Perto (ou longe) do portal ([MUN-06]): mostra/esconde o botão; longe, fecha a janela.
+func set_portal_near(near: bool) -> void:
+	if _teleport_button.visible != near:
+		_teleport_button.visible = near
+		_place_teleport_button()
+	if not near and _teleport_panel.visible:
+		_open_panel(null)
 
 
 ## Mercado: página da busca, seus anúncios e ação feita ([Network]).
@@ -1875,7 +1935,7 @@ func is_any_panel_open() -> bool:
 
 ## Todos os painéis do menu (um aberto por vez).
 func _all_panels() -> Array[PanelContainer]:
-	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel]
+	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel]
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.

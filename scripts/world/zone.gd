@@ -95,6 +95,9 @@ func _ready() -> void:
 	_hud.market_sell_requested.connect(Network.instance.send_market_sell)
 	_hud.market_buy_requested.connect(Network.instance.send_market_buy)
 	_hud.market_cancel_requested.connect(Network.instance.send_market_cancel)
+	# Portal ([MUN-06]): destinos do welcome; tocar num destino pede o teleporte (o welcome novo troca a cena).
+	_hud.set_teleports(Network.instance.teleports)
+	_hud.teleport_requested.connect(Network.instance.send_teleport)
 	Network.instance.market_page_received.connect(_hud.show_market_page)
 	Network.instance.market_mine_received.connect(_hud.show_market_mine)
 	Network.instance.market_result.connect(_hud.show_market_result)
@@ -447,6 +450,10 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(_loading_screen):
 		_loading_screen = null
+		# Mundo na tela: diz onde você está (lobby ou qual mapa, [MUN-06]).
+		var arrival: String = ZoneCatalog.path("arrival") if not Network.instance.is_arena() else ""
+		if not arrival.is_empty():
+			_hud.show_toast(arrival)
 		return
 	if _loading_screen.is_covering():
 		# Alguns por quadro (não todos de uma vez): no celular, criar muitos bonecos num quadro só travava a tela e a
@@ -814,6 +821,7 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 	_hud.set_blacksmith_near(not own.dead and _near_service(network, own, "blacksmith"))
 	_hud.set_storage_near(not own.dead and _near_service(network, own, "storage"))
 	_hud.set_market_near(not own.dead and _near_service(network, own, "market"))
+	_hud.set_portal_near(not own.dead and _near_service(network, own, "portal"))
 	_hud.set_chest_near("" if own.dead else _near_open_chest(network, own))
 	# Jogadores Próximos aberto: a lista acompanha quem chega, sai ou sobe de nível ([SOC-02]).
 	if _hud.is_nearby_open():
@@ -827,6 +835,9 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 ## Trocou de zona de nível ([JOGO-18]): aviso "Entrando em Nome (nv a-b)"; subiu nas pedras da praça: "área segura"
 ## ([JOGO-22]).
 func _check_region(own: PlayerState) -> void:
+	# Zona sem PvP (o lobby, [MUN-06]): segura inteira, sem avisos de zona/praça.
+	if not Network.instance.pvp:
+		return
 	var region: ZoneInfo.Region = ZoneInfo.region_at(own.x, own.z)
 	var safe: bool = PvpRules.in_safe_zone(own.x, own.z)
 	var key: String = region.name if region != null else ("praça" if safe else "")
@@ -893,7 +904,7 @@ static func _near_open_chest(network: Network, own: PlayerState) -> String:
 const _BLACKSMITH_RANGE: float = 4.0
 
 
-## Há um NPC do serviço [param service] ([member PlayerState.service]: ferreiro, armazém) a até
+## Há um NPC do serviço [param service] ([member PlayerState.service]: ferreiro, armazém, mercador, portal) a até
 ## [constant _BLACKSMITH_RANGE] m de [param own]? (mesmo alcance para todos, como no servidor)
 static func _near_service(network: Network, own: PlayerState, service: String) -> bool:
 	for npc: PlayerState in network.get_npcs():

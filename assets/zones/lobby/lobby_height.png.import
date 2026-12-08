@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://wpu51w1nloah"
+path="res://.godot/imported/lobby_height.png-821f058ed5d05ef53450bb6c6472bc0c.image"
+
+[deps]
+
+source_file="res://assets/zones/lobby/lobby_height.png"
+dest_files=["res://.godot/imported/lobby_height.png-821f058ed5d05ef53450bb6c6472bc0c.image"]
+
+[params]
+

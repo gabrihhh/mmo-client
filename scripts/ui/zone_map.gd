@@ -23,12 +23,6 @@ extends Control
 ##
 ## Só desenha: lê as posições do [Network] (último snapshot) a cada quadro enquanto está visível.
 
-## Imagem do mapa (importada como Image, sem compressão).
-const MAP_IMAGE: String = "res://assets/zones/zone_1/zone_1_map.png"
-## Metros por pixel da imagem do mapa. ATENÇÃO: = MAP_STEP em tools/blender/blender_export_zone.py.
-const METERS_PER_PIXEL: float = 2.0
-## Metade do lado mostrado (m): a área andável (±150) e um pouco das montanhas. ATENÇÃO: = MAP_HALF do exportador.
-const SHOW_HALF: float = 160.0
 ## Giro do mapa, igual ao da câmera em Y (rad). ATENÇÃO: IsometricCamera (45°, [CLI-02]).
 const MAP_YAW: float = PI / 4.0
 ## Altura (px) reservada embaixo para a legenda.
@@ -217,14 +211,25 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
-## Imagem pixel art da zona, exportada do Blender junto com o mapa ([ART-10], `zone_1_map.png`): 1 pixel =
-## [constant METERS_PER_PIXEL] m, de −[constant SHOW_HALF] a +; pixel (i, j) é o ponto x = −SHOW_HALF + (i + 0,5) × m,
-## z = idem com j (sem girar: o giro é no desenho). Cor = a da face mais alta vista de cima naquele ponto.
+## Metros por pixel da imagem do mapa da zona atual ([ZoneCatalog]; = `mapMeters` do job no mmo-create).
+static func meters_per_pixel() -> float:
+	return ZoneCatalog.number("map_step")
+
+
+## Metade do lado mostrado (m) da zona atual: o terreno inteiro do mapa voxel (área andável e as montanhas).
+static func show_half() -> float:
+	return ZoneCatalog.number("half")
+
+
+## Imagem pixel art da zona atual, gerada junto com o mapa voxel ([CRIA-10], `<zona>_map.png`): 1 pixel =
+## [method meters_per_pixel] m, de −[method show_half] a +; pixel (i, j) é o ponto x = −half + (i + 0,5) × m, z = idem
+## com j (sem girar: o giro é no desenho). Cor = a do chão (morros mais claros) e a de cima dos cenários.
 static func build_image() -> Image:
-	var image: Image = load(MAP_IMAGE) as Image
+	var map_path: String = ZoneCatalog.path("map")
+	var image: Image = load(map_path) as Image
 	if image == null:
-		push_error("ZoneMap: não li %s (rodar tools/blender/export_zone.py)" % MAP_IMAGE)
-		var side: int = int(SHOW_HALF * 2.0 / METERS_PER_PIXEL)
+		push_error("ZoneMap: não li %s" % map_path)
+		var side: int = int(show_half() * 2.0 / meters_per_pixel())
 		return Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	return image
 
@@ -239,17 +244,18 @@ static func region_band(min_level: int) -> int:
 
 
 ## Camada das zonas de nível ([JOGO-18]): imagem [param side] × [param side] na mesma grade do mapa (pixel (i, j) =
-## ponto x = −SHOW_HALF + (i + 0,5) × m, z = idem com j), com a cor translúcida da zona de cada ponto.
+## ponto x = −half + (i + 0,5) × m, z = idem com j), com a cor translúcida da zona de cada ponto.
 static func build_regions_image(side: int) -> Image:
 	var image: Image = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
 	var regions: Array[ZoneInfo.Region] = ZoneInfo.regions()
 	if regions.is_empty():
 		return image
-	var step: float = SHOW_HALF * 2.0 / float(side)
+	var half: float = show_half()
+	var step: float = half * 2.0 / float(side)
 	for j: int in range(side):
-		var z: float = -SHOW_HALF + (float(j) + 0.5) * step
+		var z: float = -half + (float(j) + 0.5) * step
 		for i: int in range(side):
-			var x: float = -SHOW_HALF + (float(i) + 0.5) * step
+			var x: float = -half + (float(i) + 0.5) * step
 			var region: ZoneInfo.Region = ZoneInfo.region_at(x, z)
 			if region != null:
 				var color: Color = REGION_COLORS[region_band(region.min_level)]
@@ -268,10 +274,10 @@ func _yaw() -> float:
 	return MAP_YAW + _turn
 
 
-## Px por metro: no zoom 1 o losango da zona (lado 2 × SHOW_HALF girado 45°) cabe na área do mapa.
+## Px por metro: no zoom 1 o losango da zona (lado 2 × half girado 45°) cabe na área do mapa.
 func _pixels_per_meter() -> float:
 	var area: Vector2 = Vector2(size.x, size.y - LEGEND_HEIGHT)
-	return minf(area.x, area.y) / (SHOW_HALF * 2.0 * sqrt(2.0)) * _zoom
+	return minf(area.x, area.y) / (show_half() * 2.0 * sqrt(2.0)) * _zoom
 
 
 ## Centro da área do mapa sem deslocamento.
@@ -286,7 +292,7 @@ func _map_center() -> Vector2:
 func _draw() -> void:
 	if _texture == null:
 		return
-	var scale_px: float = _pixels_per_meter() * METERS_PER_PIXEL
+	var scale_px: float = _pixels_per_meter() * meters_per_pixel()
 	var half_px: float = _texture.get_width() / 2.0
 	# Contorno escuro (2 px de tela) e a imagem, girados como a câmera.
 	draw_set_transform(_map_center(), _yaw(), Vector2(scale_px, scale_px))

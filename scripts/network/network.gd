@@ -203,6 +203,13 @@ var last_error: String = ""
 var tick_rate: float = 30.0
 var move_speed: float = 5.0
 var zone_half_size: float = 150.0
+## Muro redondo da zona (raio em m, centro na origem; o lobby, [MUN-06]), do welcome; 0 = nenhum. A predição prende
+## nele como o servidor ([method constrain_arena]).
+var wall_radius: float = 0.0
+## Zona atual (id do welcome: "lobby", "map_0_40"; arena = id da partida). Vazio antes do primeiro welcome.
+var zone_id: String = ""
+## Destinos do portal desta zona ([MUN-06]), do welcome; vazio = sem portal.
+var teleports: Array[TeleportDestination] = []
 ## Último inventário recebido (vestido + mochila); null antes do primeiro.
 var inventory: InventoryState = null
 ## Jogadores podem ser atacados nesta zona (vem no welcome).
@@ -268,7 +275,7 @@ var colosseum_state: ColosseumData.MatchState = null
 ## trocar; a zona que abrir mostra e limpa ([method take_colosseum_result]).
 var _pending_colosseum_result: ColosseumData.Result = null
 ## Cena da zona comum e da arena (a tela de login, a escolha de personagem e a própria zona abrem a certa).
-const ZONE_SCENE: String = "res://scenes/world/zone_1.tscn"
+const ZONE_SCENE: String = "res://scenes/world/zone.tscn"
 const ARENA_SCENE: String = "res://scenes/world/arena.tscn"
 
 ## Estimativa do tick atual do servidor (fracionário), avançada pelo tempo local e ajustada a cada snapshot.
@@ -543,9 +550,12 @@ func zone_scene() -> String:
 
 
 ## Na arena ([JOGO-28]): prende [param state] no muro redondo e, com a barreira ligada (fora do round), no lado do meu
-## time — a mesma conta do servidor ([method Movement.constrain_arena]). Fora da arena devolve [param state].
+## time — a mesma conta do servidor ([method Movement.constrain_arena]). Zona com muro redondo (o lobby, [MUN-06]): só
+## o muro. Sem muro devolve [param state].
 func constrain_arena(state: Movement.State) -> Movement.State:
-	if not is_arena() or arena_radius <= 0.0:
+	if not is_arena():
+		return state if wall_radius <= 0.0 else Movement.constrain_arena(state, wall_radius, 0, 0.0)
+	if arena_radius <= 0.0:
 		return state
 	var barrier: bool = colosseum_state == null or colosseum_state.barrier_active()
 	var side: int = 0 if not barrier else (-1 if arena_team == 0 else 1)
@@ -584,6 +594,13 @@ func send_colosseum_point(slot: String, attribute: String, count: int = 1) -> vo
 
 
 ## Botão "Sair da partida" (abandono: sem prêmio, perde ranking e 10 min sem fila).
+## Portal ([MUN-06]): vai para a zona [param zone] (um dos [member teleports]). Resposta: welcome da zona nova (a cena
+## troca sozinha) ou erro em [signal server_error].
+func send_teleport(zone: String) -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_TELEPORT, {"zone": zone})
+
+
 func send_colosseum_leave_match() -> void:
 	if is_in_zone():
 		_send(Protocol.MSG_COLOSSEUM_LEAVE_MATCH, {})
@@ -1088,6 +1105,13 @@ func _handle_message(text: String) -> void:
 			tick_rate = Protocol.read_float(sim, "tickRate", tick_rate)
 			move_speed = Protocol.read_float(sim, "moveSpeed", move_speed)
 			zone_half_size = Protocol.read_float(sim, "zoneHalfSize", zone_half_size)
+			wall_radius = Protocol.read_float(sim, "wallRadius", 0.0)
+			zone_id = Protocol.read_string(data, "zone")
+			teleports.clear()
+			for destination_data: Dictionary in Protocol.read_dict_array(data, "teleports"):
+				var destination: TeleportDestination = TeleportDestination.from_dict(destination_data)
+				if destination != null:
+					teleports.append(destination)
 			_clock_tick = float(Protocol.read_int(data, "tick"))
 			var pvp_value: Variant = data.get("pvp")
 			pvp = pvp_value is bool and pvp_value == true

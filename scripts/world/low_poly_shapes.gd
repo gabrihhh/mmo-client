@@ -2,7 +2,7 @@ class_name LowPolyShapes
 extends RefCounted
 ## Ajudantes para montar cenário low poly por código ([MUN-04]): triângulos soltos (cada face com a própria normal =
 ## visual facetado), caixas, cones, materiais e MultiMesh (milhares de cópias num desenho só).
-## Usado pelo [MeadowScenery] (escolha de personagem) e pelo [Zone1Scenery] (zona 1).
+## Usado pelo [MeadowScenery] (escolha de personagem) e pela arena do Coliseu.
 
 
 ## Triângulo [param a], [param b], [param c] (sentido horário visto de fora) com cor própria e normal da face.

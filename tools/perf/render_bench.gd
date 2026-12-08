@@ -1,9 +1,9 @@
 extends SceneTree
-## Benchmark de desenho da zona 1, repetível e sem servidor (mmo-docs [CLI-13]). Ferramenta de desenvolvimento
+## Benchmark de desenho do mapa 0-40, repetível e sem servidor (mmo-docs [CLI-13]). Ferramenta de desenvolvimento
 ## (tools/ não entra no .pck).
 ##
-## Monta o pior caso típico: luz, sol com sombra e ambiente da zona 1 (copiados de scenes/world/zone_1.tscn), o mapa e o
-## campo florido de verdade ([Zone1Scenery]), a câmera do jogo em retrato (−55°, 45°, 12 m, FOV 45 na largura,
+## Monta o pior caso típico: luz, sol com sombra e ambiente da zona (copiados de scenes/world/zone.tscn), o mapa voxel
+## do mapa 0-40 ([VoxelZoneScenery], sem servidor = mapa 0-40), a câmera do jogo em retrato (−55°, 45°, 12 m, FOV 45 na largura,
 ## [CLI-02]) e N personagens anime correndo (mesma cena e mesmos materiais de anime do jogo, [ToonMaterials]).
 ## Mede por quadro: draw calls, triângulos, objetos, tempo do quadro e tempo de CPU/GPU do desenho.
 ##
@@ -20,7 +20,7 @@ extends SceneTree
 const MALE_SCENE: String = "res://assets/characters/male_anime/male_character.tscn"
 const FEMALE_SCENE: String = "res://assets/characters/female_anime/female_character.tscn"
 ## Cena da zona de onde vêm o ambiente e o sol.
-const ZONE_SCENE: String = "res://scenes/world/zone_1.tscn"
+const ZONE_SCENE: String = "res://scenes/world/zone.tscn"
 ## Centro da cena medida (m): no campo, fora da praça, para pegar flores e grama na tela.
 const FOCUS: Vector3 = Vector3(24.0, 0.0, 18.0)
 ## Quadros descartados antes de medir (carregamento, compilação de shader, primeiro uso).
@@ -47,7 +47,7 @@ func _initialize() -> void:
 	world.name = "Bench"
 	root.add_child(world)
 	_add_environment(world)
-	var scenery: Zone1Scenery = Zone1Scenery.new()
+	var scenery: VoxelZoneScenery = VoxelZoneScenery.new()
 	scenery.name = "Scenery"
 	world.add_child(scenery)
 	_add_camera(world)

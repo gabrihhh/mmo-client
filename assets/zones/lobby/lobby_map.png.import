@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://qjv3n8rwfpt1"
+path="res://.godot/imported/lobby_map.png-634c72b17607830d6c91c653378fd1d6.image"
+
+[deps]
+
+source_file="res://assets/zones/lobby/lobby_map.png"
+dest_files=["res://.godot/imported/lobby_map.png-634c72b17607830d6c91c653378fd1d6.image"]
+
+[params]
+

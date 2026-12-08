@@ -59,7 +59,9 @@ extends RefCounted
 ## v43: ataque simples livre ([JOGO-05]): sai a mensagem attack (alvo fixo) e o [code]target[/code] do me; o golpe vai
 ## como [constant MSG_CAST] com o id do ataque da arma e uma direção; [code]arc[/code]/[code]maxTargets[/code] na
 ## habilidade e [code]arc[/code]/[code]instant[/code] no cast_start.
-const VERSION: int = 43
+## v44: lobby e mapas ([MUN-06]): [constant MSG_TELEPORT]; [code]teleports[/code] no welcome (destinos do portal);
+## [code]wallRadius[/code] no [code]sim[/code] (muro redondo do lobby); NPC com [code]service: "portal"[/code].
+const VERSION: int = 44
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -155,6 +157,9 @@ const MSG_COLOSSEUM_DECLINE: String = "colosseum_decline"
 const MSG_COLOSSEUM_POINT: String = "colosseum_point"
 ## Botão "Sair da partida" (abandono; sem payload).
 const MSG_COLOSSEUM_LEAVE_MATCH: String = "colosseum_leave_match"
+## Portal ([MUN-06]): { zone } = um dos destinos do welcome; perto do portal. Resposta: welcome da zona nova (troca de
+## cena) ou erro [code]teleport_denied[/code]. ATENÇÃO: ClientMessageType.Teleport em mmo-server/src/net/protocol.ts.
+const MSG_TELEPORT: String = "teleport"
 ## Abre o baú de um acampamento (perto e aberto): {chestId}. Resposta: [constant MSG_CHEST_LOOT] ou erro. [JOGO-19]
 ## ATENÇÃO: ClientMessageType.ChestOpen em mmo-server/src/net/protocol.ts.
 const MSG_CHEST_OPEN: String = "chest_open"
