@@ -25,4 +25,9 @@ func _ready() -> void:
 		get_tree().root.add_child.call_deferred(network)
 	# Interface no tamanho certo para a tela física (tablet: menor; [UiScale], [CLI-08]).
 	UiScale.apply(get_tree().root)
+	# PC: tela cheia ou a janela escolhida na Configuração; teclas escolhidas ([CLI-15]).
+	WindowSettings.apply_saved()
+	InputActions.register_defaults()
+	# Dev: `--dev-window=LxA` e `--screenshot=` ([DevScreenshot]).
+	DevScreenshot.attach_if_requested(get_tree())
 	get_tree().change_scene_to_file.call_deferred(LOGIN_SCENE)

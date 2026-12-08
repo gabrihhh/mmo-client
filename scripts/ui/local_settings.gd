@@ -2,13 +2,17 @@ class_name LocalSettings
 extends RefCounted
 ## Opções guardadas só NESTE aparelho (não na conta), em `user://settings.cfg` ([CLI-08]): mostrar o medidor de
 ## desempenho (ping, variação da rede, FPS; [PerfOverlay], [INFRA-12]), força do tremor de tela e "Reduzir clarões"
-## ([JOGO-30]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
+## ([JOGO-30]); no PC, o modo da janela e as teclas ([CLI-15]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
 
 const _PATH: String = "user://settings.cfg"
 const _SECTION: String = "hud"
 const _KEY_PERF: String = "show_perf"
 const _KEY_SHAKE: String = "shake_strength"
 const _KEY_REDUCE_FLASH: String = "reduce_flash"
+## PC ([CLI-15]): modo da janela e as teclas trocadas pelo jogador ([KeyBindings]).
+const _SECTION_WINDOW: String = "window"
+const _KEY_WINDOW_MODE: String = "mode"
+const _SECTION_KEYS: String = "keys"
 
 ## Forças de tremor oferecidas na Configuração (0 = desligado, 0,5 = fraco, 1 = normal).
 const SHAKE_LEVELS: Array[float] = [1.0, 0.5, 0.0]
@@ -67,4 +71,40 @@ static func reduce_flash() -> bool:
 ## Grava "Reduzir clarões".
 static func set_reduce_flash(enabled: bool) -> void:
 	_loaded().set_value(_SECTION, _KEY_REDUCE_FLASH, enabled)
+	_save()
+
+
+## Modo da janela no PC ([WindowSettings.Mode], [CLI-15]); [param fallback] se nunca foi escolhido.
+static func window_mode(fallback: int) -> int:
+	var value: Variant = _loaded().get_value(_SECTION_WINDOW, _KEY_WINDOW_MODE, fallback)
+	return int(value) if value is int else fallback
+
+
+## true se o jogador já escolheu o modo da janela alguma vez.
+static func has_window_mode() -> bool:
+	return _loaded().has_section_key(_SECTION_WINDOW, _KEY_WINDOW_MODE)
+
+
+## Grava o modo da janela no PC.
+static func set_window_mode(mode: int) -> void:
+	_loaded().set_value(_SECTION_WINDOW, _KEY_WINDOW_MODE, mode)
+	_save()
+
+
+## Tecla física escolhida para a ação [param action] ([KeyBindings]); [param fallback] = a padrão.
+static func bound_key(action: StringName, fallback: Key) -> Key:
+	var value: Variant = _loaded().get_value(_SECTION_KEYS, String(action), int(fallback))
+	return (value as int) as Key if value is int else fallback
+
+
+## Grava a tecla física da ação [param action].
+static func set_bound_key(action: StringName, key: Key) -> void:
+	_loaded().set_value(_SECTION_KEYS, String(action), int(key))
+	_save()
+
+
+## Apaga as teclas escolhidas (todas voltam ao padrão).
+static func clear_bound_keys() -> void:
+	if _loaded().has_section(_SECTION_KEYS):
+		_loaded().erase_section(_SECTION_KEYS)
 	_save()

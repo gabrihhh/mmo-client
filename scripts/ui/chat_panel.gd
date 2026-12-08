@@ -172,6 +172,11 @@ static func short_line(message: ChatMessage) -> String:
 	return "%s: %s" % [who, message.text]
 
 
+## Põe o cursor no campo da mensagem (PC: o Enter abre o chat já pronto para digitar, [CLI-15]).
+func focus_input() -> void:
+	_text_field.grab_focus()
+
+
 ## Abre o privado para [param player_name] (opções do jogador → "Mandar mensagem", ou tocar no nome).
 func start_private(player_name: String) -> void:
 	_set_tab("private")

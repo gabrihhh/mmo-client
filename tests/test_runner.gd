@@ -29,6 +29,7 @@ const TESTS: PackedStringArray = [
 	"_test_scenes_load",
 	"_test_movement_parity",
 	"_test_combat_feel",
+	"_test_key_bindings",
 ]
 
 ## Conferências que deram certo / errado (um teste faz várias).
@@ -254,8 +255,9 @@ func _test_combat_feel() -> bool:
 
 
 ## Telas onde a HUD é conferida ([CLI-08]): tamanho do espaço de UI que cada aparelho recebe (referência 720 de
-## largura, aspect "expand"): celular comprido 9:20, celular 9:16 e tablet 10:16 com a escala do [UiScale] (0,7).
-const UI_SIZES: Array[Vector2i] = [Vector2i(720, 1600), Vector2i(720, 1280), Vector2i(1143, 1829)]
+## largura, aspect "expand"): celular comprido 9:20, celular 9:16, tablet 10:16 com a escala do [UiScale] (0,7) e PC
+## 16:9 ([CLI-15]: a HUD numa coluna 9:16 no meio).
+const UI_SIZES: Array[Vector2i] = [Vector2i(720, 1600), Vector2i(720, 1280), Vector2i(1143, 1829), Vector2i(2276, 1280)]
 
 
 ## Interface no celular ([CLI-08]): a HUD e cada janela do menu, nos tamanhos de [constant UI_SIZES]. Todo botão e
@@ -289,8 +291,62 @@ func _test_ui_layout() -> bool:
 		_check(hud._quit_panel.visible, "voltar sem nada aberto abre \"Sair do jogo?\" (%s)" % ui_size)
 		hud.handle_back()
 		_check(not hud.is_any_panel_open(), "voltar fecha a janela aberta (%s)" % ui_size)
+		if InputActions.is_desktop():
+			_check_desktop_hud(hud, ui_size)
 		viewport.free()
 	return true
+
+
+## PC ([CLI-15]): HUD numa coluna 9:16 centrada, Esc abre o Menu e fecha a janela, atalho abre e fecha a janela.
+func _check_desktop_hud(hud: Hud, ui_size: Vector2i) -> void:
+	var column: Rect2 = (hud.get_node("Root") as Control).get_global_rect()
+	var expected: float = minf(float(ui_size.x), float(ui_size.y) * Hud.DESKTOP_COLUMN_ASPECT)
+	_check(absf(column.size.x - expected) < 1.0 and absf(column.get_center().x - ui_size.x / 2.0) < 1.0,
+		"PC: HUD numa coluna de %.0f px no meio (%s; veio %s)" % [expected, ui_size, column])
+	hud.desktop_back()
+	_check(hud._menu_panel.visible, "PC: Esc sem nada aberto abre o Menu (%s)" % ui_size)
+	hud.desktop_back()
+	_check(not hud.is_any_panel_open(), "PC: Esc fecha a janela aberta (%s)" % ui_size)
+	hud.toggle_shortcut(KeyBindings.OPEN_INVENTORY)
+	_check(hud._inventory_panel.visible, "PC: atalho abre o Inventário (%s)" % ui_size)
+	hud.toggle_shortcut(KeyBindings.OPEN_INVENTORY)
+	_check(not hud.is_any_panel_open(), "PC: o mesmo atalho fecha (%s)" % ui_size)
+	var card: TouchActionButton = hud.get_card(0)
+	card.text = "Teste"
+	card.picture = ItemIcons.ability("fireball")
+	_check(card.picture == null or not card._label.visible, "PC: carta com figura não mostra o nome (%s)" % ui_size)
+	_check(card._picture_rect().size.x >= Hud.DESKTOP_CARD_SIZE.x - 40.0, "PC: figura ocupa a carta (%s)" % ui_size)
+
+
+## Teclas do PC ([KeyBindings], [CLI-15]): troca de tecla, troca de lugar quando a tecla já era de outra ação e
+## "Restaurar padrão". Guarda e devolve as teclas que já estavam escolhidas neste perfil.
+func _test_key_bindings() -> bool:
+	var saved: Dictionary[StringName, Key] = {}
+	for binding: KeyBindings.Binding in KeyBindings.all():
+		saved[binding.action] = KeyBindings.key_for(binding.action)
+	KeyBindings.reset_all()
+	_check(KeyBindings.key_for(KeyBindings.CARDS[3]) == KEY_Q, "carta 4 começa no Q")
+	_check(_action_has_key(KeyBindings.CARDS[0], KEY_1), "carta 1 no InputMap com o 1")
+	KeyBindings.rebind(KeyBindings.CARDS[0], KEY_Z)
+	_check(KeyBindings.key_for(KeyBindings.CARDS[0]) == KEY_Z and _action_has_key(KeyBindings.CARDS[0], KEY_Z)
+		and not _action_has_key(KeyBindings.CARDS[0], KEY_1), "trocar a carta 1 para Z vale no InputMap")
+	KeyBindings.rebind(KeyBindings.CARDS[0], KEY_Q)
+	_check(KeyBindings.key_for(KeyBindings.CARDS[3]) == KEY_Z, "tecla de outra ação: as duas trocam de lugar")
+	_check(_action_has_key(InputActions.MOVE_FORWARD, KEY_UP), "setas continuam andando")
+	KeyBindings.reset_all()
+	_check(KeyBindings.key_for(KeyBindings.CARDS[0]) == KEY_1, "restaurar padrão")
+	for action: StringName in saved:
+		if saved[action] != KeyBindings.key_for(action):
+			LocalSettings.set_bound_key(action, saved[action])
+	KeyBindings.apply()
+	return true
+
+
+func _action_has_key(action: StringName, key: Key) -> bool:
+	for event: InputEvent in InputMap.action_get_events(action):
+		if event is InputEventKey and (event as InputEventKey).physical_keycode == key:
+			return true
+	return false
 
 
 func _check_ui_controls(hud: Hud, ui_size: Vector2i, where: String) -> void:

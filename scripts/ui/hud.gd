@@ -337,6 +337,9 @@ var _friends: FriendList = FriendList.new()
 ## botões Sempre/Ocultar de cada uma (chave "linha|opção").
 var _social: Dictionary[String, String] = {"friendRequests": Protocol.SOCIAL_ALWAYS, "groupInvites": Protocol.SOCIAL_ALWAYS, "guildInvites": Protocol.SOCIAL_ALWAYS, "profile": Protocol.PROFILE_PUBLIC, "tradeRequests": Protocol.SOCIAL_ALWAYS}
 var _social_buttons: Dictionary[String, Button] = {}
+## PC ([CLI-15]): Configuração → "Teclas" (sempre criado; o botão só aparece no PC) e os botões do modo da janela.
+var _key_bindings_panel: KeyBindingsPanel = null
+var _window_buttons: Dictionary[int, Button] = {}
 
 
 func _ready() -> void:
@@ -378,6 +381,8 @@ func _ready() -> void:
 	_item_detail.split_requested.connect(_on_item_split)
 	_item_detail.consumable_card_requested.connect(_on_item_to_card)
 	_menu_dimmer.gui_input.connect(_on_dimmer_input)
+	if InputActions.is_desktop():
+		_setup_desktop_layout()
 	_setup_safe_margins()
 	_vitals_frame.resized.connect(play_area_changed.emit)
 	_xp_row.resized.connect(play_area_changed.emit)
@@ -763,6 +768,7 @@ func _build_social_panels() -> void:
 	_build_social_settings()
 	_build_perf_setting()
 	_build_combat_feel_settings()
+	_build_desktop_settings()
 	_build_back_button()
 	_build_blacksmith_ui()
 	_build_storage_ui()
@@ -1162,12 +1168,14 @@ func _place_chat_ui() -> void:
 	_chat_feed.position = Vector2(24.0, top - 120.0 - 16.0)
 
 
-## Abre o chat (zera as não lidas).
+## Abre o chat (zera as não lidas). No PC ([CLI-15]) o cursor já fica no campo da mensagem.
 func open_chat() -> void:
 	_chat_unread = 0
 	_chat_badge.visible = false
 	_chat_feed.visible = false
 	_open_panel(_chat_panel)
+	if InputActions.is_desktop() and _chat_panel.visible:
+		_chat_panel.focus_input.call_deferred()
 
 
 ## Chegou uma mensagem do chat ([signal Network.chat_received]): vai para o painel; com ele fechado, conta como não
@@ -2175,6 +2183,164 @@ func _exit_tree() -> void:
 	get_tree().quit_on_go_back = true
 
 
+# --- PC: mouse e teclado ([CLI-15]) ---
+
+## Proporção da coluna da HUD no PC (a mesma do celular em pé, 9:16).
+const DESKTOP_COLUMN_ASPECT: float = 9.0 / 16.0
+
+
+## PC: tamanho das cartas de habilidade e de consumível na barra de baixo (px; no celular 104×140).
+const DESKTOP_CARD_SIZE: Vector2 = Vector2(88.0, 118.0)
+## PC: lado do botão de ataque e tamanho do Menu na barra (px; no celular 160 e 160×96).
+const DESKTOP_ATTACK_SIDE: float = 118.0
+const DESKTOP_MENU_SIZE: Vector2 = Vector2(150.0, 80.0)
+## PC: fonte (px) do "Menu" na barra (no celular 28): menor e com o botão mais largo, para não encostar na borda.
+const DESKTOP_MENU_FONT_PX: int = 24
+## PC: largura (px) da moldura de vida/mana e da linha de XP no topo (no celular, a coluna inteira menos a margem).
+const DESKTOP_VITALS_WIDTH: float = 540.0
+## PC: espaço (px) entre os grupos da barra (cartas | ataque | consumíveis | Menu).
+const DESKTOP_BAR_SEPARATION: int = 16
+
+
+## PC: menus numa coluna em pé no meio da tela (o mundo continua na tela toda, mostrando mais dos lados, [CLI-02]).
+## Embaixo, **uma barra só, tudo lado a lado e menor** (pedido do dono): as 6 cartas, o ataque, os 2 consumíveis e o
+## Menu, centrada e da largura do que tem dentro (passa da coluna); a barra pega o clique (clicar entre as cartas não
+## ataca). Em cima, vida/mana e XP mais estreitas. Joystick escondido (WASD anda) e a tecla de cada carta no canto.
+func _setup_desktop_layout() -> void:
+	get_viewport().size_changed.connect(_apply_desktop_column)
+	_apply_desktop_column()
+	joystick.accepts_touch = false
+	var bar: HBoxContainer = HBoxContainer.new()
+	bar.name = "DesktopBar"
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_constant_override("separation", DESKTOP_BAR_SEPARATION)
+	_card_row.get_parent().add_child(bar)
+	# Cartas de habilidade só com a figura, sem o nome (pedido do dono). Consumíveis mantêm o texto (mostram quantas há).
+	for card: TouchActionButton in _cards:
+		card.custom_minimum_size = DESKTOP_CARD_SIZE
+		card.picture_only = true
+	for card: TouchActionButton in _consumable_cards:
+		card.custom_minimum_size = DESKTOP_CARD_SIZE
+	attack_button.custom_minimum_size = Vector2.ONE * DESKTOP_ATTACK_SIDE
+	_menu_button.custom_minimum_size = DESKTOP_MENU_SIZE
+	_menu_button.font_size = DESKTOP_MENU_FONT_PX
+	_consumable_row.add_theme_constant_override("separation", 6)
+	for node: Control in [_card_row, attack_button, _consumable_row, _menu_button]:
+		node.reparent(bar, false)
+		node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	(%BottomRow as Control).visible = false
+	# Moldura do tamanho da barra, centrada embaixo; altura = a do conteúdo (a margem de baixo vem de
+	# _apply_safe_margins, que guarda estas posições).
+	_controls_frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	_controls_frame.anchor_left = 0.5
+	_controls_frame.anchor_right = 0.5
+	_controls_frame.offset_left = 0.0
+	_controls_frame.offset_right = 0.0
+	_controls_frame.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_controls_frame.update_minimum_size()
+	_controls_frame.offset_top = _controls_frame.offset_bottom - _controls_frame.get_combined_minimum_size().y
+	for node: Control in [_vitals_frame, _xp_row]:
+		node.anchor_left = 0.5
+		node.anchor_right = 0.5
+		node.offset_left = -DESKTOP_VITALS_WIDTH / 2.0
+		node.offset_right = DESKTOP_VITALS_WIDTH / 2.0
+	refresh_key_hints()
+
+
+## Coluna de largura altura × 9/16 (ou a tela toda, se for mais estreita), centrada. O fundo escurecido dos menus
+## continua cobrindo a tela inteira (clicar fora da janela fecha, como no celular).
+func _apply_desktop_column() -> void:
+	var root: Control = $Root
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var width: float = minf(view.x, view.y * DESKTOP_COLUMN_ASPECT)
+	root.anchor_left = 0.5
+	root.anchor_right = 0.5
+	root.offset_left = -width / 2.0
+	root.offset_right = width / 2.0
+	var outside: float = (view.x - width) / 2.0
+	_menu_dimmer.offset_left = -outside
+	_menu_dimmer.offset_right = outside
+
+
+## Escreve no canto de cada carta a tecla dela ([KeyBindings]); no celular, nada.
+func refresh_key_hints() -> void:
+	if not InputActions.is_desktop():
+		return
+	for i: int in range(_cards.size()):
+		_cards[i].key_hint = KeyBindings.key_label(KeyBindings.CARDS[i])
+	for i: int in range(_consumable_cards.size()):
+		_consumable_cards[i].key_hint = KeyBindings.key_label(KeyBindings.CONSUMABLES[i])
+	_menu_button.key_hint = "Esc"
+
+
+## Esc no PC: morto, nada; janela aberta, fecha (como o voltar do Android); nada aberto, abre o Menu.
+func desktop_back() -> void:
+	if _death_screen != null and _death_screen.visible:
+		return
+	if is_any_panel_open():
+		_open_panel(null)
+	else:
+		_open_panel(_menu_panel)
+
+
+## Atalho de janela no PC ([KeyBindings.SHORTCUTS]): abre a janela (como o botão dela no Menu); já aberta, fecha.
+func toggle_shortcut(action: StringName) -> void:
+	var targets: Dictionary[StringName, Array] = {
+		KeyBindings.OPEN_INVENTORY: [_inventory_panel, %InventoryButton],
+		KeyBindings.OPEN_MAP: [_map_panel, %MapButton],
+		KeyBindings.OPEN_PLAYERS: [_nearby_panel, %PlayersButton],
+		KeyBindings.OPEN_FRIENDS: [_friends_panel, _friends_button],
+		KeyBindings.OPEN_GUILD: [_guild_panel, _guild_button],
+	}
+	if not targets.has(action) or (_death_screen != null and _death_screen.visible):
+		return
+	var panel: PanelContainer = targets[action][0]
+	var button: Button = targets[action][1]
+	if panel.visible:
+		_open_panel(null)
+	else:
+		button.pressed.emit()
+
+
+## Tecla do consumível [param card] no PC: igual a tocar na carta (vazia avisa; no Coliseu, nada).
+func press_consumable(card: int) -> void:
+	if card >= 0 and card < _consumable_cards.size() and _consumable_cards[card].enabled:
+		_on_consumable_tapped(card)
+
+
+## Configuração no PC: "Tela" (tela cheia / janela / sem borda, [WindowSettings]) e o botão "Teclas" ([KeyBindingsPanel]).
+func _build_desktop_settings() -> void:
+	_key_bindings_panel = KeyBindingsPanel.new()
+	$Root.add_child(_key_bindings_panel)
+	_key_bindings_panel.close_pressed.connect(_open_panel.bind(null))
+	_key_bindings_panel.back_pressed.connect(_open_panel.bind(_settings_panel))
+	_key_bindings_panel.bindings_changed.connect(refresh_key_hints)
+	if not InputActions.is_desktop():
+		return
+	var window_row: HBoxContainer = _add_setting_row("Tela")
+	for mode: int in [WindowSettings.Mode.FULLSCREEN, WindowSettings.Mode.WINDOWED, WindowSettings.Mode.BORDERLESS]:
+		var button: Button = PixelMenuPanel.make_button(WindowSettings.title(mode as WindowSettings.Mode))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(func() -> void:
+			WindowSettings.choose(mode as WindowSettings.Mode)
+			_refresh_window_buttons())
+		window_row.add_child(button)
+		_window_buttons[mode] = button
+	_refresh_window_buttons()
+	var keys_row: HBoxContainer = _add_setting_row("Teclas")
+	var keys_button: Button = PixelMenuPanel.make_button("Trocar teclas")
+	keys_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	keys_button.pressed.connect(_open_panel.bind(_key_bindings_panel))
+	keys_row.add_child(keys_button)
+
+
+func _refresh_window_buttons() -> void:
+	var current: int = WindowSettings.current()
+	for mode: int in _window_buttons:
+		PixelMenuPanel.mark_tab(_window_buttons[mode], mode == current)
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		handle_back()
@@ -2202,7 +2368,7 @@ func is_any_panel_open() -> bool:
 
 ## Todos os painéis do menu (um aberto por vez).
 func _all_panels() -> Array[PanelContainer]:
-	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel]
+	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.

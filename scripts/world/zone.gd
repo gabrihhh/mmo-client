@@ -1021,6 +1021,12 @@ func _spawn_local_player(state: PlayerState) -> void:
 	_combat.name = "CombatController"
 	add_child(_combat)
 	_combat.setup(self, _local_player, _hud, _aim_preview)
+	# PC: mira no mouse, cartas no teclado, Esc/Enter/atalhos ([CLI-15]).
+	if InputActions.is_desktop():
+		var desktop: DesktopControls = DesktopControls.new()
+		desktop.name = "DesktopControls"
+		add_child(desktop)
+		desktop.setup(_local_player, _hud, _combat)
 
 
 func _center_camera_on_play_area() -> void:

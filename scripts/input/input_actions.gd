@@ -1,21 +1,27 @@
 class_name InputActions
 extends RefCounted
-## Nomes das ações de input e registro do teclado (usado só para testar no desktop).
+## Nomes das ações de input, registro do teclado e qual jeito de controlar vale neste aparelho.
 ##
-## No celular o movimento vem do [TouchJoystick]; o teclado é um atalho de desenvolvimento.
+## Celular/tablet: toque ([TouchJoystick], cartas por toque). PC (Windows, Linux, Mac; [CLI-15]): mouse e teclado
+## ([DesktopControls], teclas trocáveis em [KeyBindings]). Para testar o toque no PC: `-- --touch`.
 
 const MOVE_LEFT: StringName = &"move_left"
 const MOVE_RIGHT: StringName = &"move_right"
 const MOVE_FORWARD: StringName = &"move_forward"
 const MOVE_BACK: StringName = &"move_back"
+## Argumento de desenvolvimento: no PC, usa os controles de toque (joystick com o mouse) em vez do mouse e teclado.
+const TOUCH_ARG: String = "--touch"
 
 
-## Registra WASD/setas se as ações ainda não existirem. Pode ser chamado várias vezes.
+## Registra as teclas de todas as ações ([KeyBindings.apply]). Pode ser chamado várias vezes.
 static func register_defaults() -> void:
-	_add_keys(MOVE_LEFT, [KEY_A, KEY_LEFT])
-	_add_keys(MOVE_RIGHT, [KEY_D, KEY_RIGHT])
-	_add_keys(MOVE_FORWARD, [KEY_W, KEY_UP])
-	_add_keys(MOVE_BACK, [KEY_S, KEY_DOWN])
+	KeyBindings.apply()
+
+
+## true no PC (Windows, Linux, Mac) sem `-- --touch`: HUD centralizada sem joystick, mira no mouse, cartas no
+## teclado e câmera no botão direito ([CLI-15]).
+static func is_desktop() -> bool:
+	return OS.has_feature("pc") and not OS.get_cmdline_user_args().has(TOUCH_ARG)
 
 
 ## Vetor de movimento do teclado: x = direita, y = trás (forward é y negativo). Zero enquanto um campo de texto
@@ -33,13 +39,3 @@ static func is_typing() -> bool:
 		return false
 	var focus: Control = tree.root.gui_get_focus_owner()
 	return focus is LineEdit or focus is TextEdit
-
-
-static func _add_keys(action: StringName, keys: Array[Key]) -> void:
-	if InputMap.has_action(action):
-		return
-	InputMap.add_action(action)
-	for key: Key in keys:
-		var event: InputEventKey = InputEventKey.new()
-		event.physical_keycode = key
-		InputMap.action_add_event(action, event)

@@ -8,8 +8,8 @@ extends Control
 ## (arrastar mais longe não move a base). Tirar o dedo = o joystick some. Ver mmo-docs [CLI-08].
 ##
 ## Leia [member output]: vetor de -1 a 1 em cada eixo (y negativo = para cima/frente).
-## Desenhado via _draw, sem texturas. No desktop funciona com o mouse
-## (input_devices/pointing/emulate_touch_from_mouse).
+## Desenhado via _draw, sem texturas. No PC fica invisível e desligado ([member accepts_touch], [CLI-15]: WASD anda);
+## com `-- --touch` funciona com o mouse (input_devices/pointing/emulate_touch_from_mouse).
 ##
 ## MULTITOQUE: lê os toques em [method _input] e acompanha o próprio dedo pelo índice, em vez de
 ## usar o _gui_input (que trata um toque por vez). Assim dá para mover e usar cartas/ataque juntos
@@ -31,6 +31,13 @@ extends Control
 @export var box_border_width: int = 3
 ## Raio dos cantos da caixa, em pixels.
 @export var box_corner_radius: int = 18
+
+## false no PC ([CLI-15]): o joystick fica invisível e não pega o mouse (WASD anda), mas continua ocupando o lugar na
+## linha de baixo (ataque e Menu não mudam de posição).
+var accepts_touch: bool = true:
+	set(value):
+		accepts_touch = value
+		_release()
 
 ## Direção atual do joystick, comprimento entre 0 e 1.
 var output: Vector2 = Vector2.ZERO
@@ -55,7 +62,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or not accepts_touch:
 		return
 	if event is InputEventScreenTouch:
 		var touch: InputEventScreenTouch = event as InputEventScreenTouch
@@ -81,6 +88,8 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
+	if not accepts_touch:
+		return
 	draw_style_box(_box_style, Rect2(Vector2.ZERO, size))
 	if _touch_index == -1:
 		return

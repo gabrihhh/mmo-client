@@ -90,6 +90,24 @@ const CARD_TEXTURE_BORDER: int = 9
 		enabled = value
 		if _label != null:
 			_update_cooldown_visual()
+## Tecla do PC escrita no canto de cima à esquerda ("1", "Q", "C"; [CLI-15]). Vazio = nada (celular).
+@export var key_hint: String = "":
+	set(value):
+		key_hint = value
+		_update_key_hint()
+		if _label != null:
+			_layout_labels()
+## Carta com imagem mostra só a figura, maior e no meio, sem o nome (PC, pedido do dono; [CLI-15]). No celular, false.
+@export var picture_only: bool = false:
+	set(value):
+		picture_only = value
+		if _label != null:
+			_layout_labels()
+			queue_redraw()
+## Tamanho da fonte de [member key_hint] (px).
+const KEY_HINT_FONT_PX: int = 20
+## Etiqueta da tecla ([member key_hint]); criada na primeira vez que a tecla é posta.
+var _key_hint_label: Label = null
 ## Cor do "relógio" de recarga (setor escuro que vai encolhendo).
 @export var cooldown_color: Color = Color(0.0, 0.0, 0.0, 0.62)
 
@@ -121,6 +139,8 @@ func _ready() -> void:
 ## diz de onde vem a carta; não cabe tudo em 104 px).
 func _layout_labels() -> void:
 	_caption_label.visible = picture == null or shape != Shape.CARD
+	# Só a figura ([member picture_only], PC): sem o nome.
+	_label.visible = not (picture_only and picture != null and shape == Shape.CARD)
 	# Carta com símbolo (Menu ☰): o texto fica na parte esquerda, o símbolo à direita ([method _icon_rect]).
 	_label.anchor_right = 0.6 if icon_texture != null and shape == Shape.CARD else 1.0
 	if picture != null and shape == Shape.CARD:
@@ -130,16 +150,22 @@ func _layout_labels() -> void:
 		_label.add_theme_constant_override("outline_size", 4)
 		_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	else:
+		# Com a tecla do PC no canto ([member key_hint]), o texto desce para não ficar embaixo dela.
 		_label.anchor_top = 0.0
+		_label.offset_top = KEY_HINT_FONT_PX + 4.0 if not key_hint.is_empty() else 0.0
 		_label.anchor_bottom = 1.0 if caption.is_empty() else 0.72
 		_caption_label.anchor_top = 0.66
 		_caption_label.anchor_bottom = 0.96
 		_label.add_theme_font_size_override("font_size", font_size)
 
 
-## Retângulo (px) da imagem na carta: quadrado no alto, centrado.
+## Retângulo (px) da imagem na carta: quadrado no alto, centrado. Só a figura ([member picture_only]): o maior quadrado
+## que cabe dentro da borda, no meio da carta.
 func _picture_rect() -> Rect2:
 	var inset: float = _frame_inset()
+	if picture_only:
+		var fit: float = minf(size.x, size.y) - 2.0 * (inset + 6.0)
+		return Rect2((size - Vector2(fit, fit)) / 2.0, Vector2(fit, fit))
 	var side: float = minf(size.x - 2.0 * (inset + 6.0), size.y * 0.58)
 	return Rect2(Vector2((size.x - side) / 2.0, inset + 5.0), Vector2(side, side))
 
@@ -249,6 +275,32 @@ func _draw() -> void:
 		draw_texture_rect(icon_texture, _icon_rect(), false, _dim(Color.WHITE))
 	if cooling:
 		_draw_cooldown_clock(cooldown_remaining() / _cooldown_total_s)
+
+
+## Tecla do PC ([member key_hint]): etiqueta escura no canto de cima à esquerda. É um [Label] filho criado por último
+## (desenhado por cima do nome e da legenda, que também são filhos); vazio = escondida.
+func _update_key_hint() -> void:
+	if _key_hint_label == null:
+		if key_hint.is_empty():
+			return
+		_key_hint_label = Label.new()
+		_key_hint_label.name = "KeyHint"
+		_key_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_key_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_key_hint_label.add_theme_font_size_override("font_size", KEY_HINT_FONT_PX)
+		_key_hint_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.7))
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = Color(0.0, 0.0, 0.0, 0.78)
+		box.set_content_margin_all(0.0)
+		box.content_margin_left = 5.0
+		box.content_margin_right = 5.0
+		_key_hint_label.add_theme_stylebox_override("normal", box)
+		add_child(_key_hint_label)
+	var inset: float = _frame_inset() + 1.0 if shape == Shape.CARD else 0.0
+	_key_hint_label.position = Vector2(inset, inset)
+	_key_hint_label.text = key_hint
+	_key_hint_label.visible = not key_hint.is_empty()
+	_key_hint_label.reset_size()
 
 
 ## Fundo da carta: textura pixel art em 9-slice ([member card_texture]; apertada = [member card_pressed_texture])

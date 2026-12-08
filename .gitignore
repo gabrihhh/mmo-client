@@ -11,3 +11,7 @@
 # Pode conter senhas de keystore/certificados
 export_credentials.cfg
 __pycache__/
+
+# Chave de assinatura do APK (fica em ~/.android; nunca no git, [CLI-06])
+*.keystore
+*.jks

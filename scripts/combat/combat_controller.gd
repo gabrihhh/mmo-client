@@ -13,6 +13,9 @@ extends Node
 ##   o desenho está** ([method _aim_point] é a mesma conta na prévia e no soltar): alvo/aliado = quem está dentro do
 ##   círculo desenhado; linha = direção desenhada; área = círculo desenhado.
 ##
+## - PC ([CLI-15]): o [DesktopControls] chama [method aim_at_point] / [method release_at_point] / [method tap_at_point]
+##   com o chão debaixo do mouse; mesma prévia e mesmo lançamento, com o ponto mirado no lugar do arrasto.
+##
 ## Ataque e cartas vêm do que está vestido ([InventoryState], mensagem "inventory" do servidor).
 ## Ataque simples ([JOGO-05]): manda "cast" com o id do ataque da arma e a direção ([method _swing]); o servidor aplica
 ## na hora. Cartas ([JOGO-06]): mandam "cast" ([method _cast]); o servidor valida e aplica o efeito.
@@ -306,12 +309,16 @@ func _on_card_tapped(ability: AbilityView) -> void:
 
 ## Soltar a carta depois de arrastar: lança no que estava na mira.
 func _on_card_released(offset: Vector2, ability: AbilityView) -> void:
+	_release_card_at(ability, _aim_point(offset, ability))
+
+
+## Lança [param ability] com o desenho da mira em [param aim] (ponto no chão; arrasto no celular ou mouse no PC).
+func _release_card_at(ability: AbilityView, aim: Vector3) -> void:
 	# Quem está dentro do círculo desenhado NA HORA de soltar (o último movimento pode ter sido antes).
 	var picks_unit: bool = ability.aim_type == AbilityView.AimType.TARGET or ability.aim_type == AbilityView.AimType.ALLY
-	var under: RemotePlayer = _nearest_remote(_aim_point(offset, ability), TARGET_PICK_RADIUS, ability.aim_type == AbilityView.AimType.ALLY) if picks_unit else null
+	var under: RemotePlayer = _nearest_remote(aim, TARGET_PICK_RADIUS, ability.aim_type == AbilityView.AimType.ALLY) if picks_unit else null
 	var picked: String = under.session_id if under != null else _hovered_id
 	_end_aim()
-	var aim: Vector3 = _aim_point(offset, ability)
 	match ability.aim_type:
 		AbilityView.AimType.SELF, AbilityView.AimType.AREA_SELF:
 			_cast(ability)
@@ -335,14 +342,18 @@ func _on_card_released(offset: Vector2, ability: AbilityView) -> void:
 # --- Prévia da mira (ataque e cartas) ---
 
 func _on_aim_moved(offset: Vector2, ability: AbilityView) -> void:
+	_show_aim(ability, _aim_point(offset, ability), _drag_direction(offset))
+
+
+## Prévia de [param ability] com o desenho em [param aim] (ponto no chão) — ou, no ataque simples, o golpe na
+## direção [param swing]. Mesma prévia para o arrasto (celular) e o mouse (PC, [method aim_at_point]).
+func _show_aim(ability: AbilityView, aim: Vector3, swing: Vector3) -> void:
 	var origin: Vector3 = _player.global_position
-	var aim: Vector3 = _aim_point(offset, ability)
 	var flat: Vector3 = Vector3(aim.x - origin.x, 0.0, aim.z - origin.z)
 	var direction: Vector3 = flat.normalized() if flat.length() > 0.01 else _player.get_facing()
 	_hovered_id = ""
 	if ability == _attack:
 		# Golpe livre ([JOGO-05]): só a direção do arrasto importa; mostra o formato de verdade (leque ou linha).
-		var swing: Vector3 = _drag_direction(offset)
 		if ability.arc_rad > 0.0:
 			_preview.show_cone(origin, swing, ability.range_m, ability.arc_rad)
 		else:
@@ -372,6 +383,73 @@ func _end_aim() -> void:
 	_hovered_id = ""
 	_preview.hide_aim()
 	_preview.hide_target()
+
+
+# --- Mouse e teclado (PC, [CLI-15]; quem chama é o [DesktopControls]) ---
+
+## [param slot] dos métodos abaixo: 0..5 = carta; este = ataque simples.
+const ATTACK_SLOT: int = -1
+
+
+## Segurando o clique/tecla de [param slot]: prévia com a mira em [param mouse_point] (chão debaixo do mouse). Carta
+## recarregando ou vazia: sem prévia (soltar só avisa).
+func aim_at_point(slot: int, mouse_point: Vector3) -> void:
+	if slot == ATTACK_SLOT:
+		_show_aim(_attack, mouse_point, _direction_to(mouse_point))
+		return
+	var ability: AbilityView = _ability_at(slot)
+	if ability != null and _cooldown_left(slot) <= 0.0:
+		_show_aim(ability, _clamped_aim(ability, mouse_point), _direction_to(mouse_point))
+
+
+## Soltou depois de segurar: lança [param slot] mirando em [param mouse_point] (onde o desenho estava).
+func release_at_point(slot: int, mouse_point: Vector3) -> void:
+	if slot == ATTACK_SLOT:
+		_end_aim()
+		_swing(_direction_to(mouse_point))
+		return
+	var ability: AbilityView = _ability_at(slot)
+	if ability == null or _is_cooling(slot):
+		_end_aim()
+		return
+	_release_card_at(ability, _clamped_aim(ability, mouse_point))
+
+
+## Clique/tecla rápido (sem prévia): ataque na direção do mouse; carta mirando no mouse. Carta "no alvo" sem ninguém
+## debaixo do mouse vai no inimigo mais perto dentro do alcance (como o toque no celular).
+func tap_at_point(slot: int, mouse_point: Vector3) -> void:
+	if slot == ATTACK_SLOT:
+		_swing(_direction_to(mouse_point))
+		return
+	var ability: AbilityView = _ability_at(slot)
+	if ability == null or _is_cooling(slot):
+		return
+	if ability.aim_type == AbilityView.AimType.TARGET and _nearest_remote(_clamped_aim(ability, mouse_point), TARGET_PICK_RADIUS) == null:
+		_on_card_tapped(ability)
+		return
+	_release_card_at(ability, _clamped_aim(ability, mouse_point))
+
+
+## Desistiu de mirar (janela abriu, foco saiu da janela do jogo).
+func cancel_aim() -> void:
+	_end_aim()
+
+
+## Direção (XZ, normalizada) do personagem até [param point]; em cima dele = para a frente.
+func _direction_to(point: Vector3) -> Vector3:
+	var flat: Vector3 = Vector3(point.x - _player.global_position.x, 0.0, point.z - _player.global_position.z)
+	return flat.normalized() if flat.length() > 0.01 else _player.get_facing()
+
+
+## [param point] puxado para dentro do alcance de [param ability] (o mesmo limite do arrasto: [method _aim_point]).
+func _clamped_aim(ability: AbilityView, point: Vector3) -> Vector3:
+	var picks_unit: bool = ability.aim_type == AbilityView.AimType.TARGET or ability.aim_type == AbilityView.AimType.ALLY
+	var reach: float = ability.range_m
+	if picks_unit and reach <= 0.0:
+		reach = TARGET_PICK_RANGE
+	var origin: Vector3 = _player.global_position
+	var flat: Vector3 = Vector3(point.x - origin.x, 0.0, point.z - origin.z).limit_length(reach)
+	return origin + flat
 
 
 ## Ponto no chão onde o desenho da mira está (e onde o efeito vai cair): sai do personagem na direção do arrasto

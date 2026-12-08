@@ -1,6 +1,6 @@
 # mmo-client — Cliente do jogo (Godot 4, GDScript)
 
-MMO isométrico 3D low poly. **Plataformas-alvo: Android e iOS** (desktop só para desenvolvimento).
+MMO isométrico 3D low poly. **Plataformas-alvo: Android e iOS**, e também **PC** (Windows, Linux, Mac; [CLI-15]).
 Repositórios irmãos em `../`: `mmo-server` (Node + ws), `mmo-docs` (documentação central).
 
 ## Documentação central (ler antes de decidir algo)
@@ -40,7 +40,8 @@ Seções-chave deste repo: [CLI-02] câmera, [CLI-03] estrutura do cliente, [CLI
 - `scripts/boot/updater.gd` vai no APK: não pode usar classes do jogo. Mudou ele → APK novo e `LAUNCHER_VERSION` + 1.
 
 ### 5. Mobile primeiro
-- Todo controle precisa funcionar por toque. Teclado/mouse são só atalhos de desenvolvimento.
+- Todo controle precisa funcionar por toque. No PC ([CLI-15]) também por mouse e teclado (`DesktopControls`, teclas em
+  `KeyBindings`); `InputActions.is_desktop()` decide; `-- --touch` testa o toque no PC.
 - Renderer `mobile`; pensar em custo de draw calls, sombras e polígonos (low poly).
 
 ## Estrutura
@@ -73,6 +74,10 @@ godot --path . -- --profile=espada --dev-user=Espada --bot-fight=espada   # idem
 godot --headless --path . --script res://tools/placeholders/make_character.gd   # gera o personagem ([ART-03])
 tools/publish_update.sh android                   # publica versão nova do jogo p/ celular ([INFRA-08])
 tools/build_apk.sh --install                      # gera o APK e instala no aparelho do adb ([CLI-06])
+tools/build_desktop.sh all                        # gera o jogo de PC: build/dist/MMO-{windows,linux,mac}.zip ([CLI-15])
+tools/publish_update.sh desktop                   # publica o pacote do jogo de PC ([INFRA-08])
+tools/install_windows.sh                          # instala o .exe e cria o atalho MMO na Área de Trabalho ([CLI-15])
+godot --path . -- --dev-user=T --dev-window=1600x900 --screenshot=/tmp/p.png   # print da tela e fecha ([CLI-12])
 python3 tools/blender/export_zone.py                         # spawn.blend → mapa da zona 1 + monstros ([ART-10])
 ```
 

@@ -9,11 +9,22 @@ extends Camera3D
 ## **Girar com o dedo** ([CLI-02]): arrastar na horizontal num lugar da tela SEM botão (toque que nenhum controle
 ## pegou: chega em [method _unhandled_input]) gira a câmera em volta do personagem. O giro do jogador
 ## ([member turn_degrees]) é estático: vale para a câmera da próxima zona também (portal, reconexão).
+##
+## **PC** ([CLI-15]): gira com o botão direito do mouse arrastado; a tela deitada mostra mais dos lados (mesma altura
+## de chão no ponto focado, até 16:9), com lente mais fechada e câmera mais longe para não esticar as bordas.
 
 enum ProjectionMode { PERSPECTIVE, ORTHOGRAPHIC }
 
 ## Giro (graus) de um arrasto da largura inteira da tela. Arrastar para a direita vira a vista para a direita.
 const DRAG_TURN_DEGREES_PER_SCREEN: float = 180.0
+## No PC ([CLI-15]): a tela deitada mostra mais dos lados até esta proporção (16:9); mais larga corta em
+## cima/embaixo.
+const DESKTOP_WIDEST_ASPECT: float = 16.0 / 9.0
+## No PC: abertura vertical (graus) da lente, com a câmera mais longe ([method _lens_tan]).
+const DESKTOP_VERTICAL_FOV: float = 50.0
+## No PC: giro (graus) por pixel arrastado com o botão direito (a tela de 1280 px de altura tem ~2275 px de largura
+## em 16:9; igual ao dedo no celular, 180° por largura da coluna da HUD de 720 px).
+const MOUSE_TURN_DEGREES_PER_PX: float = 180.0 / 720.0
 
 ## Nó seguido. Vazio = usa o nó pai.
 @export var target: Node3D
@@ -58,6 +69,8 @@ var _follow_position: Vector3 = Vector3.ZERO
 static var turn_degrees: float = 0.0
 ## Índice do dedo que está girando a câmera; -1 = nenhum.
 var _turn_touch_index: int = -1
+## PC: o botão direito do mouse está girando a câmera.
+var _mouse_turning: bool = false
 
 
 func _ready() -> void:
@@ -76,17 +89,18 @@ func apply_settings() -> void:
 	_apply_shake_rotation()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
 	var aspect: float = screen.x / screen.y if screen.y > 0.0 else reference_aspect
-	# Mais comprida que a referência: trava a ALTURA da referência (corta os lados).
-	# Mais larga (ou igual): trava a LARGURA da referência (corta em cima/embaixo).
-	var lock_height: bool = aspect < reference_aspect
+	# Mais estreita que a mais larga aceita: trava a ALTURA da referência (no celular comprido corta os lados; no PC
+	# deitado mostra mais dos lados). Mais larga: trava a LARGURA da mais larga aceita (corta em cima/embaixo).
+	var widest: float = _widest_aspect()
+	var lock_height: bool = aspect < widest
 	keep_aspect = Camera3D.KEEP_HEIGHT if lock_height else Camera3D.KEEP_WIDTH
+	# Abertura vertical da referência: tan(v/2) = tan(h/2) / proporção. No PC, mais fechada ([method _lens_tan]).
+	var vertical_tan: float = _lens_tan()
 	match projection_mode:
 		ProjectionMode.PERSPECTIVE:
-			# Abertura (graus) no eixo travado: com altura travada, a vertical da referência
-			# (tan(v/2) = tan(h/2) / proporção); com largura travada, a horizontal.
-			var locked_fov: float = perspective_fov
-			if lock_height:
-				locked_fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(perspective_fov) / 2.0) / reference_aspect))
+			# Abertura (graus) no eixo travado: com altura travada, a vertical da referência; com largura travada, a
+			# horizontal da mais larga aceita (no celular = [member perspective_fov]).
+			var locked_fov: float = rad_to_deg(2.0 * atan(vertical_tan if lock_height else vertical_tan * widest))
 			fov = locked_fov
 			# Frustum = perspectiva com o centro deslocado. Medidas no plano "near".
 			var half_tan: float = tan(deg_to_rad(locked_fov) / 2.0)
@@ -97,10 +111,34 @@ func apply_settings() -> void:
 			v_offset = 0.0
 		ProjectionMode.ORTHOGRAPHIC:
 			projection = Camera3D.PROJECTION_ORTHOGONAL
-			size = orthographic_size / reference_aspect if lock_height else orthographic_size
+			size = orthographic_size / reference_aspect * (1.0 if lock_height else widest)
 			# Ortográfica não tem ângulo de perspectiva: deslocar a câmera no próprio "para cima" basta.
 			var half_height: float = size / 2.0 if lock_height else size / 2.0 / aspect
 			v_offset = -(1.0 - 2.0 * screen_focus_y) * half_height
+
+
+## Proporção mais larga cuja área visível cresce para os lados: no celular é a própria referência (ninguém vê mais
+## que ela); no PC ([CLI-15]) a tela deitada mostra mais dos lados com a mesma altura, até
+## [constant DESKTOP_WIDEST_ASPECT] (monitor ultrawide corta em cima/embaixo, para não ver longe demais no PvP).
+func _widest_aspect() -> float:
+	return DESKTOP_WIDEST_ASPECT if InputActions.is_desktop() else reference_aspect
+
+
+## tan(metade da abertura vertical) da lente. Celular: a da referência (72,7°). PC ([CLI-15]): mais fechada
+## ([constant DESKTOP_VERTICAL_FOV]) — aberta assim, a tela deitada passaria de 100° na horizontal e esticaria as
+## bordas; a câmera recua na mesma proporção ([method _camera_distance]), então a altura do chão visível no ponto
+## focado continua a mesma do celular.
+func _lens_tan() -> float:
+	var reference_tan: float = tan(deg_to_rad(perspective_fov) / 2.0) / reference_aspect
+	if InputActions.is_desktop() and projection_mode == ProjectionMode.PERSPECTIVE:
+		return minf(reference_tan, tan(deg_to_rad(DESKTOP_VERTICAL_FOV) / 2.0))
+	return reference_tan
+
+
+## Distância (m) da câmera ao ponto focado: [member distance], mais longe no PC na proporção da lente mais fechada.
+func _camera_distance() -> float:
+	var reference_tan: float = tan(deg_to_rad(perspective_fov) / 2.0) / reference_aspect
+	return distance * reference_tan / _lens_tan()
 
 
 ## Posiciona a câmera no alvo sem suavização (ex.: após teleporte/spawn).
@@ -143,7 +181,12 @@ func turn_by(degrees: float) -> void:
 
 ## Arrasto horizontal fora dos botões gira a câmera. Só chegam aqui toques que nenhum controle pegou: o
 ## joystick e as cartas consomem os seus em _input, e botões/painéis (MOUSE_FILTER_STOP) no _gui_input.
+## No PC ([CLI-15]) só o botão direito do mouse arrastado gira (o clique esquerdo é o ataque, e o toque emulado pelo
+## mouse é ignorado aqui).
 func _unhandled_input(event: InputEvent) -> void:
+	if InputActions.is_desktop():
+		_desktop_turn_input(event)
+		return
 	if event is InputEventScreenTouch:
 		var touch: InputEventScreenTouch = event as InputEventScreenTouch
 		if touch.pressed and _turn_touch_index == -1:
@@ -160,10 +203,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Botão direito apertado fora da HUD começa a girar; mover o mouse com ele apertado gira; soltar para.
+func _desktop_turn_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var button: InputEventMouseButton = event as InputEventMouseButton
+		if button.button_index == MOUSE_BUTTON_RIGHT:
+			_mouse_turning = button.pressed
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _mouse_turning:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			_mouse_turning = false
+			return
+		turn_by(-(event as InputEventMouseMotion).relative.x * MOUSE_TURN_DEGREES_PER_PX)
+		get_viewport().set_input_as_handled()
+
+
 func _notification(what: int) -> void:
 	# App em segundo plano: o dedo pode soltar sem o evento chegar.
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_turn_touch_index = -1
+		_mouse_turning = false
 
 
 ## Giro total em Y (graus): o padrão da cena + o que o jogador girou.
@@ -196,4 +255,4 @@ func _desired_position() -> Vector3:
 	var focus: Vector3 = target.global_position + Vector3.UP * focus_height
 	# Direção "para trás" da câmera SEM o giro do tremor (o ponto seguido não pode tremer).
 	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(pitch_degrees), deg_to_rad(_total_yaw_degrees()), 0.0)).z
-	return focus + back * distance
+	return focus + back * _camera_distance()
