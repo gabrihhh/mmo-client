@@ -287,7 +287,7 @@ func _test_ui_layout() -> bool:
 			await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
 			_check_ui_controls(hud, ui_size, _panel_label(panel))
 			if panel == hud._blacksmith_panel:
-				_check_smith_pair(hud, ui_size)
+				_check_smith_wide(hud, ui_size)
 			if InputActions.is_desktop() and is_equal_approx(panel.anchor_top, 0.5):
 				# PC: janela centrada na escala certa já na 1ª abertura (antes media a altura de escondida e abria
 				# minúscula: Amigos e Jogadores Próximos, 2026-12-08).
@@ -307,17 +307,22 @@ func _test_ui_layout() -> bool:
 	return true
 
 
-## PC com espaço: o Ferreiro abre com o Inventário ao lado, sem um cobrir o outro e os dois dentro da tela ([JOGO-16],
-## 2026-12-09). Sem espaço (celular, tela estreita): só o Ferreiro.
-func _check_smith_pair(hud: Hud, ui_size: Vector2i) -> void:
-	var paired: bool = hud._smith_pair_fits()
-	_check(hud._inventory_panel.visible == paired, "Inventário ao lado do Ferreiro só no PC com espaço (%s)" % ui_size)
-	if not paired:
+## O Ferreiro nunca abre o Inventário junto. PC com espaço: janela larga, dentro da tela, com a lista de itens na
+## coluna da direita, sem sobrepor a da esquerda ([JOGO-16], 2026-12-09). Sem espaço (celular, tela estreita): a lista
+## embaixo, como sempre.
+func _check_smith_wide(hud: Hud, ui_size: Vector2i) -> void:
+	var smith_panel: BlacksmithPanel = hud._blacksmith_panel
+	_check(not hud._inventory_panel.visible, "Ferreiro abre sem o Inventário junto (%s)" % ui_size)
+	var wide: bool = hud._smith_wide_fits()
+	_check(smith_panel.is_side_list() == wide, "lista do Ferreiro ao lado só no PC com espaço (%s)" % ui_size)
+	if not wide:
 		return
-	var smith: Rect2 = hud._blacksmith_panel.get_global_rect()
-	var bag: Rect2 = hud._inventory_panel.get_global_rect()
-	_check(smith.end.x <= bag.position.x + 0.5, "Ferreiro à esquerda do Inventário, sem sobrepor (%s; %s / %s)" % [ui_size, smith, bag])
-	_check(smith.position.x >= -0.5 and bag.end.x <= ui_size.x + 0.5, "Ferreiro e Inventário dentro da tela (%s; %s / %s)" % [ui_size, smith, bag])
+	var smith: Rect2 = smith_panel.get_global_rect()
+	_check(smith.position.x >= -0.5 and smith.end.x <= ui_size.x + 0.5, "Ferreiro largo dentro da tela (%s; %s)" % [ui_size, smith])
+	var main: Rect2 = smith_panel._main.get_global_rect()
+	var side: Rect2 = smith_panel._side.get_global_rect()
+	_check(smith_panel._side.visible and main.end.x <= side.position.x + 0.5, "lista à direita sem sobrepor (%s; %s / %s)" % [ui_size, main, side])
+	_check(smith_panel._pick_grid.columns >= 3, "lista ao lado com 3+ colunas (%s; veio %d)" % [ui_size, smith_panel._pick_grid.columns])
 
 
 ## Aviso longo (2 linhas, ex.: "PvP liberado") fica uma pílula baixa no topo: antes virava um arco da tela inteira

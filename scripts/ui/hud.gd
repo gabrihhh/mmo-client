@@ -315,8 +315,6 @@ var _queued_mode: String = ""
 var _queued_since_ms: int = 0
 ## Ferreiro ([JOGO-16]): tela de melhoria e o botão que aparece perto dele.
 var _blacksmith_panel: BlacksmithPanel = null
-## A ficha do item foi aberta do Inventário que estava ao lado do Ferreiro (PC): "Voltar" e as ações voltam aos dois.
-var _detail_from_smith: bool = false
 ## Baú do acampamento ([JOGO-19]): botão "Abrir baú" (perto de um baú aberto), a janela e o baú de perto ("" = nenhum).
 var _chest_panel: ChestPanel = null
 var _chest_button: Button = null
@@ -397,7 +395,7 @@ func _ready() -> void:
 	_inventory_view.unequip_requested.connect(unequip_requested.emit)
 	_inventory_view.bag_move_requested.connect(bag_move_requested.emit)
 	_inventory_view.consumable_set_requested.connect(consumable_set_requested.emit)
-	_item_detail.back_pressed.connect(func() -> void: _open_panel(_inventory_home()))
+	_item_detail.back_pressed.connect(func() -> void: _open_panel(_inventory_panel))
 	_item_detail.action_pressed.connect(_on_item_action)
 	_item_detail.destroy_confirmed.connect(_on_item_destroy)
 	_item_detail.split_requested.connect(_on_item_split)
@@ -543,7 +541,7 @@ func set_inventory(inventory: InventoryState) -> void:
 	_refresh_consumable_cards()
 	# A ficha aberta mostrava o inventário antigo: volta para a tela do inventário.
 	if _item_detail.visible:
-		_open_panel(_inventory_home())
+		_open_panel(_inventory_panel)
 
 
 ## "Em combate" ([JOGO-33]): aviso no topo, sem toque (não abre nada). Fica logo acima do aviso da fila do Coliseu.
@@ -603,13 +601,7 @@ func _show_item_detail(item: InventoryState.Item, equipped: bool) -> void:
 	if not equipped and _inventory != null:
 		replaces = _inventory.item_in(item.slot)
 	_item_detail.show_item(item, equipped, replaces)
-	_detail_from_smith = _blacksmith_panel.visible and _inventory_panel.visible
 	_open_panel(_item_detail)
-
-
-## Para onde a ficha do item volta: o Ferreiro com o Inventário ao lado (se veio de lá, PC) ou o Inventário.
-func _inventory_home() -> PanelContainer:
-	return _blacksmith_panel if _detail_from_smith else _inventory_panel
 
 
 func _on_empty_slot_pressed(slot: String) -> void:
@@ -622,26 +614,26 @@ func _on_item_action(item: InventoryState.Item, equipped: bool) -> void:
 		unequip_requested.emit(item.slot, -1)
 	else:
 		equip_requested.emit(item.uid)
-	_open_panel(_inventory_home())
+	_open_panel(_inventory_panel)
 
 
 ## "Dividir" numa pilha ([JOGO-34]): pede ao servidor e volta para o inventário (a vaga nova aparece com o inventário).
 func _on_item_split(item: InventoryState.Item, amount: int) -> void:
 	bag_split_requested.emit(item.uid, amount)
-	_open_panel(_inventory_home())
+	_open_panel(_inventory_panel)
 
 
 ## "Consumível 1"/"Consumível 2" na ficha de uma poção ([JOGO-34]): põe na carta de consumível e volta para o inventário.
 func _on_item_to_card(item: InventoryState.Item, card: int) -> void:
 	consumable_set_requested.emit(card, item.item_id)
-	_open_panel(_inventory_home())
+	_open_panel(_inventory_panel)
 	show_toast("%s no consumível %d" % [item.name, card + 1])
 
 
 ## "Sim" em destruir: pede ao servidor e volta para o inventário (o item some quando o inventário novo chegar).
 func _on_item_destroy(item: InventoryState.Item) -> void:
 	item_destroy_requested.emit(item.uid)
-	_open_panel(_inventory_home())
+	_open_panel(_inventory_panel)
 
 
 ## Atualiza a barra de vida (valores absolutos). [param shield] = escudo ativo: sobrevida azul-clara logo depois da
@@ -2330,9 +2322,8 @@ const DESKTOP_BAR_SEPARATION: int = 16
 const DESKTOP_PANEL_MARGIN: float = 56.0
 ## PC: largura máxima (px) do Inventário, que abre largo com boneco e mochila lado a lado ([InventoryView]).
 const DESKTOP_WIDE_PANEL_MAX: float = 1500.0
-## PC: espaço (px) entre o Ferreiro e o Inventário aberto ao lado dele, e a largura máxima desse Inventário.
+## PC: folga (px) entre as duas colunas do Ferreiro largo (a da direita é a lista de itens, [BlacksmithPanel]).
 const DESKTOP_PAIR_GAP: float = 24.0
-const DESKTOP_PAIR_INVENTORY_MAX: float = 1100.0
 
 
 ## PC: menus numa coluna em pé no meio da tela (o mundo continua na tela toda, mostrando mais dos lados, [CLI-02]).
@@ -2398,12 +2389,13 @@ func _apply_desktop_column() -> void:
 	var wide: float = maxf(width, minf(view.x - DESKTOP_PANEL_MARGIN * 2.0, DESKTOP_WIDE_PANEL_MAX))
 	_inventory_panel.offset_left = -(wide - width) / 2.0
 	_inventory_panel.offset_right = (wide - width) / 2.0
-	# Ferreiro de volta ao meio; com o Inventário aberto junto, os dois lado a lado.
+	# Ferreiro: com espaço, largo (duas colunas) e a lista de itens à direita; senão, na coluna como no celular.
 	if _blacksmith_panel != null:
-		_blacksmith_panel.offset_left = 0.0
-		_blacksmith_panel.offset_right = 0.0
-		if _blacksmith_panel.visible and _inventory_panel.visible:
-			_layout_smith_pair()
+		var side: bool = _smith_wide_fits()
+		var smith_width: float = width * 2.0 + DESKTOP_PAIR_GAP if side else width
+		_blacksmith_panel.offset_left = -(smith_width - width) / 2.0
+		_blacksmith_panel.offset_right = (smith_width - width) / 2.0
+		_blacksmith_panel.set_side_list(side)
 	for panel: PanelContainer in _all_panels():
 		if panel != null and panel.visible:
 			_fit_desktop_panel(panel)
@@ -2560,29 +2552,13 @@ func _all_panels() -> Array[PanelContainer]:
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.
-## PC: cabe o Inventário ao lado do Ferreiro? (a janela tem que ter a coluna + o espaço + pelo menos outra coluna).
-func _smith_pair_fits() -> bool:
+## PC: cabe o Ferreiro largo, com a lista de itens ao lado? (a janela tem que ter duas colunas + o espaço).
+func _smith_wide_fits() -> bool:
 	if not InputActions.is_desktop():
 		return false
 	var view: Vector2 = get_viewport().get_visible_rect().size
 	var width: float = minf(view.x, view.y * DESKTOP_COLUMN_ASPECT)
 	return view.x - DESKTOP_PANEL_MARGIN * 2.0 >= width * 2.0 + DESKTOP_PAIR_GAP
-
-
-## PC: Ferreiro à esquerda (largura da coluna) e o Inventário à direita (o que sobrar, até
-## [constant DESKTOP_PAIR_INVENTORY_MAX]), os dois juntos centrados na tela (pedido do dono, 2026-12-09, [JOGO-16]).
-func _layout_smith_pair() -> void:
-	var view: Vector2 = get_viewport().get_visible_rect().size
-	var width: float = minf(view.x, view.y * DESKTOP_COLUMN_ASPECT)
-	var inventory_width: float = clampf(view.x - DESKTOP_PANEL_MARGIN * 2.0 - width - DESKTOP_PAIR_GAP, width, DESKTOP_PAIR_INVENTORY_MAX)
-	var total: float = width + DESKTOP_PAIR_GAP + inventory_width
-	# Offsets contados da coluna do meio (os painéis esticam nela): esquerda do par = (coluna − total) / 2.
-	var left: float = (width - total) / 2.0
-	_blacksmith_panel.offset_left = left
-	_blacksmith_panel.offset_right = left
-	var inventory_left: float = left + width + DESKTOP_PAIR_GAP
-	_inventory_panel.offset_left = inventory_left
-	_inventory_panel.offset_right = inventory_left + inventory_width - width
 
 
 func _open_panel(panel: PanelContainer) -> void:
@@ -2598,10 +2574,8 @@ func _open_panel(panel: PanelContainer) -> void:
 		_trade_panel.clear()
 		trade_cancel_requested.emit()
 	var was_playing: bool = not _menu_dimmer.visible
-	# PC: o Ferreiro abre com o Inventário ao lado ([JOGO-16]), se couber.
-	var paired: bool = panel == _blacksmith_panel and _smith_pair_fits()
 	for candidate: PanelContainer in _all_panels():
-		var shown: bool = candidate == panel or (paired and candidate == _inventory_panel)
+		var shown: bool = candidate == panel
 		var opening: bool = shown and not candidate.visible
 		candidate.visible = shown
 		if shown:
@@ -2682,11 +2656,12 @@ func _set_bar_color(bar: ProgressBar, color: Color) -> void:
 
 
 ## Desenvolvimento ([DevScreenshot] `--dev-open=`): abre a janela [param panel_name] (menu, inventario, config,
-## teclas, mapa, tickets, tickets-novo, tickets-todos — os três últimos só no celular ou com `--touch`) para conferir num print sem clicar.
+## teclas, mapa, amigos, proximos, ferreiro, tickets, tickets-novo, tickets-todos — os três últimos só no celular ou com `--touch`) para conferir num print sem clicar.
 func dev_open(panel_name: String) -> void:
 	var panels: Dictionary[String, PanelContainer] = {
 		"menu": _menu_panel, "inventario": _inventory_panel, "config": _settings_panel,
 		"teclas": _key_bindings_panel, "mapa": _map_panel, "amigos": _friends_panel, "proximos": _nearby_panel,
+		"ferreiro": _blacksmith_panel,
 	}
 	if _tickets_panel != null:
 		panels["tickets"] = _tickets_panel

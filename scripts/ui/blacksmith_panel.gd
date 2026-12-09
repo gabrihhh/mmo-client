@@ -36,6 +36,8 @@ extends PanelContainer
 ## e a lista de itens.
 ## Pedra de melhoria garantida (Loja premium, [JOGO-27]): com pedras e chance menor que 100%, aparece o botão
 ## "Usar pedra garantida" embaixo do "Melhorar"; ligado, a melhoria não falha e gasta uma pedra (o servidor decide).
+## **PC com espaço** ([method set_side_list], [Hud]): a janela fica larga e a lista "Seus itens" vai para uma coluna à
+## direita (pedido do dono, 2026-12-09: antes o Inventário inteiro abria junto ao lado do Ferreiro).
 
 ## Apertou "Melhorar": item [param uid] com o atributo [param attribute]; [param guaranteed] = usar a pedra garantida.
 signal upgrade_requested(uid: String, attribute: String, guaranteed: bool)
@@ -115,6 +117,11 @@ var _furnace_view: CraftView = null
 var _recipes: Array[CraftRecipe] = []
 var _selected_row: HBoxContainer = null
 var _pick_scroll: ScrollContainer = null
+## Corpo em duas colunas: [member _main] (item escolhido, abas) e [member _side] (a lista, só no modo lado do PC).
+var _main: VBoxContainer = null
+var _side: VBoxContainer = null
+## true = lista "Seus itens" na coluna da direita ([method set_side_list]).
+var _side_list: bool = false
 var _pending_inventory: InventoryState = null
 var _pending_message: String = ""
 var _pending_color: Color = Color.WHITE
@@ -167,6 +174,23 @@ func _ready() -> void:
 		_tab_bar.add_tab(mode, _tab_title(mode))
 	_tab_bar.tab_selected.connect(_set_mode)
 	column.add_child(_tab_bar)
+
+	var body: HBoxContainer = HBoxContainer.new()
+	body.add_theme_constant_override("separation", 24)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(body)
+	_main = VBoxContainer.new()
+	_main.add_theme_constant_override("separation", 12)
+	_main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(_main)
+	_side = VBoxContainer.new()
+	_side.add_theme_constant_override("separation", 12)
+	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side.visible = false
+	body.add_child(_side)
+	# Daqui até a lista, tudo vai na coluna principal (o Voltar volta para a de fora, embaixo das duas).
+	var outer: VBoxContainer = column
+	column = _main
 
 	var selected: HBoxContainer = HBoxContainer.new()
 	selected.add_theme_constant_override("separation", 16)
@@ -270,12 +294,42 @@ func _ready() -> void:
 	var back: Button = PixelMenuPanel.make_button("Voltar")
 	back.custom_minimum_size = Vector2(0.0, 88.0)
 	back.pressed.connect(close_pressed.emit)
-	column.add_child(back)
+	outer.add_child(back)
+	_side.resized.connect(_fit_pick_columns)
 	# Forja por cima de tudo (último filho: o PanelContainer a estica sobre o conteúdo).
 	_forge = UpgradeForge.new()
 	_forge.finished.connect(_on_forge_finished)
 	add_child(_forge)
 	_set_mode("upgrade")
+
+
+## PC ([Hud]): [param enabled] = a lista "Seus itens" vai para a coluna da direita (janela larga); false = embaixo,
+## como no celular.
+func set_side_list(enabled: bool) -> void:
+	if enabled == _side_list or not is_node_ready():
+		return
+	_side_list = enabled
+	var target: VBoxContainer = _side if enabled else _main
+	for node: Control in [_pick_label, _pick_scroll]:
+		node.reparent(target, false)
+	_side.visible = enabled and _mode != "furnace"
+	if not enabled:
+		_pick_grid.columns = 5
+	_fit_pick_columns()
+	_refresh_selected()
+
+
+## true se a lista está na coluna da direita.
+func is_side_list() -> bool:
+	return _side_list
+
+
+## Modo lado: quantos quadros cabem na largura da coluna da direita (no celular a grade fica com 5).
+func _fit_pick_columns() -> void:
+	if not _side_list or _side.size.x <= 0.0:
+		return
+	var gap: float = float(_pick_grid.get_theme_constant("h_separation"))
+	_pick_grid.columns = maxi(1, floori((_side.size.x + gap) / (PICK_SLOT_PX + gap)))
 
 
 ## Inventário novo (troca, melhoria): refaz a lista e mantém o item escolhido, se ainda existir.
@@ -448,7 +502,7 @@ func _refresh_selected() -> void:
 		_selected_uid = ""
 		_selected_worn_slot = ""
 		_selected_name.text = "Escolha um item"
-		_selected_attrs.text = "Toque num item da lista embaixo."
+		_selected_attrs.text = "Toque num item da lista ao lado." if _side_list else "Toque num item da lista embaixo."
 		_refresh_button()
 		_refresh_shop()
 		return
@@ -591,6 +645,7 @@ func _set_mode(mode: String) -> void:
 	_selected_row.visible = not furnace
 	_pick_label.visible = not furnace
 	_pick_scroll.visible = not furnace
+	_side.visible = _side_list and not furnace
 	if mode == "shop" and _offers.is_empty():
 		shop_open_requested.emit()
 	_set_shop_buy(_shop_buy)
