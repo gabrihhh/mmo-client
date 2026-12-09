@@ -81,7 +81,8 @@ extends RefCounted
 ## [code]exits[/code] no welcome (arcos e portões: passar andando, [ZoneExit]), o erro [constant ERR_EXIT_BLOCKED],
 ## NPC com [code]service: "colosseum"[/code] (estande do Coliseu) e [constant MSG_GATHER_NODES] (sai o
 ## [code]gatherHidden[/code] do welcome).
-const VERSION: int = 51
+## v52: corpos de monstro novos no body do NPC (BODY_PEASANT_ZOMBIE ... BODY_ROYAL_GUARD, um por mapa, [JOGO-35]).
+const VERSION: int = 52
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -111,8 +112,25 @@ const MSG_CHOOSE_BODY: String = "choose_body"
 ## Corpos de personagem. ATENÇÃO: espelho de BODY_TYPES em mmo-server/src/net/protocol.ts.
 const BODY_MALE: String = "male"
 const BODY_FEMALE: String = "female"
-## Corpo de monstro (só NPC; nenhum jogador escolhe). ATENÇÃO: NPC_BODY_TYPES em mmo-server/src/net/protocol.ts.
+## Corpos de monstro (só NPC; nenhum jogador escolhe): o zumbi ([JOGO-13]) e um por mapa da grade ([JOGO-35], v52).
+## ATENÇÃO: MONSTER_BODY_TYPES em mmo-server/src/net/protocol.ts.
 const BODY_ZOMBIE: String = "zombie"
+## Zumbi camponês (Campina dos Novatos).
+const BODY_PEASANT_ZOMBIE: String = "peasant_zombie"
+## Esqueleto (Bosque dos Gemidos).
+const BODY_SKELETON: String = "skeleton"
+## Fantasma (Vala dos Esquecidos).
+const BODY_GHOST: String = "ghost"
+## Zumbi do pântano (Charco Podre).
+const BODY_SWAMP_ZOMBIE: String = "swamp_zombie"
+## Golem de pedra (Ruínas Caídas).
+const BODY_STONE_GOLEM: String = "stone_golem"
+## Coveiro morto-vivo (Cemitério Antigo).
+const BODY_GRAVEDIGGER: String = "gravedigger"
+## Cavaleiro sangrento (Forte Sangrento).
+const BODY_BLOOD_KNIGHT: String = "blood_knight"
+## Guarda real zumbi (Trono do Rei Zumbi).
+const BODY_ROYAL_GUARD: String = "royal_guard"
 ## Intenção de movimento de UM tick (o servidor simula; o cliente não manda posição).
 ## data: { seq: int crescente, x, z: direção no mundo, comprimento até 1 }. Ver mmo-docs [INFRA-09].
 const MSG_INPUT: String = "input"
