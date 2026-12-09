@@ -286,6 +286,8 @@ func _test_ui_layout() -> bool:
 			# Espera a entrada da janela (cresce até o tamanho final, [UiFx.pop_in]).
 			await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
 			_check_ui_controls(hud, ui_size, _panel_label(panel))
+			if panel == hud._blacksmith_panel:
+				_check_smith_pair(hud, ui_size)
 			if InputActions.is_desktop() and is_equal_approx(panel.anchor_top, 0.5):
 				# PC: janela centrada na escala certa já na 1ª abertura (antes media a altura de escondida e abria
 				# minúscula: Amigos e Jogadores Próximos, 2026-12-08).
@@ -303,6 +305,19 @@ func _test_ui_layout() -> bool:
 			_check_desktop_hud(hud, ui_size)
 		viewport.free()
 	return true
+
+
+## PC com espaço: o Ferreiro abre com o Inventário ao lado, sem um cobrir o outro e os dois dentro da tela ([JOGO-16],
+## 2026-12-09). Sem espaço (celular, tela estreita): só o Ferreiro.
+func _check_smith_pair(hud: Hud, ui_size: Vector2i) -> void:
+	var paired: bool = hud._smith_pair_fits()
+	_check(hud._inventory_panel.visible == paired, "Inventário ao lado do Ferreiro só no PC com espaço (%s)" % ui_size)
+	if not paired:
+		return
+	var smith: Rect2 = hud._blacksmith_panel.get_global_rect()
+	var bag: Rect2 = hud._inventory_panel.get_global_rect()
+	_check(smith.end.x <= bag.position.x + 0.5, "Ferreiro à esquerda do Inventário, sem sobrepor (%s; %s / %s)" % [ui_size, smith, bag])
+	_check(smith.position.x >= -0.5 and bag.end.x <= ui_size.x + 0.5, "Ferreiro e Inventário dentro da tela (%s; %s / %s)" % [ui_size, smith, bag])
 
 
 ## Aviso longo (2 linhas, ex.: "PvP liberado") fica uma pílula baixa no topo: antes virava um arco da tela inteira

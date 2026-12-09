@@ -295,7 +295,8 @@ func _apply_pending(state: Movement.State, input: PendingInput, step_seconds: fl
 ## Investida/Disparada com predição ([JOGO-07]): o comando entra na MESMA sequência dos passos e vai ao servidor
 ## com o seq, que processa na mesma ordem. O comando em si não move: a Investida anda nos próximos
 ## [method AbilityView.dash_steps] passos (um trecho por passo); a Disparada acelera os próximos passos. Se o
-## servidor recusar (recarga, mana), a reconciliação desfaz. [param dir_x]/[param dir_z] = direção da Investida.
+## servidor recusar (recarga, mana), a reconciliação desfaz. [param dir_x]/[param dir_z] = direção da Investida; no
+## Teleporte (mira de área, [JOGO-07]) é o vetor até o ponto: anda o comprimento dele, até o alcance (igual ao servidor).
 ## Devolve false se morto.
 func cast_movement(ability: AbilityView, dir_x: float, dir_z: float) -> bool:
 	var network: Network = Network.instance
@@ -313,8 +314,12 @@ func cast_movement(ability: AbilityView, dir_x: float, dir_z: float) -> bool:
 		command.x = dir_x
 		command.z = dir_z
 		var steps: int = ability.dash_steps(network.tick_rate)
+		# ATENÇÃO: mesma conta em mmo-server/src/zones/Zone.ts (startAbility, movimento com mira "area").
+		var distance: float = ability.dash_distance
+		if ability.aim_type == AbilityView.AimType.AREA:
+			distance = minf(length, ability.range_m) if length > 1e-6 else ability.range_m
 		_dash_dir = Vector2(dx, dz)
-		_dash_step_distance = ability.dash_distance / steps
+		_dash_step_distance = distance / steps
 		_dash_steps_left = steps
 	if ability.speed_multiplier > 0.0:
 		_boost_multiplier = ability.speed_multiplier

@@ -27,16 +27,16 @@ Este item não tem ataque simples (só a arma tem); pasta reservada.
 
 ### Habilidade 1: Teleporte — pasta `animation-skill-1/`
 
-- `blink` · mira direção (linha). Some e reaparece alguns metros à frente.
-- Números: **Avança 7 m** em 0,1 s · alcance 7 m · meia-largura 0,6 m · lançamento **instantâneo** · recarga **10 s** · mana **15**.
-- Como funciona: Arraste para escolher a direção e solte (toque = para a frente/para o alvo): leva você 7 m na direção, percorrendo o caminho em 0,1 s. Começa na hora.
-- Ao segurar (prévia): faixa dourada translúcida saindo do personagem na direção do dedo: 7 m de comprimento × 1,2 m de largura.
+- `blink` · mira área (ponto). Some e reaparece no ponto escolhido.
+- Números: **até 14 m** (o ponto escolhido) em 0,1 s · lançamento **instantâneo** · recarga **30 s** · mana **15**.
+- Como funciona: Arraste até o ponto e solte (no PC: onde o mouse aponta); leva você até lá, até 14 m. Começa na hora.
+- Ao segurar (prévia): círculo no chão no ponto escolhido.
 - Os outros veem: só a animação. Animação: `dash` (Meshy; genérica, também em 3 outras).
 - Desenho da carta: ✅ `assets/icons/abilities/blink.png`.
 - **Tempo da animação (Blender, 30 fps):**
   - **Instantânea:** o efeito acontece no toque (quadro 0); a animação acompanha o efeito, sem preparação.
-  - O deslocamento dura **0,1 s = quadro 3** (7 m): o movimento do corpo deve caber nisso (o jogo move o personagem; a animação fica no lugar).
-  - Recarga 10 s (não repete em seguida): depois do efeito, uma volta curta ao repouso (~0,3–0,6 s) basta.
+  - O deslocamento dura **0,1 s = quadro 3** (até 14 m): o movimento do corpo deve caber nisso (o jogo move o personagem; a animação fica no lugar).
+  - Recarga 30 s (não repete em seguida): depois do efeito, uma volta curta ao repouso (~0,3–0,6 s) basta.
   - Hoje usa a genérica `dash`: dura 1,8 s (quadro 54), sem momento de golpe (toca na velocidade normal).
   - Toca sempre na velocidade normal (×1): a duração é livre, mas curta (o personagem já pode agir).
 

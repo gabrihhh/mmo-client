@@ -161,11 +161,14 @@ func stats() -> Array[Array]:
 		out.append(["Provoca os monstros em volta · dura %s s" % number(taunt_seconds), StatKind.OTHER])
 	if speed_multiplier > 0.0:
 		out.append(["Velocidade +%s%% · dura %s s" % [number((speed_multiplier - 1.0) * 100.0), number(speed_seconds)], StatKind.OTHER])
-	if dash_distance > 0.0:
+	if dash_distance > 0.0 and aim_type == AimType.AREA:
+		# Teleporte até o ponto escolhido ([JOGO-07]): a distância é a do ponto, até o alcance.
+		out.append(["Teleporta até %s m (no ponto escolhido)" % number(range_m), StatKind.OTHER])
+	elif dash_distance > 0.0:
 		out.append(["Avança %s m em %s s" % [number(dash_distance), number(dash_seconds)], StatKind.OTHER])
 	elif range_m > 0.0:
 		out.append(["Alcance %s m" % number(range_m), StatKind.OTHER])
-	if radius_m > 0.0 and (aim_type == AimType.AREA or aim_type == AimType.AREA_SELF):
+	if radius_m > 0.0 and not is_movement() and (aim_type == AimType.AREA or aim_type == AimType.AREA_SELF):
 		out.append(["Raio %s m" % number(radius_m), StatKind.OTHER])
 	if projectile_speed > 0.0:
 		out.append(["Projétil %s m/s (dá para desviar)" % number(projectile_speed), StatKind.OTHER])

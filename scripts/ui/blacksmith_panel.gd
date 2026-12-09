@@ -19,6 +19,10 @@ extends PanelContainer
 ## └───────────────────────────────┘
 ## ```
 ## Preço e chance vêm prontos do servidor (no inventário); o servidor confere tudo e sorteia ([JOGO-16]).
+## Tocar no quadro do item escolhido **tira ele de lá** (volta a "Escolha um item"). Item escolhido que estava vestido
+## **segue o slot**: trocou o item vestido (no Inventário), a tela passa a mostrar o novo (2026-12-09, pedido do dono:
+## antes continuava a descrição do que estava vestido). Item da mochila mostra a **comparação** com o vestido do mesmo
+## slot, atributo por atributo.
 ##
 ## Duas abas no topo: **Melhorar** (moedas, sobe 1 nível com chance) e **Fundir** ([JOGO-20]): escolhido o item, a lista
 ## mostra só os itens IGUAIS da mochila; tocar num deles mostra antes até onde o escolhido vai ("+9 → +10 · 37%");
@@ -66,6 +70,8 @@ var _gold: int = 0
 ## Item e atributo escolhidos (uid vazio = nenhum).
 var _selected_uid: String = ""
 var _selected_attribute: String = ""
+## Slot em que o item escolhido estava vestido ("" = estava na mochila): a escolha segue o slot quando o vestido troca.
+var _selected_worn_slot: String = ""
 ## Esperando a resposta de uma tentativa (o botão fica desligado).
 var _waiting: bool = false
 ## Pedras de melhoria garantida da conta ([JOGO-27]) e se a próxima melhoria usa uma.
@@ -166,7 +172,10 @@ func _ready() -> void:
 	selected.add_theme_constant_override("separation", 16)
 	_selected_slot = ItemSlot.new()
 	_selected_slot.custom_minimum_size = Vector2(SELECTED_SLOT_PX, SELECTED_SLOT_PX)
-	_selected_slot.disabled = true
+	# Tocar no item escolhido tira ele do quadro (pedido do dono, 2026-12-09).
+	_selected_slot.pressed.connect(func() -> void:
+		if not _waiting:
+			_select(""))
 	selected.add_child(_selected_slot)
 	var texts: VBoxContainer = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -182,7 +191,7 @@ func _ready() -> void:
 	_upgrade_section = VBoxContainer.new()
 	_upgrade_section.add_theme_constant_override("separation", 12)
 	column.add_child(_upgrade_section)
-	_upgrade_section.add_child(_label("Escolha o que melhorar (novo = +1, reforçar = +2):", 20, Color(1, 1, 1, 0.6)))
+	_upgrade_section.add_child(_label("Escolha o atributo que a melhoria vai dar: atributo novo ganha 1 ponto; um que o item já tem ganha 2.", 20, Color(1, 1, 1, 0.6)))
 	_attribute_box = GridContainer.new()
 	_attribute_box.columns = 2
 	_attribute_box.add_theme_constant_override("h_separation", 8)
@@ -277,9 +286,28 @@ func show_inventory(inventory: InventoryState) -> void:
 		return
 	_inventory = inventory
 	_waiting = false
+	_follow_worn_slot()
 	if is_node_ready():
 		_refresh()
 		_furnace_view.show_inventory(inventory)
+
+
+## O item escolhido estava vestido e outro foi vestido no lugar: a escolha passa para o novo (só tirou: continua nele).
+func _follow_worn_slot() -> void:
+	if _inventory == null or _selected_worn_slot.is_empty() or _in_shop_buy():
+		return
+	var worn: InventoryState.Item = _inventory.item_in(_selected_worn_slot)
+	# Só tirou (slot vazio): continua no mesmo item, agora na mochila.
+	if worn != null and worn.uid != _selected_uid:
+		_select_quietly(worn.uid)
+
+
+## Troca a escolha sem redesenhar (quem chama redesenha).
+func _select_quietly(uid: String) -> void:
+	_sell_confirm_uid = ""
+	_selected_attribute = ""
+	_material_uid = ""
+	_selected_uid = uid
 
 
 ## Moedas do personagem (atualiza o botão: faltando moedas ele desliga).
@@ -353,6 +381,7 @@ func _apply_pending() -> void:
 	if _pending_inventory != null:
 		_inventory = _pending_inventory
 		_pending_inventory = null
+		_follow_worn_slot()
 		_refresh()
 
 
@@ -417,24 +446,23 @@ func _refresh_selected() -> void:
 	_selected_slot.show_item(item)
 	if item == null:
 		_selected_uid = ""
+		_selected_worn_slot = ""
 		_selected_name.text = "Escolha um item"
 		_selected_attrs.text = "Toque num item da lista embaixo."
 		_refresh_button()
 		_refresh_shop()
 		return
+	var worn: InventoryState.Item = _inventory.item_in(item.slot) if _inventory != null and not _in_shop_buy() else null
+	_selected_worn_slot = item.slot if worn != null and worn.uid == item.uid else ""
 	_selected_name.text = item.display_name()
-	var parts: Array[String] = []
-	for id: String in ItemAttributes.IDS:
-		if item.attrs.has(id):
-			parts.append("%s %d (%s)" % [ItemAttributes.title(id), item.attrs[id], ItemAttributes.effect_text(id, item.attrs[id])])
-	_selected_attrs.text = "Sem melhorias ainda." if parts.is_empty() else "\n".join(parts)
-	if item.xp_next > 0.0:
-		_selected_attrs.text += "\nExperiência %d / %d rumo ao +%d" % [roundi(item.xp), roundi(item.xp_next), item.level + 1]
+	_selected_attrs.text = _describe(item, worn)
 	_refresh_fuse()
 	for id: String in item.upgrade_attributes:
 		var have: int = item.attrs.get(id, 0)
 		# Duas linhas (nome em cima, ganho embaixo): cabe "Velocidade de ataque" em meia largura.
-		var text: String = ("%s\n%d → %d  (+2)" % [ItemAttributes.title(id), have, have + 2]) if have > 0 else ("%s\nnovo  (+1)" % ItemAttributes.title(id))
+		# Segunda linha: pontos e o efeito antes → depois ("5 → 7 pts · 5% → 7%"); atributo novo ganha 1 ponto.
+		var text: String = ("%s\n%d → %d pts · %s → %s" % [ItemAttributes.title(id), have, have + 2, ItemAttributes.percent_text(id, have), ItemAttributes.percent_text(id, have + 2)]) \
+			if have > 0 else ("%s\nnovo: 1 pt · %s" % [ItemAttributes.title(id), ItemAttributes.percent_text(id, 1)])
 		var button: Button = PixelMenuPanel.make_button(text)
 		button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_GRID_BUTTON_PX)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -449,6 +477,39 @@ func _refresh_selected() -> void:
 		_attribute_box.add_child(button)
 	_refresh_button()
 	_refresh_shop()
+
+
+## Texto do item escolhido: o que cada atributo faz (vale enquanto vestido), a experiência para fundir e, se for da
+## mochila, a comparação com o vestido do mesmo slot ([param worn]; null = nada vestido ou é o próprio).
+func _describe(item: InventoryState.Item, worn: InventoryState.Item) -> String:
+	var lines: Array[String] = []
+	for id: String in ItemAttributes.IDS:
+		if item.attrs.has(id):
+			lines.append("• %s %d: %s" % [ItemAttributes.title(id), item.attrs[id], ItemAttributes.effect_text(id, item.attrs[id])])
+	if lines.is_empty():
+		lines.append("Sem atributos ainda: cada melhoria dá um.")
+	else:
+		lines.push_front("Atributos (valem enquanto vestido):")
+	if item.xp_next > 0.0:
+		lines.append("Experiência %d / %d para o +%d (sobe fundindo itens iguais)" % [roundi(item.xp), roundi(item.xp_next), item.level + 1])
+	var compare: InventoryState.Item = worn if worn != null and worn.uid != item.uid else null
+	if compare == null and _inventory != null and not _in_shop_buy():
+		var in_slot: InventoryState.Item = _inventory.item_in(item.slot)
+		compare = in_slot if in_slot != null and in_slot.uid != item.uid else null
+	if compare != null:
+		lines.append("Comparado ao vestido (%s):" % compare.display_name())
+		var any: bool = false
+		for id: String in ItemAttributes.IDS:
+			var mine: int = item.attrs.get(id, 0)
+			var theirs: int = compare.attrs.get(id, 0)
+			if mine == 0 and theirs == 0:
+				continue
+			any = true
+			var diff: int = mine - theirs
+			lines.append("• %s %d vs %d (%s)" % [ItemAttributes.title(id), mine, theirs, ("+%d" % diff) if diff > 0 else (str(diff) if diff < 0 else "igual")])
+		if not any:
+			lines.append("• nenhum dos dois tem atributos")
+	return "\n".join(lines)
 
 
 func _choose_attribute(id: String) -> void:
@@ -474,12 +535,14 @@ func _refresh_button() -> void:
 	var chance: String = "%d%%" % roundi(item.upgrade_chance * 100.0) if item.upgrade_chance >= 0.01 else "1%"
 	if _use_stone:
 		chance = "100%"
-	_upgrade_button.text = "Melhorar para +%d · %s moedas · %s" % [item.level + 1, InventoryView.format_gold(item.upgrade_cost), chance]
+	_upgrade_button.text = "Melhorar para +%d · %s moedas · %s de chance" % [item.level + 1, InventoryView.format_gold(item.upgrade_cost), chance]
 	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost
 	if not _waiting and _selected_attribute.is_empty() and _result_label.text.is_empty():
 		_show_message("Escolha um atributo acima.", Color(1, 1, 1, 0.55))
 	elif not _waiting and _gold < item.upgrade_cost and _result_label.text.is_empty():
 		_show_message("Moedas insuficientes.", FAIL_COLOR)
+	elif not _waiting and not _use_stone and item.upgrade_chance < 1.0 and _result_label.text.is_empty():
+		_show_message("Se falhar: perde as moedas e o item continua +%d." % item.level, Color(1, 1, 1, 0.55))
 
 
 func _on_upgrade_pressed() -> void:
@@ -683,20 +746,20 @@ func _refresh_fuse() -> void:
 	_fuse_button.disabled = true
 	_fuse_button.text = "Fundir"
 	if item == null:
-		_fuse_hint.text = "Escolha o item que vai subir (lista de baixo)."
+		_fuse_hint.text = "Fundir: o item escolhido ganha a experiência de um item IGUAL da mochila, que some. Não custa moedas e nunca falha.\nEscolha o item que vai subir (lista de baixo)."
 		return
 	if materials.is_empty():
-		_fuse_hint.text = "Nenhum %s igual na mochila para fundir." % item.name
+		_fuse_hint.text = "Nenhum %s igual na mochila. Só dá para fundir itens iguais (mesmo nome); eles caem dos baús." % item.name
 		return
 	var material: InventoryState.Item = _find(_material_uid)
 	if material == null:
-		_fuse_hint.text = "Escolha o item igual que vai ser sacrificado:"
+		_fuse_hint.text = "Escolha qual item igual vai ser sacrificado (ele some e passa a experiência):"
 		return
 	var after: Array[float] = preview_fusion(item, material.fusion_xp)
 	var level_after: int = int(after[0])
 	var percent: int = roundi(after[1] / float(level_xp(level_after)) * 100.0)
-	_fuse_hint.text = "%s some · +%d de experiência
-%s +%d → +%d · %d%% do caminho para o +%d" % [
+	_fuse_hint.text = "%s some e dá +%d de experiência.
+%s: +%d → +%d · %d%% do caminho para o +%d" % [
 		material.display_name(), roundi(material.fusion_xp), item.name, item.level, level_after, percent, level_after + 1]
 	_fuse_button.text = "Fundir (%s some)" % material.display_name()
 	_fuse_button.disabled = _waiting

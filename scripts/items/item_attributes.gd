@@ -63,6 +63,11 @@ static func effect_text(id: String, points: int) -> String:
 			return "+%s de %s" % [percent, title(id).to_lower()]
 
 
+## Só a porcentagem do efeito de [param points] pontos em [param id] ("+5%", "4,8%"), para os botões do ferreiro.
+static func percent_text(id: String, points: int) -> String:
+	return _percent(effect(id, points))
+
+
 ## 0,0475 → "4,8%" (1 casa, sem ",0").
 static func _percent(fraction: float) -> String:
 	var value: float = snappedf(fraction * 100.0, 0.1)
