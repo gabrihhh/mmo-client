@@ -49,13 +49,21 @@ const ANIMATIONS: Dictionary[String, String] = {
 	"grace": "buff",
 	"aegis": "cast_up",
 	"light_steps": "buff",
-	# Monstros ([JOGO-18], MONSTER_ABILITIES no servidor): zumbi bate com a mão / cospe; chefe murro e pisão.
+	# Monstros ([JOGO-18], MONSTER_ABILITIES no servidor): zumbi bate com a mão / cospe; chefe murro e o golpe
+	# especial de cada um ([JOGO-36]).
 	"zombie_punch": "attack_punch",
 	"zombie_bash": "heavy_strike",
 	"zombie_spit": "cast_forward",
 	"acid_glob": "cast_forward",
 	"boss_smash": "attack_punch",
-	"boss_stomp": "heavy_strike",
+	"farmer_hoe": "heavy_strike",
+	"bone_rain": "cast_up",
+	"wail_scream": "cast_up",
+	"slime_wave": "cast_forward",
+	"boulder_throw": "cast_forward",
+	"shovel_spin": "spin",
+	"blood_thrust": "heavy_strike",
+	"king_wrath": "heavy_strike",
 }
 ## Cor dos efeitos (projétil, aviso no chão).
 const COLORS: Dictionary[String, Color] = {
@@ -90,7 +98,14 @@ const COLORS: Dictionary[String, Color] = {
 	"zombie_spit": Color(0.55, 0.85, 0.2),
 	"acid_glob": Color(0.5, 0.95, 0.2),
 	"boss_smash": Color(0.8, 0.5, 1.0),
-	"boss_stomp": Color(0.75, 0.35, 1.0),
+	"farmer_hoe": Color(0.85, 0.65, 0.3),
+	"bone_rain": Color(0.95, 0.92, 0.8),
+	"wail_scream": Color(0.6, 0.85, 1.0),
+	"slime_wave": Color(0.45, 0.8, 0.25),
+	"boulder_throw": Color(0.7, 0.62, 0.5),
+	"shovel_spin": Color(0.75, 0.6, 0.45),
+	"blood_thrust": Color(0.95, 0.15, 0.15),
+	"king_wrath": Color(1.0, 0.8, 0.2),
 }
 const DEFAULT_COLOR: Color = Color(1.0, 0.85, 0.5)
 ## Ataque simples do jogador ([JOGO-05]): sai na hora, então a animação toca rápida para o momento do golpe cair a
@@ -108,7 +123,11 @@ const SLASH_REACH: Dictionary[String, float] = {
 	"zombie_punch": 1.2,
 	"zombie_bash": 3.2,
 	"boss_smash": 2.2,
-	"boss_stomp": -5.0,
+	"farmer_hoe": 6.0,
+	"wail_scream": -6.5,
+	"shovel_spin": 4.0,
+	"blood_thrust": 9.0,
+	"king_wrath": -7.0,
 }
 ## Magias que acendem um brilho na mão durante o lançamento (mostra aos outros que vem coisa aí).
 const CAST_GLOW: Array[String] = [
