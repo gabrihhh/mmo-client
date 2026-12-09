@@ -55,6 +55,15 @@ signal market_page_received(listings: Array[MarketListing], total: int, page: in
 signal market_mine_received(listings: Array[MarketListing], max_listings: int)
 signal market_result(action: String, item_name: String, price: int, gold: int)
 signal market_sold(item_name: String, price: int, buyer_name: String)
+## Tickets ([SOC-10]): chegou a lista dos meus ([param open] ocupando vaga de [param max_open]).
+signal tickets_received(tickets: Array[TicketInfo], open: int, max_open: int)
+## Chegou a lista de todos os tickets (só equipe: moderador/admin).
+signal staff_tickets_received(tickets: Array[TicketInfo])
+## Ticket aberto ([param action] "create"), marcado em andamento ("progress") ou fechado ("close").
+signal ticket_result(action: String, title: String)
+## A equipe respondeu um ticket meu: o título fica em [member pending_ticket_answers] até alguém mostrar o aviso (pode
+## chegar logo depois do auth_ok, antes de a HUD existir).
+signal ticket_answered(title: String)
 ## Sua mensagem do chat foi recusada: [param reason] ("spam", "cooldown"…) e [param seconds] de espera.
 signal chat_refused(channel: String, reason: String, seconds: int)
 ## Compra ([param action] "buy") ou venda ("sell") feita na Loja do Ferreiro, por [param gold] moedas.
@@ -204,6 +213,11 @@ var username: String = ""
 ## Corpo do personagem desta conta ([constant Protocol.BODY_MALE]/[constant Protocol.BODY_FEMALE]); vazio = ainda não
 ## escolheu (ou não autenticou).
 var body: String = ""
+## Da equipe dos tickets (moderador ou admin, veio no auth_ok; [SOC-10]): Menu → Tickets ganha a aba "Todos".
+var is_staff: bool = false
+## Títulos dos meus tickets respondidos que ainda não viraram aviso na tela ([signal ticket_answered]). Quem mostra
+## o aviso esvazia.
+var pending_ticket_answers: Array[String] = []
 ## Última mensagem de erro/desconexão, em português, para a tela de login mostrar. Vazio = nenhuma.
 var last_error: String = ""
 ## Parâmetros da simulação recebidos no welcome (o servidor manda; o cliente não decide).
@@ -909,6 +923,39 @@ func send_market_cancel(listing_id: String) -> void:
 		_send(Protocol.MSG_MARKET_CANCEL, {"listingId": listing_id})
 
 
+## Tickets ([SOC-10]): abre um ticket ([param kind] = [constant TicketInfo.KIND_BUG]/[constant TicketInfo.KIND_IDEA]).
+## Vai junto o aparelho (modelo e versão do sistema), só para ajudar a achar o bug; mapa, posição e versão do jogo o
+## servidor anota sozinho.
+func send_ticket_create(kind: String, title: String, text: String) -> void:
+	if _authenticated:
+		var device: String = "%s (%s %s)" % [OS.get_model_name(), OS.get_name(), OS.get_version()]
+		_send(Protocol.MSG_TICKET_CREATE, {"kind": kind, "title": title, "text": text, "device": device.left(120)})
+
+
+## Pede os meus tickets. Resposta: [signal tickets_received].
+func send_ticket_list() -> void:
+	if _authenticated:
+		_send(Protocol.MSG_TICKET_LIST, {})
+
+
+## Pede todos os tickets (só equipe). Resposta: [signal staff_tickets_received].
+func send_ticket_staff_list() -> void:
+	if _authenticated:
+		_send(Protocol.MSG_TICKET_STAFF_LIST, {})
+
+
+## Equipe: marca o ticket [param ticket_id] "Em andamento".
+func send_ticket_progress(ticket_id: String) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_TICKET_PROGRESS, {"ticketId": ticket_id})
+
+
+## Equipe: fecha o ticket [param ticket_id] com a resposta final [param reply].
+func send_ticket_close(ticket_id: String, reply: String) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_TICKET_CLOSE, {"ticketId": ticket_id, "reply": reply})
+
+
 ## Chat ([SOC-09]): manda [param text] no [param channel] ("zone", "group", "guild", "private", "global"); no privado,
 ## [param to] = nome de quem recebe. Resposta: [signal chat_received] (a sua de volta) ou [signal chat_refused].
 func send_chat(channel: String, text: String, to: String = "") -> void:
@@ -1124,6 +1171,7 @@ func _handle_message(text: String) -> void:
 			if not token.is_empty():
 				AccountStorage.save_session_token(token)
 			body = Protocol.read_string(data, "body")
+			is_staff = data.get("staff", false) == true
 			_apply_social_settings(Protocol.read_dict(data, "social"))
 			should_reconnect = false
 			authenticated.emit(username)
@@ -1226,6 +1274,16 @@ func _handle_message(text: String) -> void:
 			market_result.emit(Protocol.read_string(data, "action"), Protocol.read_string(data, "itemName"), Protocol.read_int(data, "price"), Protocol.read_int(data, "gold"))
 		Protocol.MSG_MARKET_SOLD:
 			market_sold.emit(Protocol.read_string(data, "itemName"), Protocol.read_int(data, "price"), Protocol.read_string(data, "buyerName"))
+		Protocol.MSG_TICKET_LIST:
+			tickets_received.emit(TicketInfo.list_from(data), Protocol.read_int(data, "open"), Protocol.read_int(data, "maxOpen", 3))
+		Protocol.MSG_TICKET_STAFF_LIST:
+			staff_tickets_received.emit(TicketInfo.list_from(data))
+		Protocol.MSG_TICKET_RESULT:
+			ticket_result.emit(Protocol.read_string(data, "action"), Protocol.read_string(data, "title"))
+		Protocol.MSG_TICKET_ANSWERED:
+			var answered_title: String = Protocol.read_string(data, "title")
+			pending_ticket_answers.append(answered_title)
+			ticket_answered.emit(answered_title)
 		Protocol.MSG_CHAT:
 			chat_received.emit(ChatMessage.from_dict(data))
 		Protocol.MSG_CHAT_REFUSED:
@@ -1565,6 +1623,7 @@ func _on_closed() -> void:
 	player_id = ""
 	username = ""
 	body = ""
+	is_staff = false
 	inventory = null
 	group = null
 	_group_far.clear()

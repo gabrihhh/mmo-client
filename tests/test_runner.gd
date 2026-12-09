@@ -30,6 +30,7 @@ const TESTS: PackedStringArray = [
 	"_test_movement_parity",
 	"_test_combat_feel",
 	"_test_key_bindings",
+	"_test_tickets_panel",
 ]
 
 ## Conferências que deram certo / errado (um teste faz várias).
@@ -376,6 +377,54 @@ func _test_key_bindings() -> bool:
 			LocalSettings.set_bound_key(action, saved[action])
 	KeyBindings.apply()
 	return true
+
+
+## Menu → Tickets ([SOC-10]): monta o painel com tickets falsos e abre as fichas (equipe com ticket aberto → "Marcar em
+## andamento" e "Responder e fechar"; jogador com ticket respondido → a resposta; limite de 3 → "Novo ticket" desligado).
+## A ficha só aparece ao tocar num item: sem este teste, um erro nela só apareceria no aparelho.
+func _test_tickets_panel() -> bool:
+	var panel: TicketsPanel = TicketsPanel.new()
+	var open: TicketInfo = TicketInfo.from_dict({"id": "a", "kind": "bug", "status": "open", "title": "Preso na pedra",
+		"text": "Linha 1\nLinha 2", "createdAt": 1765300000000.0, "playerName": "Ana", "device": "Moto G (Android 14)",
+		"platform": "android", "pack": 220, "zone": "map_0_40", "x": 12.5, "z": -3.0})
+	var answered: TicketInfo = TicketInfo.from_dict({"id": "b", "kind": "idea", "status": "closed", "title": "Montarias",
+		"text": "Cavalos", "createdAt": 1765300000000.0, "closedAt": 1765390000000.0, "reply": "Anotado!", "staffName": "patara"})
+	_check(answered.kind == TicketInfo.KIND_IDEA and answered.status_text() == "Respondido", "ticket lido do servidor")
+	panel.set_staff(true)
+	panel.show_all([open, answered] as Array[TicketInfo])
+	panel._open_detail(open, true)
+	var texts: PackedStringArray = _visible_texts(panel._detail_box)
+	_check(texts.has("Marcar em andamento") and texts.has("Responder e fechar"), "ficha da equipe: botões de atender")
+	_check(", ".join(texts).contains("Moto G (Android 14)"), "ficha da equipe: aparelho do jogador")
+	panel.show_mine([open, open, answered] as Array[TicketInfo], 3, 3)
+	_check(panel._new_button.disabled, "3 abertos: \"Novo ticket\" desligado")
+	panel._open_detail(answered, false)
+	texts = _visible_texts(panel._detail_box)
+	_check(texts.has("Anotado!") and not texts.has("Responder e fechar"), "ficha do jogador: resposta, sem botões da equipe")
+	panel.free()
+	return true
+
+
+## Textos de [Label]/[Button] dentro de [param root] (ignora os que vão ser apagados).
+func _visible_texts(root: Node) -> PackedStringArray:
+	var texts: PackedStringArray = []
+	for node: Node in root.find_children("*", "", true, false):
+		if node.is_queued_for_deletion() or _queued_ancestor(node, root):
+			continue
+		if node is Label:
+			texts.append((node as Label).text)
+		elif node is Button:
+			texts.append((node as Button).text)
+	return texts
+
+
+func _queued_ancestor(node: Node, root: Node) -> bool:
+	var current: Node = node.get_parent()
+	while current != null and current != root:
+		if current.is_queued_for_deletion():
+			return true
+		current = current.get_parent()
+	return false
 
 
 func _action_has_key(action: StringName, key: Key) -> bool:

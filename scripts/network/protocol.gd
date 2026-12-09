@@ -72,7 +72,11 @@ extends RefCounted
 ## [constant MSG_CRAFT_RESULT]; [constant MSG_CONSUMABLE_SET]/[constant MSG_CONSUMABLE_USE] →
 ## [constant MSG_CONSUMABLE_USED]; [code]gatherNodes[/code]/[code]gatherHidden[/code]/[code]recipes[/code] no welcome;
 ## [code]consumables[/code] no inventory.
-const VERSION: int = 48
+## v49: tickets ([SOC-10]): [constant MSG_TICKET_CREATE]/[constant MSG_TICKET_LIST]/[constant MSG_TICKET_STAFF_LIST]/
+## [constant MSG_TICKET_PROGRESS]/[constant MSG_TICKET_CLOSE] → [constant MSG_TICKET_LIST]/
+## [constant MSG_TICKET_STAFF_LIST]/[constant MSG_TICKET_RESULT]/[constant MSG_TICKET_ANSWERED]; [code]staff[/code] no
+## auth_ok.
+const VERSION: int = 49
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -152,6 +156,17 @@ const MSG_MARKET_SELL: String = "market_sell"
 const MSG_MARKET_BUY: String = "market_buy"
 ## Cancelar (ativo) / retirar (vencido) { listingId }: item e taxa voltam.
 const MSG_MARKET_CANCEL: String = "market_cancel"
+## Abre um ticket ([SOC-10]). data: { kind ([constant TicketInfo.KIND_BUG]/[constant TicketInfo.KIND_IDEA]), title,
+## text, device (modelo e Android, só informativo) }. Resposta: [constant MSG_TICKET_RESULT] + [constant MSG_TICKET_LIST].
+const MSG_TICKET_CREATE: String = "ticket_create"
+## Meus tickets (é também o nome da resposta: { tickets, open, maxOpen }). Sem data.
+const MSG_TICKET_LIST: String = "ticket_list"
+## Todos os tickets, só equipe (é também o nome da resposta: { tickets }). Sem data.
+const MSG_TICKET_STAFF_LIST: String = "ticket_staff_list"
+## Equipe marca "Em andamento". data: { ticketId }.
+const MSG_TICKET_PROGRESS: String = "ticket_progress"
+## Equipe fecha com a resposta final. data: { ticketId, reply }.
+const MSG_TICKET_CLOSE: String = "ticket_close"
 ## Tenta melhorar um item no ferreiro (perto dele, com moedas). data: { uid, attribute: id de [ItemAttributes],
 ## guaranteed: bool (pedra garantida da Loja premium, [JOGO-27]) }.
 ## Resposta: [constant MSG_UPGRADE_RESULT] (+ inventário se subiu) ou erro (not_enough_gold, too_far...). [JOGO-16]
@@ -333,6 +348,10 @@ const MSG_MARKET_MINE_LIST: String = "market_mine_list"
 const MSG_MARKET_RESULT: String = "market_result"
 ## Mercado: um item seu vendeu { itemName, price, buyerName }.
 const MSG_MARKET_SOLD: String = "market_sold"
+## Ticket aberto / em andamento / fechado: { action ("create" | "progress" | "close"), title } ([SOC-10]).
+const MSG_TICKET_RESULT: String = "ticket_result"
+## A equipe respondeu um ticket seu (ao vivo ou ao entrar): { ticketId, title }.
+const MSG_TICKET_ANSWERED: String = "ticket_answered"
 ## Sua mensagem não foi enviada: { channel, reason, seconds } ([SOC-09]).
 const MSG_CHAT_REFUSED: String = "chat_refused"
 ## Compra/venda feita: { action: "buy"|"sell", itemId, gold } ([JOGO-23]).

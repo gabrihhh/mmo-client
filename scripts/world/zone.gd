@@ -170,6 +170,19 @@ func _ready() -> void:
 	# Ranking ([SOC-07]): a HUD pede a tabela; a resposta volta para ela.
 	_hud.ranking_requested.connect(Network.instance.send_ranking_request)
 	Network.instance.ranking_received.connect(_hud.show_ranking)
+	# Tickets ([SOC-10]; o painel só existe no celular): a HUD pede/envia; listas e resultados voltam para ela. As
+	# respostas que chegaram antes desta zona existir (logo depois do auth_ok) viram aviso agora.
+	_hud.set_ticket_staff(Network.instance.is_staff)
+	_hud.ticket_list_requested.connect(Network.instance.send_ticket_list)
+	_hud.ticket_staff_list_requested.connect(Network.instance.send_ticket_staff_list)
+	_hud.ticket_create_requested.connect(Network.instance.send_ticket_create)
+	_hud.ticket_progress_requested.connect(Network.instance.send_ticket_progress)
+	_hud.ticket_close_requested.connect(Network.instance.send_ticket_close)
+	Network.instance.tickets_received.connect(_hud.show_my_tickets)
+	Network.instance.staff_tickets_received.connect(_hud.show_staff_tickets)
+	Network.instance.ticket_result.connect(_hud.on_ticket_result)
+	Network.instance.ticket_answered.connect(_on_ticket_answered)
+	_on_ticket_answered("")
 	# Loja premium ([JOGO-27]): a HUD pede/compra; estado, resultado e histórico voltam para ela.
 	_hud.premium_open_requested.connect(Network.instance.send_premium_open)
 	_hud.premium_buy_requested.connect(Network.instance.send_premium_buy)
@@ -810,6 +823,14 @@ func _on_player_guild_changed(player_id: String) -> void:
 		# A MINHA guilda mudou na zona: os outros podem ter virado (ou deixado de ser) guildeiros.
 		for remote: RemotePlayer in _remote_players.values():
 			remote.set_guildmate(Network.instance.is_guild_member(remote.session_id))
+
+
+## Tickets respondidos ([SOC-10]): mostra o aviso de cada um em [member Network.pending_ticket_answers] e esvazia
+## (o título que veio no sinal já está lá dentro; "" = só conferir os que chegaram antes desta zona existir).
+func _on_ticket_answered(_title: String) -> void:
+	for answered: String in Network.instance.pending_ticket_answers:
+		_hud.show_ticket_answered(answered)
+	Network.instance.pending_ticket_answers.clear()
 
 
 ## Aviso do grupo ou da amizade ("X aceitou o convite", "X recusou o pedido de amizade"...): o aviso pequeno do topo.

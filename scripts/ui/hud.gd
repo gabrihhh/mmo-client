@@ -116,6 +116,13 @@ signal guild_kick_requested(player_id: String)
 signal guild_role_requested(player_id: String, role: String)
 ## Pediu a tabela de ranking [param category] / [param period] ([SOC-07]); a resposta volta por [method show_ranking].
 signal ranking_requested(category: String, period: String)
+## Tickets ([SOC-10]): pedidos do Menu → Tickets (as respostas voltam por [method show_my_tickets] /
+## [method show_staff_tickets] / [method on_ticket_result]).
+signal ticket_list_requested
+signal ticket_staff_list_requested
+signal ticket_create_requested(kind: String, title: String, text: String)
+signal ticket_progress_requested(ticket_id: String)
+signal ticket_close_requested(ticket_id: String, reply: String)
 ## Troca ([SOC-05]): pedir para trocar com [param player_id] / responder ao pedido de [param from_id].
 signal trade_request_requested(player_id: String)
 signal trade_answered(from_id: String, accept: bool)
@@ -279,6 +286,9 @@ var _ranking_button: Button = null
 ## Menu → Loja premium ([JOGO-27]).
 var _premium_panel: PremiumShopPanel = null
 var _premium_button: Button = null
+## Menu → Tickets ([SOC-10]); só no celular (no PC o botão não existe: suporte pela Steam).
+var _tickets_panel: TicketsPanel = null
+var _tickets_button: Button = null
 ## Coliseu ([JOGO-28]): Menu → Coliseu, a janela "Partida encontrada", o botão "Sair da partida" (só na arena, no
 ## lugar do Coliseu), a faixa do placar no topo (só na arena) e se a HUD está no modo arena.
 var _colosseum_panel: ColosseumPanel = null
@@ -793,6 +803,7 @@ func _build_social_panels() -> void:
 	_build_ranking_ui()
 	_build_premium_ui()
 	_build_colosseum_ui()
+	_build_tickets_ui()
 	_build_combat_chip()
 	_build_social_settings()
 	_build_perf_setting()
@@ -1486,6 +1497,78 @@ func _build_premium_ui() -> void:
 	_ranking_button.add_sibling(_premium_button)
 	_premium_button.pressed.connect(_open_panel.bind(_premium_panel))
 	_refresh_menu_height()
+
+
+## Tickets ([SOC-10]): painel do Menu → Tickets e o botão "Tickets" (logo depois de "Coliseu"). Só no celular: no PC
+## ([CLI-15]) o suporte é o da Steam, então nem o botão nem o painel existem.
+func _build_tickets_ui() -> void:
+	if InputActions.is_desktop():
+		return
+	_tickets_panel = TicketsPanel.new()
+	$Root.add_child(_tickets_panel)
+	_tickets_panel.close_pressed.connect(_open_panel.bind(null))
+	_tickets_panel.back_pressed.connect(func() -> void:
+		if not _tickets_panel.go_back():
+			_open_panel(_menu_panel))
+	_tickets_panel.list_requested.connect(ticket_list_requested.emit)
+	_tickets_panel.staff_list_requested.connect(ticket_staff_list_requested.emit)
+	_tickets_panel.create_requested.connect(func(kind: String, title: String, text: String) -> void:
+		ticket_create_requested.emit(kind, title, text))
+	_tickets_panel.progress_requested.connect(func(ticket_id: String) -> void: ticket_progress_requested.emit(ticket_id))
+	_tickets_panel.close_requested.connect(func(ticket_id: String, reply: String) -> void:
+		ticket_close_requested.emit(ticket_id, reply))
+	_tickets_button = _ranking_button.duplicate() as Button
+	_tickets_button.name = "TicketsButton"
+	_tickets_button.text = "Tickets"
+	PixelMenuPanel.set_icon(_tickets_button, "icon_list")
+	_tickets_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tickets_button.pressed.connect(_open_panel.bind(_tickets_panel))
+	# Mesma linha do "Mapa" (duas palavras curtas, metade da largura cada): uma linha a mais não cabia no Menu de uma
+	# tela 720×1280 (o teste da interface, [CLI-12], acusou o X e o "Sair da conta" fora da tela).
+	var map_button: Button = %MapButton
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "MapTicketsRow"
+	row.add_theme_constant_override("separation", 16)
+	map_button.add_sibling(row)
+	map_button.reparent(row, false)
+	map_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_tickets_button)
+
+
+## Liga a aba "Todos" do Menu → Tickets para a equipe (moderador/admin, veio no auth_ok).
+func set_ticket_staff(staff: bool) -> void:
+	if _tickets_panel != null:
+		_tickets_panel.set_staff(staff)
+
+
+## Chegou a lista dos meus tickets.
+func show_my_tickets(tickets: Array[TicketInfo], open: int, max_open: int) -> void:
+	if _tickets_panel != null:
+		_tickets_panel.show_mine(tickets, open, max_open)
+
+
+## Chegou a lista de todos os tickets (equipe).
+func show_staff_tickets(tickets: Array[TicketInfo]) -> void:
+	if _tickets_panel != null:
+		_tickets_panel.show_all(tickets)
+
+
+## Ticket enviado / atendido: aviso no topo e o painel volta para a lista certa.
+func on_ticket_result(action: String, title: String) -> void:
+	match action:
+		"create":
+			show_toast("Ticket enviado! A equipe vai responder.")
+		"progress":
+			show_toast("\"%s\" em andamento." % title)
+		"close":
+			show_toast("Resposta enviada: \"%s\" fechado." % title)
+	if _tickets_panel != null:
+		_tickets_panel.on_result(action)
+
+
+## A equipe respondeu um ticket meu: aviso no topo (ver a resposta em Menu → Tickets).
+func show_ticket_answered(title: String) -> void:
+	show_toast("Seu ticket \"%s\" foi respondido! Veja em Menu → Tickets." % title)
 
 
 ## Coliseu ([JOGO-28]): painel do Menu → Coliseu e o botão "Coliseu" (logo depois de "Loja"); a janela "Partida
@@ -2496,9 +2579,13 @@ func is_any_panel_open() -> bool:
 	return false
 
 
-## Todos os painéis do menu (um aberto por vez).
+## Todos os painéis do menu (um aberto por vez). Os que só existem numa plataforma (Tickets só no celular, [SOC-10])
+## entram só quando existem.
 func _all_panels() -> Array[PanelContainer]:
-	return [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
+	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
+	if _tickets_panel != null:
+		panels.append(_tickets_panel)
+	return panels
 
 
 ## Abre [param panel] e fecha os outros; null fecha tudo. Com menu aberto, os controles do jogo param.
@@ -2594,11 +2681,19 @@ func _set_bar_color(bar: ProgressBar, color: Color) -> void:
 
 
 ## Desenvolvimento ([DevScreenshot] `--dev-open=`): abre a janela [param panel_name] (menu, inventario, config,
-## teclas, mapa) para conferir num print sem clicar.
+## teclas, mapa, tickets, tickets-novo, tickets-todos — os três últimos só no celular ou com `--touch`) para conferir num print sem clicar.
 func dev_open(panel_name: String) -> void:
 	var panels: Dictionary[String, PanelContainer] = {
 		"menu": _menu_panel, "inventario": _inventory_panel, "config": _settings_panel,
 		"teclas": _key_bindings_panel, "mapa": _map_panel, "amigos": _friends_panel, "proximos": _nearby_panel,
 	}
+	if _tickets_panel != null:
+		panels["tickets"] = _tickets_panel
+		panels["tickets-novo"] = _tickets_panel
+		panels["tickets-todos"] = _tickets_panel
 	if panels.has(panel_name):
 		_open_panel(panels[panel_name])
+	if panel_name == "tickets-novo" and _tickets_panel != null:
+		_tickets_panel.open_form()
+	if panel_name == "tickets-todos" and _tickets_panel != null:
+		_tickets_panel.open_staff()
