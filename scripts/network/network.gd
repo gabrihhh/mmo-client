@@ -849,6 +849,12 @@ func send_chest_take(chest_id: String, loot_id: String) -> void:
 		_send(Protocol.MSG_CHEST_TAKE, {"chestId": chest_id, "lootId": loot_id})
 
 
+## "Pegar tudo" do baú [param chest_id]: moedas e os itens que couberem na mochila ([JOGO-19]).
+func send_chest_take_all(chest_id: String) -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_CHEST_TAKE_ALL, {"chestId": chest_id})
+
+
 ## Pede para fundir [param material_uid] (da mochila) em [param target_uid] (o mesmo item), perto do ferreiro.
 func send_fuse(target_uid: String, material_uid: String) -> void:
 	if _authenticated:

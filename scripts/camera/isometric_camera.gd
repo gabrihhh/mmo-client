@@ -65,7 +65,7 @@ var shake: ScreenShake = ScreenShake.new()
 ## Posição suavizada SEM o tremor (o acompanhamento parte daqui, então tremor e seguir não brigam).
 var _follow_position: Vector3 = Vector3.ZERO
 ## Giro somado a [member yaw_degrees] pelo jogador arrastando o dedo (graus, -180..180). Estático: sobrevive
-## à troca de zona (a câmera é recriada). O mapa do Menu ([ZoneMap]) gira junto.
+## à troca de zona (a câmera é recriada). O mapa do Menu ([ZoneMap]) não gira (norte para cima).
 static var turn_degrees: float = 0.0
 ## Índice do dedo que está girando a câmera; -1 = nenhum.
 var _turn_touch_index: int = -1
@@ -160,10 +160,6 @@ func add_trauma(amount: float) -> void:
 func get_yaw_radians() -> float:
 	return deg_to_rad(_total_yaw_degrees())
 
-
-## Giro que o jogador somou à câmera (rad); usado pelo mapa do Menu para girar igual.
-static func turn_radians() -> float:
-	return deg_to_rad(turn_degrees)
 
 
 ## Soma [param degrees] ao giro da câmera em volta do ponto focado (positivo = vista vira para a esquerda).

@@ -76,6 +76,8 @@ signal market_cancel_requested(listing_id: String)
 ## Portal ([MUN-06]): tocou num destino da janela de teleporte.
 signal teleport_requested(zone: String)
 signal chest_take_requested(chest_id: String, loot_id: String)
+## Tocou em "Pegar tudo" na janela do baú ([JOGO-19]).
+signal chest_take_all_requested(chest_id: String)
 ## Pediu os Atributos do jogador [param player_id] ([SOC-02]); a resposta volta por [method show_attributes].
 signal inspect_requested(player_id: String)
 ## Convidar [param player_id] para o grupo ([SOC-03]).
@@ -1309,6 +1311,7 @@ func _build_chest_ui() -> void:
 	_chest_panel.close_pressed.connect(_open_panel.bind(null))
 	_chest_panel.back_pressed.connect(_open_panel.bind(null))
 	_chest_panel.take_requested.connect(chest_take_requested.emit)
+	_chest_panel.take_all_requested.connect(chest_take_all_requested.emit)
 	_chest_button = PixelMenuPanel.make_button("Abrir baú")
 	_chest_button.custom_minimum_size = Vector2(260.0, 84.0)
 	_chest_button.visible = false

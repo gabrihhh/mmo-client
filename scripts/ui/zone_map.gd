@@ -1,8 +1,8 @@
 class_name ZoneMap
 extends Control
 ## Mapa da zona no Menu ([CLI-11]): a zona inteira em pixel art, vista de cima do mapa feito no Blender
-## ([ART-10], imagem gerada pelo exportador) e **girada como a câmera** ([CLI-02], 45°): o que está para cima/direita
-## no mapa está para cima/direita no joystick. Por cima, ao vivo: você (seta azul virada para onde você olha), monstros
+## ([ART-10], imagem gerada pelo exportador) e **fixa com o norte (−Z) para cima**: não gira com a câmera nem com os
+## dedos (2026-12-09, pedido do dono: girar junto confundia). Por cima, ao vivo: você (seta azul virada para onde você olha), monstros
 ## (vermelho), bonecos de treino e NPCs de teste (amarelo) e outros jogadores (verde). Mortos não aparecem, nem quem
 ## está fora da área de interesse (o servidor só manda quem está perto, [INFRA-04]). **Chefes** ([JOGO-18]) = quadrado
 ## maior vermelho-escuro com borda dourada.
@@ -13,8 +13,8 @@ extends Control
 ## também morto (é o lugar onde ele caiu).
 ##
 ## **Mexer no mapa** (toque): **pinça** com dois dedos = zoom (de 1× a [constant MAX_ZOOM]×, no ponto entre os dedos);
-## **girar** os dois dedos = gira o mapa; **um dedo** arrastando = move o mapa. No PC: roda do mouse = zoom, arrastar
-## = mover. O botão **Redefinir** (canto de cima) volta ao inicial (girado como a câmera, inteiro, centrado). A vista
+## **um dedo** arrastando = move o mapa. No PC: roda do mouse = zoom, arrastar = mover. O botão **Redefinir** (canto
+## de cima) volta ao inicial (inteiro, centrado). A vista
 ## fica como estava ao fechar e abrir o mapa de novo.
 ##
 ## **Acampamentos** ([JOGO-19]): com o relógio da volta correndo, o tempo que falta ("0:45") no lugar do baú —
@@ -23,9 +23,6 @@ extends Control
 ##
 ## Só desenha: lê as posições do [Network] (último snapshot) a cada quadro enquanto está visível.
 
-## Giro do mapa, igual ao padrão da câmera em Y (rad). ATENÇÃO: IsometricCamera (45°, [CLI-02]). O giro que o
-## jogador deu na câmera ([member IsometricCamera.turn_degrees]) entra por cima, em [method _yaw].
-const MAP_YAW: float = PI / 4.0
 ## Altura (px) reservada embaixo para a legenda.
 const LEGEND_HEIGHT: float = 56.0
 ## Zoom máximo (vezes o mapa inteiro) e quanto cada passo da roda do mouse aproxima.
@@ -72,9 +69,8 @@ const ARROW_PX: float = 18.0
 var _texture: ImageTexture = null
 ## Camada das zonas de nível (mesmo tamanho e posição da imagem do mapa; transparente fora das zonas).
 var _regions_texture: ImageTexture = null
-## Vista atual: zoom (1 = mapa inteiro), giro somado ao da câmera (rad) e deslocamento do centro (px).
+## Vista atual: zoom (1 = mapa inteiro) e deslocamento do centro (px).
 var _zoom: float = 1.0
-var _turn: float = 0.0
 var _pan: Vector2 = Vector2.ZERO
 ## Dedos em cima do mapa agora: índice do toque → posição (global, px).
 var _touches: Dictionary[int, Vector2] = {}
@@ -99,10 +95,9 @@ func _ready() -> void:
 	_place_reset_button()
 
 
-## Volta a vista inicial: sem zoom, girado só como a câmera, centrado.
+## Volta a vista inicial: sem zoom, centrado.
 func reset_view() -> void:
 	_zoom = 1.0
-	_turn = 0.0
 	_pan = Vector2.ZERO
 	queue_redraw()
 
@@ -139,12 +134,12 @@ func _input(event: InputEvent) -> void:
 		if button.button_index == MOUSE_BUTTON_WHEEL_UP or button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			if button.pressed and _accepts_point(button.position):
 				var factor: float = WHEEL_ZOOM_STEP if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM_STEP
-				_apply_gesture(button.position, button.position, factor, 0.0)
+				_apply_gesture(button.position, button.position, factor)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventMagnifyGesture:
 		var magnify: InputEventMagnifyGesture = event as InputEventMagnifyGesture
 		if _accepts_point(magnify.position):
-			_apply_gesture(magnify.position, magnify.position, magnify.factor, 0.0)
+			_apply_gesture(magnify.position, magnify.position, magnify.factor)
 
 
 ## Ponto (tela) dentro da área do mapa e fora do botão Redefinir.
@@ -154,13 +149,13 @@ func _accepts_point(point: Vector2) -> bool:
 	return area.has_point(point) and not _reset_button.get_global_rect().has_point(point)
 
 
-## Um dedo andou: com um dedo só, move o mapa; com dois, pinça (zoom) + giro + mover pelo meio dos dois.
+## Um dedo andou: com um dedo só, move o mapa; com dois, pinça (zoom) + mover pelo meio dos dois (sem giro).
 func _on_finger_moved(index: int, point: Vector2) -> void:
 	var before: Dictionary[int, Vector2] = _touches.duplicate()
 	_touches[index] = point
 	var keys: Array[int] = _touches.keys()
 	if keys.size() == 1:
-		_apply_gesture(before[index], point, 1.0, 0.0)
+		_apply_gesture(before[index], point, 1.0)
 		return
 	# Dois dedos: o que andou e o outro (o primeiro que não é ele).
 	var other: int = keys[0] if keys[0] != index else keys[1]
@@ -171,22 +166,19 @@ func _on_finger_moved(index: int, point: Vector2) -> void:
 	var new_span: Vector2 = point - new_b
 	if old_span.length() < 1.0 or new_span.length() < 1.0:
 		return
-	_apply_gesture((old_a + old_b) / 2.0, (point + new_b) / 2.0, new_span.length() / old_span.length(),
-		old_span.angle_to(new_span))
+	_apply_gesture((old_a + old_b) / 2.0, (point + new_b) / 2.0, new_span.length() / old_span.length())
 
 
-## Aplica um gesto: o ponto [param from] da tela vai para [param to], com zoom × [param factor] e giro [param angle]
-## (rad) em volta dele. Assim o lugar entre os dedos fica embaixo dos dedos. Pontos em coordenadas globais.
-func _apply_gesture(from: Vector2, to: Vector2, factor: float, angle: float) -> void:
+## Aplica um gesto: o ponto [param from] da tela vai para [param to], com zoom × [param factor] em volta dele. Assim o lugar entre os dedos fica embaixo dos dedos. Pontos em coordenadas globais.
+func _apply_gesture(from: Vector2, to: Vector2, factor: float) -> void:
 	var new_zoom: float = clampf(_zoom * factor, 1.0, MAX_ZOOM)
 	var applied: float = new_zoom / _zoom
 	var base: Vector2 = _base_center()
 	var from_local: Vector2 = from - global_position
 	var to_local: Vector2 = to - global_position
 	# Centro do mapa na tela = base + pan; transformado pelo gesto em volta de "from".
-	var center: Vector2 = to_local + (base + _pan - from_local).rotated(angle) * applied
+	var center: Vector2 = to_local + (base + _pan - from_local) * applied
 	_zoom = new_zoom
-	_turn = wrapf(_turn + angle, -PI, PI)
 	_pan = center - base
 	_clamp_pan()
 	queue_redraw()
@@ -224,7 +216,7 @@ static func show_half() -> float:
 
 ## Imagem pixel art da zona atual, gerada junto com o mapa voxel ([CRIA-10], `<zona>_map.png`): 1 pixel =
 ## [method meters_per_pixel] m, de −[method show_half] a +; pixel (i, j) é o ponto x = −half + (i + 0,5) × m, z = idem
-## com j (sem girar: o giro é no desenho). Cor = a do chão (morros mais claros) e a de cima dos cenários.
+## com j (norte = −Z para cima). Cor = a do chão (morros mais claros) e a de cima dos cenários.
 static func build_image() -> Image:
 	var map_path: String = ZoneCatalog.path("map")
 	var image: Image = load(map_path) as Image
@@ -265,20 +257,15 @@ static func build_regions_image(side: int) -> Image:
 	return image
 
 
-## Ponto da tela (local deste Control) para o ponto (x, z) do mundo, com o giro da câmera e a vista atual.
+## Ponto da tela (local deste Control) para o ponto (x, z) do mundo, com a vista atual (norte = −Z para cima).
 func world_to_map(x: float, z: float) -> Vector2:
-	return _map_center() + Vector2(x, z).rotated(_yaw()) * _pixels_per_meter()
+	return _map_center() + Vector2(x, z) * _pixels_per_meter()
 
 
-## Giro total do desenho: o padrão da câmera + o giro do dedo na câmera + o que o jogador girou no mapa.
-func _yaw() -> float:
-	return MAP_YAW + IsometricCamera.turn_radians() + _turn
-
-
-## Px por metro: no zoom 1 o losango da zona (lado 2 × half girado 45°) cabe na área do mapa.
+## Px por metro: no zoom 1 o quadrado da zona (lado 2 × half) cabe na área do mapa.
 func _pixels_per_meter() -> float:
 	var area: Vector2 = Vector2(size.x, size.y - LEGEND_HEIGHT)
-	return minf(area.x, area.y) / (show_half() * 2.0 * sqrt(2.0)) * _zoom
+	return minf(area.x, area.y) / (show_half() * 2.0) * _zoom
 
 
 ## Centro da área do mapa sem deslocamento.
@@ -295,8 +282,8 @@ func _draw() -> void:
 		return
 	var scale_px: float = _pixels_per_meter() * meters_per_pixel()
 	var half_px: float = _texture.get_width() / 2.0
-	# Contorno escuro (2 px de tela) e a imagem, girados como a câmera.
-	draw_set_transform(_map_center(), _yaw(), Vector2(scale_px, scale_px))
+	# Contorno escuro (2 px de tela) e a imagem, sem giro (norte para cima).
+	draw_set_transform(_map_center(), 0.0, Vector2(scale_px, scale_px))
 	var outline: float = 2.0 / scale_px
 	draw_rect(Rect2(-half_px - outline, -half_px - outline, half_px * 2.0 + outline * 2.0, half_px * 2.0 + outline * 2.0), OUTLINE)
 	draw_texture(_texture, Vector2(-half_px, -half_px))
@@ -458,9 +445,9 @@ func _draw_boss(at: Vector2) -> void:
 	draw_rect(Rect2(at - Vector2(half - 3.0, half - 3.0), Vector2(half * 2.0 - 6.0, half * 2.0 - 6.0)), COLOR_BOSS)
 
 
-## Seta apontando para onde [param rot_y] olha (rotY = 0 olha para −Z), girada como o mapa.
+## Seta apontando para onde [param rot_y] olha (rotY = 0 olha para −Z, para cima no mapa).
 func _draw_arrow(at: Vector2, rot_y: float) -> void:
-	var facing: Vector2 = Vector2(-sin(rot_y), -cos(rot_y)).rotated(_yaw())
+	var facing: Vector2 = Vector2(-sin(rot_y), -cos(rot_y))
 	var side: Vector2 = Vector2(-facing.y, facing.x)
 	var tip: Vector2 = at + facing * ARROW_PX
 	var back: Vector2 = at - facing * ARROW_PX * 0.6

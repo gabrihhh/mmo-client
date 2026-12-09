@@ -76,7 +76,8 @@ extends RefCounted
 ## [constant MSG_TICKET_PROGRESS]/[constant MSG_TICKET_CLOSE] → [constant MSG_TICKET_LIST]/
 ## [constant MSG_TICKET_STAFF_LIST]/[constant MSG_TICKET_RESULT]/[constant MSG_TICKET_ANSWERED]; [code]staff[/code] no
 ## auth_ok.
-const VERSION: int = 49
+## v50: [constant MSG_CHEST_TAKE_ALL] ("Pegar tudo" do baú, [JOGO-19]).
+const VERSION: int = 50
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -207,6 +208,9 @@ const MSG_FUSE: String = "fuse"
 const MSG_RESPAWN: String = "respawn"
 ## Pega um item/moedas do baú: {chestId, lootId}. Resposta: [constant MSG_CHEST_LOOT] atualizado (+ inventário se item).
 const MSG_CHEST_TAKE: String = "chest_take"
+## "Pegar tudo" do baú: {chestId}. Pega as moedas e os itens que couberem; resposta: um [constant MSG_CHEST_LOOT] com o
+## que sobrou (+ inventário) e, se algo não coube, o erro bag_full. ATENÇÃO: = ChestTakeAll em mmo-server/src/net/protocol.ts.
+const MSG_CHEST_TAKE_ALL: String = "chest_take_all"
 ## Lança uma habilidade vestida ou o ataque simples (o id do ataque da arma + direção x/z: golpe livre, sem alvo
 ## fixo, [JOGO-05]). data: { abilityId, targetId?, x?, z?, seq? } (x/z = direção ou ponto, conforme a
 ## mira; seq = só Investida/Disparada e o golpe com passo das adagas, na MESMA sequência dos inputs). Ver mmo-docs

@@ -125,6 +125,7 @@ func _ready() -> void:
 	# Baús dos acampamentos ([JOGO-19]): abrir/pegar vão ao servidor; o que sobrou volta para a janela do baú.
 	_hud.chest_open_requested.connect(Network.instance.send_chest_open)
 	_hud.chest_take_requested.connect(Network.instance.send_chest_take)
+	_hud.chest_take_all_requested.connect(Network.instance.send_chest_take_all)
 	Network.instance.chest_loot_received.connect(_on_chest_loot)
 	Network.instance.chest_changed.connect(_on_chest_changed)
 	# Atributos de outro jogador (Menu → Jogadores Próximos, [SOC-02]).
