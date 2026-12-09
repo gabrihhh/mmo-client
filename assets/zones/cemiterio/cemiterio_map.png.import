@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d2orced3hwoim"
+path="res://.godot/imported/cemiterio_map.png-4efbc1bad1054f72ddb5a9cccc1e9827.image"
+
+[deps]
+
+source_file="res://assets/zones/cemiterio/cemiterio_map.png"
+dest_files=["res://.godot/imported/cemiterio_map.png-4efbc1bad1054f72ddb5a9cccc1e9827.image"]
+
+[params]
+

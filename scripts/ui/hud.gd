@@ -73,8 +73,6 @@ signal market_mine_requested
 signal market_sell_requested(uid: String, price: int)
 signal market_buy_requested(listing_id: String)
 signal market_cancel_requested(listing_id: String)
-## Portal ([MUN-06]): tocou num destino da janela de teleporte.
-signal teleport_requested(zone: String)
 signal chest_take_requested(chest_id: String, loot_id: String)
 ## Tocou em "Pegar tudo" na janela do baú ([JOGO-19]).
 signal chest_take_all_requested(chest_id: String)
@@ -337,15 +335,13 @@ var _market_button: Button = null
 ## Botões das estações novas do lobby ([CRIA-09]): Alquimia ("Em breve" até as poções) e Loja premium.
 var _alchemy_button: Button = null
 var _premium_station_button: Button = null
+## Estande do Coliseu no lobby ([MUN-06]): botão "Coliseu" (só perto dele).
+var _colosseum_station_button: Button = null
 ## Alquimia ([JOGO-34]): tela da Bancada, as 2 cartas de consumível (embaixo do ataque e do Menu) e o "Coletar".
 var _alchemy_panel: AlchemyPanel = null
 var _consumable_cards: Array[TouchActionButton] = []
 var _gather_button: Button = null
 var _near_gather: String = ""
-## Portal ([MUN-06]): janela de destinos e o botão "Teleporte" (só perto do portal).
-var _teleport_panel: TeleportPanel = null
-var _teleport_button: Button = null
-var _teleports: Array[TeleportDestination] = []
 ## Chat ([SOC-09]): painel, botão do chat (ícone de balões, com as não lidas) e o resumo das últimas mensagens em cima dos controles.
 var _chat_panel: ChatPanel = null
 var _chat_button: Button = null
@@ -467,8 +463,6 @@ func _apply_safe_margins() -> void:
 		_place_storage_button()
 	if _market_button != null:
 		_place_market_button()
-	if _teleport_button != null:
-		_place_teleport_button()
 	if _chat_button != null:
 		_place_chat_ui()
 	if _perf_overlay != null:
@@ -588,10 +582,10 @@ func set_combat(seconds: int) -> void:
 			_combat_chip.text = text
 
 
-## Telas que não abrem "Em combate" ([JOGO-33]): inventário (trocar de item), serviços e portal. A troca e o baú
+## Telas que não abrem "Em combate" ([JOGO-33]): inventário (trocar de item) e serviços. A troca e o baú
 ## não estão aqui: o servidor já recusa o pedido (a tela só abre com a resposta dele).
 func _combat_blocked_panels() -> Array[PanelContainer]:
-	return [_inventory_panel, _item_detail, _blacksmith_panel, _storage_panel, _market_panel, _premium_panel, _teleport_panel, _alchemy_panel]
+	return [_inventory_panel, _item_detail, _blacksmith_panel, _storage_panel, _market_panel, _premium_panel, _alchemy_panel]
 
 
 ## Moedas do personagem ([JOGO-15]), mostradas no Inventário.
@@ -825,7 +819,6 @@ func _build_social_panels() -> void:
 	_build_blacksmith_ui()
 	_build_storage_ui()
 	_build_market_ui()
-	_build_teleport_ui()
 	_build_lobby_station_buttons()
 	_build_chat_ui()
 	_build_chest_ui()
@@ -913,58 +906,6 @@ func set_market_near(near: bool) -> void:
 		show_toast("Você se afastou do Mercador")
 
 
-## Portal ([MUN-06]): botão "Teleporte" (mapa) um pouco acima do lugar dos botões do Ferreiro/Mercador/Armazém (só
-## perto do portal, [method set_portal_near]) e a janela com os destinos.
-func _build_teleport_ui() -> void:
-	var root: Control = $Root
-	_teleport_panel = TeleportPanel.new()
-	root.add_child(_teleport_panel)
-	_teleport_panel.close_pressed.connect(_open_panel.bind(null))
-	_teleport_panel.teleport_requested.connect(_on_teleport_chosen)
-	_teleport_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Teleporte"), "icon_map")
-	_teleport_button.custom_minimum_size = Vector2(260.0, 84.0)
-	_teleport_button.visible = false
-	_teleport_button.pressed.connect(_open_teleport)
-	root.add_child(_teleport_button)
-	root.move_child(_teleport_button, _menu_dimmer.get_index())
-	_controls_frame.resized.connect(_place_teleport_button)
-	_place_teleport_button()
-
-
-func _place_teleport_button() -> void:
-	var view: Vector2 = ($Root as Control).size
-	_teleport_button.size = _teleport_button.custom_minimum_size
-	# Uma fileira acima dos botões das estações (o portal fica perto delas na praça do lobby).
-	_teleport_button.position = Vector2((view.x - _teleport_button.size.x) / 2.0,
-			_controls_frame.position.y - _teleport_button.size.y * 2.0 - 32.0)
-
-
-func _open_teleport() -> void:
-	_teleport_panel.show_destinations(_teleports)
-	_open_panel(_teleport_panel)
-
-
-func _on_teleport_chosen(zone: String) -> void:
-	_open_panel(null)
-	teleport_requested.emit(zone)
-
-
-## Destinos do portal desta zona (do welcome, [member Network.teleports]).
-func set_teleports(destinations: Array[TeleportDestination]) -> void:
-	_teleports = destinations
-
-
-## Perto (ou longe) do portal ([MUN-06]): mostra/esconde o botão; longe, fecha a janela. "Em combate" ([JOGO-33]) o
-## botão nem aparece (o servidor recusaria o teleporte).
-func set_portal_near(near: bool) -> void:
-	near = near and _combat_seconds <= 0
-	if _teleport_button.visible != near:
-		_teleport_button.visible = near
-		_place_teleport_button()
-	if not near and _teleport_panel.visible:
-		_open_panel(null)
-
-
 ## Estações novas do lobby ([CRIA-09]): botões "Alquimia" (poção) e "Loja premium" (diamante) no lugar dos botões
 ## do Ferreiro/Mercador/Armazém (só perto delas, [method set_alchemy_near]/[method set_premium_near]). A Alquimia abre a
 ## Bancada ([AlchemyPanel], [JOGO-34]); a Loja premium abre a mesma loja do Menu.
@@ -974,6 +915,9 @@ func _build_lobby_station_buttons() -> void:
 	_alchemy_button.pressed.connect(func() -> void: _open_panel(_alchemy_panel))
 	_premium_station_button = _make_station_button("Loja premium", "icon_diamond")
 	_premium_station_button.pressed.connect(_open_panel.bind(_premium_panel))
+	# Estande do Coliseu ([MUN-06]): abre a mesma janela do Menu (a tela do Coliseu é criada depois: busca na hora).
+	_colosseum_station_button = _make_station_button("Coliseu", "icon_colosseum")
+	_colosseum_station_button.pressed.connect(func() -> void: _open_panel(_colosseum_panel))
 	_controls_frame.resized.connect(_place_lobby_station_buttons)
 	_place_lobby_station_buttons()
 
@@ -991,9 +935,16 @@ func _make_station_button(text: String, icon: String) -> Button:
 
 func _place_lobby_station_buttons() -> void:
 	var view: Vector2 = ($Root as Control).size
-	for button: Button in [_alchemy_button, _premium_station_button]:
+	for button: Button in [_alchemy_button, _premium_station_button, _colosseum_station_button]:
 		button.size = button.custom_minimum_size
 		button.position = Vector2((view.x - button.size.x) / 2.0, _controls_frame.position.y - button.size.y - 16.0)
+
+
+## Perto (ou longe) do estande do Coliseu ([MUN-06]): mostra/esconde o botão "Coliseu" (a janela continua no Menu).
+func set_colosseum_near(near: bool) -> void:
+	if _colosseum_station_button.visible != near:
+		_colosseum_station_button.visible = near
+		_place_lobby_station_buttons()
 
 
 ## Perto (ou longe) da bancada de alquimia: mostra/esconde o botão; longe, fecha a tela dela.
@@ -2602,7 +2553,7 @@ func is_any_panel_open() -> bool:
 ## Todos os painéis do menu (um aberto por vez). Os que só existem numa plataforma (Tickets só no celular, [SOC-10])
 ## entram só quando existem.
 func _all_panels() -> Array[PanelContainer]:
-	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _teleport_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
+	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
 	if _tickets_panel != null:
 		panels.append(_tickets_panel)
 	return panels

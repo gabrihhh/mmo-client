@@ -1,20 +1,19 @@
 extends SceneTree
 ## Foto de conferência de uma zona voxel ([MUN-06]) sem servidor: o cenário de verdade ([VoxelZoneScenery]: chão,
-## cenários em MultiMesh, fogueiras) e as estações/portal ([VoxelStation]) nos lugares do servidor, vistos pela câmera
+## cenários em MultiMesh, fogueiras) e as estações ([VoxelStation]) nos lugares do servidor, vistos pela câmera
 ## do jogo (pitch −55°, yaw 45°, [CLI-02]) a partir de um ponto e distância.
 ##
 ## Rodar da pasta mmo-client (precisa de tela, não roda com --headless):
 ##   godot --path . --resolution 1280x720 --script res://tools/placeholders/preview_zone.gd -- saida.png lobby 0 0 24
-## Argumentos: arquivo, zona (lobby | map_0_40 | arena = coliseu da partida, [ArenaScenery]), x e z do ponto olhado (m), distância da câmera (m) e, opcional, um
-## JSON com os pontos de coleta ([JOGO-34], lista de { id, itemId, x, z } como no welcome) para desenhar com
-## [GatherNodes]. No mmo-server: `npx tsx -e "import('./src/zones/gathering.ts').then(m => console.log(JSON.stringify(m.map040GatherNodes())))" > nos.json`.
+## Argumentos: arquivo, zona (lobby | campina | bosque | vala | charco | arena = coliseu da partida, [ArenaScenery]), x e z
+## do ponto olhado (m), distância da câmera (m) e, opcional, um JSON com os pontos de coleta ([JOGO-34], lista de
+## { id, itemId, x, z } como no welcome) para desenhar com [GatherNodes].
 
-## Estações e portal de cada zona: serviço, nome e lugar (x, z em m). ATENÇÃO: = ZONE_CONFIGS em
-## mmo-server/src/zones/zones.ts (encaixes do lobby a 6,8 m: norte, nordeste, noroeste, sudeste, sudoeste).
+## Estações de cada zona: serviço, nome e lugar (x, z em m). ATENÇÃO: = ZONE_CONFIGS em mmo-server/src/zones/zones.ts
+## (encaixes do lobby a 6,8 m: norte, nordeste, noroeste, sul, sudeste, sudoeste). Os mapas da grade não têm estações.
 const STATIONS: Dictionary[String, Array] = {
-	"lobby": [["portal", "Portal", 0.0, 0.0], ["market", "Mercador", 0.0, -6.8], ["storage", "Armazém", 5.89, -3.4],
+	"lobby": [["colosseum", "Coliseu", 0.0, 6.8], ["market", "Mercador", 0.0, -6.8], ["storage", "Armazém", 5.89, -3.4],
 		["blacksmith", "Ferreiro", -5.89, -3.4], ["alchemy", "Alquimia", 5.89, 3.4], ["premium", "Loja premium", -5.89, 3.4]],
-	"map_0_40": [["portal", "Portal", 0.0, 0.0]],
 }
 
 var _frames: int = 0

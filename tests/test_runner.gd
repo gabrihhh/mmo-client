@@ -401,7 +401,7 @@ func _test_tickets_panel() -> bool:
 	var panel: TicketsPanel = TicketsPanel.new()
 	var open: TicketInfo = TicketInfo.from_dict({"id": "a", "kind": "bug", "status": "open", "title": "Preso na pedra",
 		"text": "Linha 1\nLinha 2", "createdAt": 1765300000000.0, "playerName": "Ana", "device": "Moto G (Android 14)",
-		"platform": "android", "pack": 220, "zone": "map_0_40", "x": 12.5, "z": -3.0})
+		"platform": "android", "pack": 220, "zone": "campina", "x": 12.5, "z": -3.0})
 	var answered: TicketInfo = TicketInfo.from_dict({"id": "b", "kind": "idea", "status": "closed", "title": "Montarias",
 		"text": "Cavalos", "createdAt": 1765300000000.0, "closedAt": 1765390000000.0, "reply": "Anotado!", "staffName": "patara"})
 	_check(answered.kind == TicketInfo.KIND_IDEA and answered.status_text() == "Respondido", "ticket lido do servidor")

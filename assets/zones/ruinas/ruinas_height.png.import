@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://sol27dg51i5k"
+path="res://.godot/imported/ruinas_height.png-d33c140b3386141ccaa4a0eac3863082.image"
+
+[deps]
+
+source_file="res://assets/zones/ruinas/ruinas_height.png"
+dest_files=["res://.godot/imported/ruinas_height.png-d33c140b3386141ccaa4a0eac3863082.image"]
+
+[params]
+

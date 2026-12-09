@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c66pdjddjjf0v"
+path="res://.godot/imported/vala_map.png-9f5bb50dd703956efa8b71da7e9493cd.image"
+
+[deps]
+
+source_file="res://assets/zones/vala/vala_map.png"
+dest_files=["res://.godot/imported/vala_map.png-9f5bb50dd703956efa8b71da7e9493cd.image"]
+
+[params]
+

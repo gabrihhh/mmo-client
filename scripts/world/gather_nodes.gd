@@ -1,11 +1,11 @@
 class_name GatherNodes
 extends Node3D
 ## Pontos de coleta da zona no mundo ([JOGO-34]): montinho de areia e cogumelos vermelho/azul, nos lugares que o
-## servidor manda no welcome ([member Network.gather_nodes]). Modelos voxel do mmo-create ([CRIA-09]) em
-## `assets/props/gather/<item>.glb`, desenhados em **MultiMesh** (uma malha por tipo = 3 desenhos para os ~90 pontos)
-## com um brilho leve na própria cor (para achar no mapa). Ponto que eu coletei some (escala zero na instância) e volta
-## sozinho quando o tempo dele acaba ([method GatherNode.is_available]). Também diz qual ponto está perto do jogador
-## ([method nearest_available]) para o botão "Coletar".
+## servidor manda ([member Network.gather_nodes]: welcome e gather_nodes). Modelos voxel do mmo-create ([CRIA-09]) em
+## `assets/props/gather/<item>.glb`, desenhados em **MultiMesh** (uma malha por tipo = 3 desenhos) com um brilho leve na
+## própria cor (para achar no mapa). A lista muda quando alguém coleta (o ponto some para todos) ou um ponto volta em
+## outro lugar: [method setup] de novo monta tudo. Também diz qual ponto está perto do jogador ([method nearest_available])
+## para o botão "Coletar".
 
 ## Nome de cada item de coleta (dica do botão de coletar, a mão). ATENÇÃO: nomes de STACKABLES em
 ## mmo-server/src/items/stackables.ts.
@@ -18,8 +18,6 @@ const MODELS: Dictionary[String, PackedScene] = {
 }
 ## Brilho: a cor do vértice também vai como emissão, nesta força (0 = sem brilho).
 const GLOW: float = 0.2
-## A cada quantos segundos confere quem voltou (barato: só troca a escala das instâncias que mudaram).
-const CHECK_SECONDS: float = 0.5
 
 ## Material com cor por vértice + brilho na mesma cor (fosco, como o resto do voxel).
 const _SHADER_CODE: String = """
@@ -34,17 +32,13 @@ void fragment() {
 """
 
 var _nodes: Array[GatherNode] = []
-## Por tipo: a MultiMesh e, para cada instância, o ponto e se está visível agora.
-var _multimeshes: Dictionary[String, MultiMesh] = {}
-var _instances: Dictionary[String, Array] = {}
-var _shown: Dictionary[String, bool] = {}
-var _transforms: Dictionary[String, Transform3D] = {}
-var _check_left: float = 0.0
 
 
-## Cria as MultiMesh com os pontos de [param nodes], em cima do chão ([ZoneTerrain]).
+## (Re)cria as MultiMesh com os pontos de [param nodes], em cima do chão ([ZoneTerrain]); tira as de antes.
 func setup(nodes: Array[GatherNode]) -> void:
-	_nodes = nodes
+	for child: Node in get_children():
+		child.queue_free()
+	_nodes = nodes.duplicate()
 	var material: ShaderMaterial = ShaderMaterial.new()
 	var shader: Shader = Shader.new()
 	shader.code = _SHADER_CODE
@@ -71,57 +65,24 @@ func setup(nodes: Array[GatherNode]) -> void:
 			var node: GatherNode = list[i]
 			# Gira um pouco cada um (não ficam todos iguais).
 			var basis: Basis = Basis(Vector3.UP, float(hash(node.id) % 628) / 100.0)
-			var at: Transform3D = Transform3D(basis, Vector3(node.x, ZoneTerrain.height_at(node.x, node.z), node.z))
-			_transforms[node.id] = at
-			_shown[node.id] = true
-			multimesh.set_instance_transform(i, at)
+			multimesh.set_instance_transform(i, Transform3D(basis, Vector3(node.x, ZoneTerrain.height_at(node.x, node.z), node.z)))
 		var view: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		view.name = "Gather_%s" % item_id
 		view.multimesh = multimesh
 		view.material_override = material
 		add_child(view)
-		_multimeshes[item_id] = multimesh
-		_instances[item_id] = list
-	_refresh()
 
 
-## O ponto disponível mais perto de ([param x], [param z]) a até [constant GatherNode.RANGE] m, ou null.
+## O ponto mais perto de ([param x], [param z]) a até [constant GatherNode.RANGE] m, ou null.
 func nearest_available(x: float, z: float) -> GatherNode:
 	var best: GatherNode = null
 	var best_distance: float = GatherNode.RANGE
 	for node: GatherNode in _nodes:
 		var distance: float = Vector2(node.x - x, node.z - z).length()
-		if distance <= best_distance and node.is_available():
+		if distance <= best_distance:
 			best = node
 			best_distance = distance
 	return best
-
-
-## Algum ponto foi coletado/voltou: confere a visibilidade já (sem esperar o próximo [constant CHECK_SECONDS]).
-func refresh_now() -> void:
-	_refresh()
-
-
-func _process(delta: float) -> void:
-	_check_left -= delta
-	if _check_left <= 0.0:
-		_check_left = CHECK_SECONDS
-		_refresh()
-
-
-## Esconde (escala zero) os pontos sumidos e mostra os que voltaram; só mexe em quem mudou.
-func _refresh() -> void:
-	for item_id: String in _instances:
-		var list: Array = _instances[item_id]
-		var multimesh: MultiMesh = _multimeshes[item_id]
-		for i: int in range(list.size()):
-			var node: GatherNode = list[i]
-			var available: bool = node.is_available()
-			if _shown.get(node.id, true) == available:
-				continue
-			_shown[node.id] = available
-			var at: Transform3D = _transforms[node.id]
-			multimesh.set_instance_transform(i, at if available else Transform3D(Basis().scaled(Vector3.ZERO), at.origin))
 
 
 ## A primeira malha da cena voxel (o prop é um objeto só).

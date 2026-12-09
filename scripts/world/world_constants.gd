@@ -2,10 +2,10 @@ class_name WorldConstants
 extends RefCounted
 ## Constantes do mundo compartilhadas entre scripts. Ver mmo-docs [MUN-01..03].
 
-## Metade do lado da Zone 1 (300 m × 300 m centrada na origem).
-## Referência para montar a cena (chão, bordas). O limite que VALE é o do servidor, que chega no
-## welcome (Network.zone_half_size). ATENÇÃO: manter igual a ZONE_HALF_SIZE em mmo-server/src/zones/zones.ts.
-const ZONE_HALF_SIZE: float = 150.0
+## Metade do lado de cada mapa da grade 3x3 ([MUN-07]: 150 m × 150 m centrado na origem).
+## Referência; o limite que VALE é o do servidor, que chega no welcome (Network.zone_half_size).
+## ATENÇÃO: manter igual a MAP_HALF em mmo-server/src/zones/world.ts.
+const ZONE_HALF_SIZE: float = 75.0
 
 ## Altura do personagem, em metros.
 const CHARACTER_HEIGHT: float = 1.8

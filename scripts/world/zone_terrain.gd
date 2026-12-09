@@ -12,8 +12,6 @@ extends RefCounted
 ## A altura vai em centímetros + este valor (para caber altura negativa) em 16 bits: vermelho = byte alto, verde =
 ## byte baixo. ATENÇÃO: = HEIGHT_OFFSET_CM em mmo-create/src/voxelMap.ts.
 const HEIGHT_OFFSET_CM: int = 10000
-## Metade do lado da área andável do mapa 0-40 (o servidor limita aqui). ATENÇÃO: = ZONE_HALF_SIZE do servidor.
-const WALK_HALF: float = WorldConstants.ZONE_HALF_SIZE
 
 ## Bytes da imagem (RGB, linha a linha em z), carregados na primeira consulta e lidos direto (sem converter os
 ## centenas de milhares de pontos de uma vez: no celular isso travava o quadro ao entrar na zona).

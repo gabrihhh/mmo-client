@@ -77,7 +77,11 @@ extends RefCounted
 ## [constant MSG_TICKET_STAFF_LIST]/[constant MSG_TICKET_RESULT]/[constant MSG_TICKET_ANSWERED]; [code]staff[/code] no
 ## auth_ok.
 ## v50: [constant MSG_CHEST_TAKE_ALL] ("Pegar tudo" do baú, [JOGO-19]).
-const VERSION: int = 50
+## v51: mundo em grade 3x3 ([MUN-07]): sai o portal (teleport, teleports, service "portal", teleport_denied); entram
+## [code]exits[/code] no welcome (arcos e portões: passar andando, [ZoneExit]), o erro [constant ERR_EXIT_BLOCKED],
+## NPC com [code]service: "colosseum"[/code] (estande do Coliseu) e [constant MSG_GATHER_NODES] (sai o
+## [code]gatherHidden[/code] do welcome).
+const VERSION: int = 51
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -195,9 +199,6 @@ const MSG_COLOSSEUM_DECLINE: String = "colosseum_decline"
 const MSG_COLOSSEUM_POINT: String = "colosseum_point"
 ## Botão "Sair da partida" (abandono; sem payload).
 const MSG_COLOSSEUM_LEAVE_MATCH: String = "colosseum_leave_match"
-## Portal ([MUN-06]): { zone } = um dos destinos do welcome; perto do portal. Resposta: welcome da zona nova (troca de
-## cena) ou erro [code]teleport_denied[/code]. ATENÇÃO: ClientMessageType.Teleport em mmo-server/src/net/protocol.ts.
-const MSG_TELEPORT: String = "teleport"
 ## Abre o baú de um acampamento (perto e aberto): {chestId}. Resposta: [constant MSG_CHEST_LOOT] ou erro. [JOGO-19]
 ## ATENÇÃO: ClientMessageType.ChestOpen em mmo-server/src/net/protocol.ts.
 const MSG_CHEST_OPEN: String = "chest_open"
@@ -336,6 +337,9 @@ const MSG_CHEST_LOOT: String = "chest_loot"
 const MSG_FUSE_RESULT: String = "fuse_result"
 ## Coleta ([JOGO-34]): { nodeId, state: "started" | "done" | "full" | "cancelled", seconds, itemId?, respawnIn? }.
 const MSG_GATHER: String = "gather"
+## Os pontos de coleta da zona mudaram (alguém coletou, ou um voltou em outro lugar): { nodes: [{id, itemId, x, z}] }
+## = todos no chão agora ([JOGO-34]). ATENÇÃO: ServerMessageType.GatherNodes em mmo-server/src/net/protocol.ts.
+const MSG_GATHER_NODES: String = "gather_nodes"
 ## Craft feito: { recipe, itemId, itemName, made }.
 const MSG_CRAFT_RESULT: String = "craft_result"
 ## Bebeu a poção: { card, itemId, resource: "hp" | "mana", cooldown } (recarga em s).
@@ -463,9 +467,9 @@ const ERR_VERSION_MISMATCH: String = "version_mismatch"
 const ERR_INVALID_SESSION: String = "invalid_session"
 ## Erro: [constant MSG_INSPECT] de quem não está (mais) na zona.
 const ERR_PLAYER_NOT_FOUND: String = "player_not_found"
-## Erro: o portal recusou o teleporte ([MUN-06]); a [Zone] tira a tela "Atravessando o portal…".
-## ATENÇÃO: ErrorCode.TeleportDenied em mmo-server/src/net/protocol.ts.
-const ERR_TELEPORT_DENIED: String = "teleport_denied"
+## Erro: o arco/portão não deixou passar ([MUN-07]): bateu em alguém há pouco ou o mapa do outro lado é "Em breve". A
+## mensagem vem pronta e vira aviso no topo. ATENÇÃO: ErrorCode.ExitBlocked em mmo-server/src/net/protocol.ts.
+const ERR_EXIT_BLOCKED: String = "exit_blocked"
 ## Erros dos pedidos de grupo ([SOC-03]); viram aviso na tela (a mensagem vem pronta do servidor).
 const ERR_NOT_GROUP_LEADER: String = "not_group_leader"
 const ERR_GROUP_FULL: String = "group_full"

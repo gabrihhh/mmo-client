@@ -3,11 +3,9 @@ extends Node3D
 ## Estação fixa em voxel ([CRIA-09]): a **forja do Ferreiro** ([JOGO-16]), a **tenda do Mercador** ([JOGO-25]), o
 ## **Armazém** ([JOGO-26]), a **bancada de alquimia** (caldeirão com bolhas verdes) e a **Loja premium** ([JOGO-27],
 ## diamante gigante que gira, flutua e brilha) — todos em base redonda de 4 m, nos encaixes da praça do lobby
-## ([CRIA-11]) — ou o
-## **portal** de teleporte ([MUN-06]), no lugar do NPC de serviço do servidor, pousada no chão, com o nome em cima. O
-## modelo vem do mmo-create (`kind: "prop"`, cor por vértice, origem no chão, frente em +Z) e recebe o
-## [VoxelMaterial]. Fica **de frente para o centro da praça** (a origem; no centro, o portal olha para o sul, para a
-## câmera). Não anda, não é alvo nem leva dano; perto dela a HUD mostra o botão do serviço.
+## ([CRIA-11]), com o **estande do Coliseu** ([MUN-06], [JOGO-28]) no encaixe do sul — no lugar do NPC de serviço do
+## servidor, pousada no chão, com o nome em cima. O modelo vem do mmo-create (`kind: "prop"`, cor por vértice, origem
+## no chão, frente em +Z) e recebe o [VoxelMaterial]. Fica **de frente para o centro da praça** (a origem). Não anda, não é alvo nem leva dano; perto dela a HUD mostra o botão do serviço.
 
 ## Modelo e altura do nome (m) de cada serviço.
 ## ATENÇÃO: as chaves são os `service` do mmo-server (`TEST_NPCS` em `src/zones/zones.ts`).
@@ -15,7 +13,7 @@ const STATIONS: Dictionary[String, Dictionary] = {
 	"blacksmith": {"scene": preload("res://assets/props/blacksmith/blacksmith.glb"), "label_height": 3.4},
 	"market": {"scene": preload("res://assets/props/market/market.glb"), "label_height": 3.5},
 	"storage": {"scene": preload("res://assets/props/storage/storage.glb"), "label_height": 3.5},
-	"portal": {"scene": preload("res://assets/props/portal/portal.glb"), "label_height": 4.5},
+	"colosseum": {"scene": preload("res://assets/props/colosseum/colosseum.glb"), "label_height": 3.8},
 	"alchemy": {"scene": preload("res://assets/props/alchemy/alchemy.glb"), "label_height": 3.0},
 	"premium": {"scene": preload("res://assets/props/premium/premium.glb"), "label_height": 3.4},
 }

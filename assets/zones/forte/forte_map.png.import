@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bbqriidolqsod"
+path="res://.godot/imported/forte_map.png-6602cb537d6f725ad71ac298fa8d3053.image"
+
+[deps]
+
+source_file="res://assets/zones/forte/forte_map.png"
+dest_files=["res://.godot/imported/forte_map.png-6602cb537d6f725ad71ac298fa8d3053.image"]
+
+[params]
+

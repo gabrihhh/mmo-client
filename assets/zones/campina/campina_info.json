@@ -1,0 +1,90 @@
+{
+ "regions": [
+  {
+   "name": "Campina dos Novatos",
+   "minLevel": 0,
+   "maxLevel": 5,
+   "outer": [
+    [
+     -75,
+     -75
+    ],
+    [
+     75,
+     -75
+    ],
+    [
+     75,
+     75
+    ],
+    [
+     -75,
+     75
+    ]
+   ],
+   "holes": [],
+   "label": [
+    0,
+    0
+   ]
+  }
+ ],
+ "fires": [
+  {
+   "x": -45,
+   "y": 0,
+   "z": -48,
+   "size": 1.85,
+   "clearRadius": 7.5
+  },
+  {
+   "x": 45,
+   "y": 0,
+   "z": -48,
+   "size": 1.85,
+   "clearRadius": 7.5
+  },
+  {
+   "x": -52,
+   "y": 0,
+   "z": -12,
+   "size": 1.85,
+   "clearRadius": 7.5
+  },
+  {
+   "x": 52,
+   "y": 0,
+   "z": -12,
+   "size": 1.85,
+   "clearRadius": 7.5
+  },
+  {
+   "x": -48,
+   "y": 0,
+   "z": 28,
+   "size": 1.85,
+   "clearRadius": 11
+  },
+  {
+   "x": 48,
+   "y": 0,
+   "z": 28,
+   "size": 1.85,
+   "clearRadius": 11
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 33,
+   "size": 1.85,
+   "clearRadius": 11
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 60,
+   "size": 1.85,
+   "clearRadius": 13.5
+  }
+ ]
+}

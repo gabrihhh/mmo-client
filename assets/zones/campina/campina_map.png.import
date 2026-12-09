@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cpd1axne2a2wr"
+path="res://.godot/imported/campina_map.png-9ea048f0aeee12dd54b347901e4c205b.image"
+
+[deps]
+
+source_file="res://assets/zones/campina/campina_map.png"
+dest_files=["res://.godot/imported/campina_map.png-9ea048f0aeee12dd54b347901e4c205b.image"]
+
+[params]
+

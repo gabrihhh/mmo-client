@@ -295,6 +295,7 @@ func _draw() -> void:
 	# Faixa da legenda por cima do mapa (com zoom o mapa passa por baixo dela).
 	draw_rect(Rect2(0.0, size.y - LEGEND_HEIGHT, size.x, LEGEND_HEIGHT), Color(0.09, 0.06, 0.04))
 	_draw_legend()
+	_draw_world_grid()
 
 
 ## Contorno e nome + "nv a-b" de cada zona de nível ([JOGO-18]). A letra cresce com o zoom.
@@ -313,8 +314,6 @@ func _draw_regions() -> void:
 				points.append(world_to_map(point.x, point.y))
 			points.append(points[0])
 			draw_polyline(points, line, 2.0)
-	# Praça: área segura (sem PvP, [JOGO-22]).
-	_draw_centered(font, world_to_map(0.0, 0.0) + Vector2(0.0, font_size * 1.4), "Área segura", font_size, Color(0.75, 0.9, 1.0))
 	# Nomes depois de todas as linhas (por cima delas).
 	for region: ZoneInfo.Region in ZoneInfo.regions():
 		var color: Color = REGION_COLORS[region_band(region.min_level)]
@@ -457,6 +456,36 @@ func _draw_arrow(at: Vector2, rot_y: float) -> void:
 
 
 ## Legenda embaixo: quadradinho colorido + texto de cada tipo de marcador.
+## Lado (px) de cada casa da grade do mundo no canto do mapa ([method _draw_world_grid]).
+const GRID_CELL_PX: float = 74.0
+
+
+## Grade 3x3 do mundo ([MUN-07]) no canto de cima à esquerda: cada mapa com o nome curto e o nível, cor da faixa de
+## nível, o lobby no meio; a casa onde você está com borda dourada e "você está aqui"; mapa que ainda não existe em
+## cinza ("em breve").
+func _draw_world_grid() -> void:
+	var font: Font = get_theme_default_font()
+	var origin: Vector2 = Vector2(8.0, 8.0)
+	var here: Vector2i = ZoneCatalog.grid_of(ZoneCatalog.current_id())
+	draw_rect(Rect2(origin - Vector2(4.0, 4.0), Vector2(GRID_CELL_PX * 3.0 + 8.0, GRID_CELL_PX * 3.0 + 30.0)), Color(0.09, 0.06, 0.04, 0.85))
+	for cell: Dictionary in ZoneCatalog.WORLD_GRID:
+		var grid: Vector2i = cell["grid"]
+		var open: bool = cell["open"]
+		var min_level: int = cell["min"]
+		var max_level: int = cell["max"]
+		var rect: Rect2 = Rect2(origin + Vector2(float(grid.x + 1), float(grid.y + 1)) * GRID_CELL_PX, Vector2.ONE * (GRID_CELL_PX - 4.0))
+		var fill: Color = Color(0.3, 0.3, 0.32) if not open else (Color(0.45, 0.62, 0.85) if max_level == 0 else REGION_COLORS[region_band(min_level)])
+		fill.a = 0.9
+		draw_rect(rect, fill)
+		var level_text: String = "" if max_level == 0 else ("%d-%d" % [min_level, max_level] if open else "em breve")
+		_draw_centered(font, rect.get_center() - Vector2(0.0, 4.0), String(cell["name"]), 15, Color(1.0, 1.0, 1.0))
+		if not level_text.is_empty():
+			_draw_centered(font, rect.get_center() + Vector2(0.0, 16.0), level_text, 13, Color(0.95, 0.95, 0.9))
+		if grid == here:
+			draw_rect(rect, Color(1.0, 0.82, 0.3), false, 3.0)
+	_draw_centered(font, origin + Vector2(GRID_CELL_PX * 1.5, GRID_CELL_PX * 3.0 + 16.0), "você está aqui: dourado", 14, Color(1.0, 0.82, 0.3))
+
+
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
 	var entries: Array[Array] = [["Você", COLOR_SELF], ["Monstros", COLOR_MONSTER], ["Chefe", COLOR_BOSS], ["Treino/NPCs", COLOR_NPC], ["Jogadores", COLOR_PLAYER]]

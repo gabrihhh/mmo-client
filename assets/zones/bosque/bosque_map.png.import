@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cgyubiyutpkor"
+path="res://.godot/imported/bosque_map.png-b30cf9be23584ee78efe4a7ec55c2511.image"
+
+[deps]
+
+source_file="res://assets/zones/bosque/bosque_map.png"
+dest_files=["res://.godot/imported/bosque_map.png-b30cf9be23584ee78efe4a7ec55c2511.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dqaemvog5vwh"
+path="res://.godot/imported/trono_map.png-68635ef0b9675395d482ed950c279228.image"
+
+[deps]
+
+source_file="res://assets/zones/trono/trono_map.png"
+dest_files=["res://.godot/imported/trono_map.png-68635ef0b9675395d482ed950c279228.image"]
+
+[params]
+

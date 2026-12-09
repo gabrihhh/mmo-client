@@ -29,7 +29,6 @@ var _aim_preview: AimPreview = null
 ## "Entrando no mundo…" até tudo estar pronto ([ZoneLoadingScreen]); null depois que some.
 var _loading_screen: ZoneLoadingScreen = null
 ## "Atravessando o portal…" do toque num destino até a cena trocar ([MUN-06]); null fora disso.
-var _portal_cover: ZoneLoadingScreen = null
 var _combat: CombatController = null
 ## Projéteis do servidor na tela, por id do evento "projectile" ([JOGO-08]).
 var _projectiles: Dictionary[int, ProjectileVisual] = {}
@@ -86,6 +85,7 @@ func _ready() -> void:
 	Network.instance.consumable_used.connect(_hud.show_consumable_used)
 	_hud.gather_requested.connect(Network.instance.send_gather_start)
 	Network.instance.gather_event.connect(_on_gather_event)
+	Network.instance.gather_nodes_changed.connect(_on_gather_nodes_changed)
 	# Ferreiro ([JOGO-16]): melhorar vai ao servidor; o resultado volta para a tela dele.
 	_hud.upgrade_requested.connect(Network.instance.send_upgrade)
 	Network.instance.upgrade_result.connect(_hud.show_upgrade_result)
@@ -107,9 +107,6 @@ func _ready() -> void:
 	_hud.market_sell_requested.connect(Network.instance.send_market_sell)
 	_hud.market_buy_requested.connect(Network.instance.send_market_buy)
 	_hud.market_cancel_requested.connect(Network.instance.send_market_cancel)
-	# Portal ([MUN-06]): destinos do welcome; tocar num destino pede o teleporte (o welcome novo troca a cena).
-	_hud.set_teleports(Network.instance.teleports)
-	_hud.teleport_requested.connect(_on_teleport_requested)
 	Network.instance.market_page_received.connect(_hud.show_market_page)
 	Network.instance.market_mine_received.connect(_hud.show_market_mine)
 	Network.instance.market_result.connect(_hud.show_market_result)
@@ -247,6 +244,11 @@ func _ready() -> void:
 	_gather_nodes.name = "GatherNodes"
 	add_child(_gather_nodes)
 	_gather_nodes.setup(Network.instance.gather_nodes)
+	# Placas dos arcos/portões ([MUN-07]): nome e níveis do mapa do outro lado.
+	var signs: ExitSigns = ExitSigns.new()
+	signs.name = "ExitSigns"
+	add_child(signs)
+	signs.setup(Network.instance.exits)
 	Network.instance.combat_event.connect(_on_combat_event)
 	Network.instance.snapshot_received.connect(_on_snapshot)
 	_update_online_status()
@@ -419,39 +421,14 @@ func _on_colosseum_state(state: ColosseumData.MatchState) -> void:
 		_remote_players[remote_id].set_ally(Network.instance.is_group_member(remote_id))
 
 
-## Tempo máximo (s) da cobertura do portal sem resposta do servidor.
-const _PORTAL_COVER_TIMEOUT_S: float = 10.0
-
-
-## Tocou num destino do portal ([MUN-06]): cobre a tela NA HORA (sem esperar a resposta) e pede o teleporte. O
-## welcome da zona nova troca a cena (a cobertura vai junto); recusa ([constant Protocol.ERR_TELEPORT_DENIED]) ou
-## nenhuma resposta em [constant _PORTAL_COVER_TIMEOUT_S] tira a cobertura.
-func _on_teleport_requested(zone: String) -> void:
-	if _portal_cover == null:
-		_portal_cover = ZoneLoadingScreen.new()
-		_portal_cover.title = "Atravessando o portal…"
-		add_child(_portal_cover)
-		# Timer filho da cobertura: some com ela (cena trocada ou recusa), então nunca tira uma cobertura nova.
-		var timer: Timer = Timer.new()
-		timer.one_shot = true
-		timer.autostart = true
-		timer.wait_time = _PORTAL_COVER_TIMEOUT_S
-		timer.timeout.connect(_end_portal_cover)
-		_portal_cover.add_child(timer)
-	Network.instance.send_teleport(zone)
-
-
-func _end_portal_cover() -> void:
-	if _portal_cover != null and is_instance_valid(_portal_cover):
-		_portal_cover.finish()
-	_portal_cover = null
-
-
-## O servidor mandou outro welcome (entrou/saiu da arena do Coliseu, [JOGO-28]): troca para a cena da zona nova, que
-## cria tudo de novo a partir do [Network].
+## O servidor mandou outro welcome (passou por um arco [MUN-07], renasceu no lobby, entrou/saiu da arena do Coliseu
+## [JOGO-28]): cobre a tela na hora e troca para a cena da zona nova, que cria tudo de novo a partir do [Network].
 func _on_zone_changed(_player_id: String) -> void:
 	if not is_inside_tree():
 		return
+	var cover: ZoneLoadingScreen = ZoneLoadingScreen.new()
+	cover.title = "Viajando…"
+	add_child(cover)
 	print("[zona] trocando de cena: %s" % Network.instance.zone_scene())
 	get_tree().change_scene_to_file.call_deferred(Network.instance.zone_scene())
 
@@ -509,9 +486,13 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(_loading_screen):
 		_loading_screen = null
-		# Mundo na tela: diz onde você está (lobby ou qual mapa, [MUN-06]).
+		# Mundo na tela: diz onde você está (lobby ou qual mapa, [MUN-06]) e avisa se o mapa é acima do nível ([MUN-07]:
+		# só avisa, não bloqueia).
 		var arrival: String = ZoneCatalog.path("arrival") if not Network.instance.is_arena() else ""
 		if not arrival.is_empty():
+			var min_level: int = ZoneCatalog.integer("min_level")
+			if Network.instance.level < min_level:
+				arrival += "\nNível recomendado %d-%d" % [min_level, ZoneCatalog.integer("max_level")]
 			_hud.show_toast(arrival)
 		return
 	if _loading_screen.is_covering():
@@ -842,8 +823,6 @@ func _on_group_notice(_code: String, message: String) -> void:
 ## Recusa do servidor (ex.: mochila cheia, recarga): aviso na tela; se era uma carta animada no toque, para.
 func _on_server_error(code: String, message: String) -> void:
 	_hud.show_toast(message)
-	if code == Protocol.ERR_TELEPORT_DENIED:
-		_end_portal_cover()
 	if code == Protocol.ERR_PLAYER_NOT_FOUND:
 		_hud.show_attributes_error(message)
 	elif code == Protocol.ERR_NOT_ENOUGH_DIAMONDS:
@@ -891,7 +870,7 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 	_hud.set_blacksmith_near(not own.dead and _near_service(network, own, "blacksmith"))
 	_hud.set_storage_near(not own.dead and _near_service(network, own, "storage"))
 	_hud.set_market_near(not own.dead and _near_service(network, own, "market"))
-	_hud.set_portal_near(not own.dead and _near_service(network, own, "portal"))
+	_hud.set_colosseum_near(not own.dead and _near_service(network, own, "colosseum"))
 	_hud.set_alchemy_near(not own.dead and _near_service(network, own, "alchemy"))
 	_hud.set_premium_near(not own.dead and _near_service(network, own, "premium"))
 	_hud.set_chest_near("" if own.dead else _near_open_chest(network, own))
@@ -943,8 +922,12 @@ func _on_gather_event(node_id: String, state: String, seconds: float, _respawn_i
 		if node.id == node_id:
 			item_id = node.item_id
 	_hud.show_gather(state, seconds, GatherNodes.NAMES.get(item_id, "item"), item_id)
-	if state == "done" and _gather_nodes != null:
-		_gather_nodes.refresh_now()
+
+
+## A lista dos pontos de coleta mudou (alguém coletou, ou um voltou em outro lugar): redesenha.
+func _on_gather_nodes_changed() -> void:
+	if _gather_nodes != null:
+		_gather_nodes.setup(Network.instance.gather_nodes)
 
 
 ## Distância máxima (m) do baú aberto para o botão "Abrir baú" aparecer ([JOGO-19]). ATENÇÃO: = CHEST_RANGE em

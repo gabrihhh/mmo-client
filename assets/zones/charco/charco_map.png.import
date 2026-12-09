@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://clrtdl4aw86k0"
+path="res://.godot/imported/charco_map.png-b8f2b607b6572cbaa6089f6b9615202d.image"
+
+[deps]
+
+source_file="res://assets/zones/charco/charco_map.png"
+dest_files=["res://.godot/imported/charco_map.png-b8f2b607b6572cbaa6089f6b9615202d.image"]
+
+[params]
+

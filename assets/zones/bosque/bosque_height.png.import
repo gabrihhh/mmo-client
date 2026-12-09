@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6xjm4cd0f8ts"
+path="res://.godot/imported/bosque_height.png-7ecbbb76e2e7184a04c5082b47896d53.image"
+
+[deps]
+
+source_file="res://assets/zones/bosque/bosque_height.png"
+dest_files=["res://.godot/imported/bosque_height.png-7ecbbb76e2e7184a04c5082b47896d53.image"]
+
+[params]
+

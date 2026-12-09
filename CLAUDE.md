@@ -78,7 +78,6 @@ tools/build_desktop.sh all                        # gera o jogo de PC: build/dis
 tools/publish_update.sh desktop                   # publica o pacote do jogo de PC ([INFRA-08])
 tools/install_windows.sh                          # instala o .exe e cria o atalho MMO na Área de Trabalho ([CLI-15])
 godot --path . -- --dev-user=T --dev-window=1600x900 --screenshot=/tmp/p.png   # print da tela e fecha ([CLI-12])
-python3 tools/blender/export_zone.py                         # spawn.blend → mapa da zona 1 + monstros ([ART-10])
 ```
 
 Código e identificadores em inglês; comentários e docs em português.
