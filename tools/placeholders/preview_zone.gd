@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ## Rodar da pasta mmo-client (precisa de tela, não roda com --headless):
 ##   godot --path . --resolution 1280x720 --script res://tools/placeholders/preview_zone.gd -- saida.png lobby 0 0 24
-## Argumentos: arquivo, zona (lobby | map_0_40), x e z do ponto olhado (m), distância da câmera (m) e, opcional, um
+## Argumentos: arquivo, zona (lobby | map_0_40 | arena = coliseu da partida, [ArenaScenery]), x e z do ponto olhado (m), distância da câmera (m) e, opcional, um
 ## JSON com os pontos de coleta ([JOGO-34], lista de { id, itemId, x, z } como no welcome) para desenhar com
 ## [GatherNodes]. No mmo-server: `npx tsx -e "import('./src/zones/gathering.ts').then(m => console.log(JSON.stringify(m.map040GatherNodes())))" > nos.json`.
 
@@ -38,7 +38,8 @@ func _build() -> void:
 	ZoneCatalog.forced_id = args[1] if args.size() > 1 else ZoneCatalog.LOBBY
 	var focus: Vector3 = Vector3(float(args[2]) if args.size() > 2 else 0.0, 0.0, float(args[3]) if args.size() > 3 else 0.0)
 	var distance: float = float(args[4]) if args.size() > 4 else 24.0
-	var zone: PackedScene = load("res://scenes/world/zone.tscn") as PackedScene
+	var arena: bool = args.size() > 1 and args[1] == "arena"
+	var zone: PackedScene = load("res://scenes/world/arena.tscn" if arena else "res://scenes/world/zone.tscn") as PackedScene
 	var world: Node3D = Node3D.new()
 	get_root().add_child(world)
 	# Céu e sol da cena da zona (sem o script da zona, que pede o servidor).
@@ -48,9 +49,11 @@ func _build() -> void:
 		template.remove_child(node)
 		world.add_child(node)
 	template.free()
-	var scenery: VoxelZoneScenery = VoxelZoneScenery.new()
-	world.add_child(scenery)
-	for entry: Array in STATIONS.get(ZoneCatalog.current_id(), []):
+	if arena:
+		world.add_child(ArenaScenery.new())
+	else:
+		world.add_child(VoxelZoneScenery.new())
+	for entry: Array in ([] if arena else STATIONS.get(ZoneCatalog.current_id(), [])):
 		var state: PlayerState = PlayerState.new()
 		state.id = entry[0]
 		state.service = entry[0]

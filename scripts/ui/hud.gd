@@ -1585,7 +1585,7 @@ func _build_colosseum_ui() -> void:
 	_colosseum_button = _ranking_button.duplicate() as Button
 	_colosseum_button.name = "ColosseumButton"
 	_colosseum_button.text = "Coliseu"
-	PixelMenuPanel.set_icon(_colosseum_button, "sword_crossed")
+	PixelMenuPanel.set_icon(_colosseum_button, "icon_colosseum")
 	_premium_button.add_sibling(_colosseum_button)
 	_colosseum_button.pressed.connect(_open_panel.bind(_colosseum_panel))
 	_leave_match_button = _ranking_button.duplicate() as Button
@@ -1630,7 +1630,7 @@ func _build_colosseum_ui() -> void:
 	root.add_child(_prep_button)
 	root.move_child(_prep_button, _menu_dimmer.get_index())
 	_queue_chip = PixelMenuPanel.make_button("")
-	PixelMenuPanel.set_icon(_queue_chip, "sword_crossed", 28)
+	PixelMenuPanel.set_icon(_queue_chip, "icon_colosseum", 28)
 	_queue_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_queue_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_queue_chip.offset_top = 270.0

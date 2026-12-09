@@ -21,30 +21,30 @@ func _ready() -> void:
 	ZoneTerrain.use_zone()
 	ZoneTerrain.preload_heights()
 	ZoneInfo.use_zone()
-	_add_map()
-	_add_props()
+	add_map(self, ZoneCatalog.path("model"))
+	add_props(self, ZoneCatalog.path("props"), ZoneCatalog.path("props_dir"))
 	_add_fires()
 	if not ZoneInfo.regions().is_empty():
 		add_child(RegionLines.new())
 
 
-## O chão voxel da zona, com o material de cor por vértice (o do .glb é só um marcador).
-func _add_map() -> void:
-	var model_path: String = ZoneCatalog.path("model")
+## Põe em [param parent] o chão voxel [param model_path] (.glb do mmo-create), com o material de cor por vértice (o do
+## .glb é só um marcador). Também usado pela arena do Coliseu ([ArenaScenery], [CRIA-12]).
+static func add_map(parent: Node3D, model_path: String) -> void:
 	var scene: PackedScene = load(model_path) as PackedScene
 	if scene == null:
 		push_error("VoxelZoneScenery: não li %s" % model_path)
 		return
 	var map: Node3D = scene.instantiate() as Node3D
 	map.name = "Map"
-	add_child(map)
+	parent.add_child(map)
 	VoxelMaterial.apply(map)
 
 
-## Cenários em MultiMesh, um por (cenário, bloco). Formato do JSON (mmo-create, `buildVoxelMap`): `props` = nomes;
+## Põe em [param parent] os cenários da lista [param list_path] em MultiMesh, um por (cenário, bloco); a malha de cada
+## um vem de [param props_dir]/<nome>.glb. Formato do JSON (mmo-create, `buildVoxelMap`): `props` = nomes;
 ## `instances` = [índice em props, x, altura do chão, z, giro em graus em volta do Y].
-func _add_props() -> void:
-	var list_path: String = ZoneCatalog.path("props")
+static func add_props(parent: Node3D, list_path: String, props_dir: String) -> void:
 	if list_path.is_empty() or not ResourceLoader.exists(list_path):
 		return
 	var json: JSON = load(list_path) as JSON
@@ -56,7 +56,7 @@ func _add_props() -> void:
 	var instances: Array = data.get("instances", []) if data.get("instances") is Array else []
 	var meshes: Array[Mesh] = []
 	for prop_name: Variant in names:
-		meshes.append(_prop_mesh(str(prop_name)))
+		meshes.append(_prop_mesh(props_dir + str(prop_name) + ".glb"))
 	# (índice do cenário, bloco) → transformações.
 	var groups: Dictionary[String, Array] = {}
 	for entry: Variant in instances:
@@ -83,12 +83,11 @@ func _add_props() -> void:
 		instance.name = "Props_%s" % key.replace(":", "_")
 		instance.multimesh = multimesh
 		instance.material_override = VoxelMaterial.shared()
-		add_child(instance)
+		parent.add_child(instance)
 
 
-## Malha do cenário [param prop_name] (a primeira do .glb dele, sem esqueleto); null se não existir.
-func _prop_mesh(prop_name: String) -> Mesh:
-	var prop_path: String = ZoneCatalog.path("props_dir") + prop_name + ".glb"
+## Malha do cenário [param prop_path] (a primeira do .glb, sem esqueleto); null se não existir.
+static func _prop_mesh(prop_path: String) -> Mesh:
 	var scene: PackedScene = load(prop_path) as PackedScene
 	if scene == null:
 		push_error("VoxelZoneScenery: não li %s" % prop_path)
