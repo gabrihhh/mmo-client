@@ -588,14 +588,6 @@ layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("6_inventory_view")
 
-[node name="InventoryBackButton" type="Button" parent="Root/InventoryPanel/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 92)
-layout_mode = 2
-theme_override_font_sizes/font_size = 34
-text = "common.back"
-theme_type_variation = &"PixelButton"
-
 [node name="ItemDetailPanel" type="PanelContainer" parent="Root"]
 unique_name_in_owner = true
 visible = false

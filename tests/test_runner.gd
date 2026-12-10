@@ -356,8 +356,9 @@ func _check_smith_dagger(hud: Hud, ui_size: Vector2i) -> void:
 	var attrs: Array = ["damage", "crit", "speed", "lifesteal", "defense", "health", "pierce", "cooldown", "mana", "regen"]
 	var data: Dictionary = {"equipped": {"hand": {"uid": "d1", "itemId": "assassin_daggers", "name": "Adagas", "slot": "hand", "level": 7,
 			"upgradeAttributes": attrs, "upgradeCost": 100, "upgradeChance": 0.5}},
-		"bag": [{"uid": "r1", "itemId": "ruby_red", "name": "Rubi vermelho", "kind": "material", "count": 3, "maxStack": 99},
-			{"uid": "p1", "itemId": "health_potion", "name": "Poção de vida", "kind": "potion", "count": 2, "maxStack": 99}]}
+		"bagCapacity": 30,
+		"bag": [{"uid": "r1", "itemId": "ruby_red", "name": "Rubi vermelho", "kind": "material", "count": 3, "maxStack": 99, "pos": 5},
+			{"uid": "p1", "itemId": "health_potion", "name": "Poção de vida", "kind": "potion", "count": 2, "maxStack": 99, "pos": 9}]}
 	smith_panel.show_inventory(InventoryState.from_dict(data))
 	smith_panel._select("d1")
 	await process_frame
@@ -367,6 +368,17 @@ func _check_smith_dagger(hud: Hud, ui_size: Vector2i) -> void:
 	var item_box: Vector2 = smith_panel._selected_slot.size
 	var stone_box: Vector2 = smith_panel._stone_slot.size
 	_check(is_equal_approx(item_box.x, item_box.y) and is_equal_approx(stone_box.x, stone_box.y), "quadro do item e encaixe da pedra quadrados (%s; %s / %s)" % [ui_size, item_box, stone_box])
+	# Lista idêntica ao Inventário: 4 vestidos, a mochila na fileira seguinte e cada item na vaga que o jogador deixou.
+	var state: InventoryState = InventoryState.from_dict(data)
+	_check(state.bag_cell(5) != null and state.bag_cell(5).uid == "r1" and state.bag_cell(9).uid == "p1" and state.bag_cell(0) == null,
+		"InventoryState.cells respeita a vaga (pos) de cada item")
+	var columns: int = smith_panel._pick_grid.columns
+	var first_bag: int = InventoryState.SLOTS.size() + (columns - InventoryState.SLOTS.size() % columns) % columns
+	_check(smith_panel._pick_grid.get_child_count() == first_bag + 30, "lista do Ferreiro tem as 30 vagas da mochila (%s)" % ui_size)
+	var cell_five: ItemSlot = smith_panel._pick_grid.get_child(first_bag + 5) as ItemSlot
+	_check(cell_five.item != null and cell_five.item.uid == "r1", "rubi aparece na vaga 5, como no Inventário (%s)" % ui_size)
+	_check(smith_panel._upgrade_info.text.contains("50%"), "chance e falha aparecem acima do botão (%s)" % ui_size)
+	_check(smith_panel._upgrade_button.text == I18n.t("smith.upgrade"), "botão só diz Melhorar (%s)" % ui_size)
 	smith_panel._on_pick_pressed("r1")
 	await process_frame
 	_check(smith_panel._stone_id == "ruby_red" and is_equal_approx(smith_panel._stone_slot.size.x, smith_panel._stone_slot.size.y)

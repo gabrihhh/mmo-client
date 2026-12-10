@@ -1085,11 +1085,17 @@ func send_bag_split(uid: String, amount: int) -> void:
 		_send(Protocol.MSG_BAG_SPLIT, {"uid": uid, "amount": amount})
 
 
-## Pede para trocar de lugar os itens das vagas [param from] e [param to] da mochila (vaga livre = leva para o fim).
+## Pede para levar o item da vaga [param from] para a vaga [param to] da mochila (livre = fica lá; ocupada = trocam).
 ## Pilha solta sobre outra igual junta as duas ([JOGO-34]).
 func send_bag_move(from: int, to: int) -> void:
 	if _authenticated:
 		_send(Protocol.MSG_BAG_MOVE, {"from": from, "to": to})
+
+
+## "Organizar" a mochila ([CLI-10]): o servidor junta pilhas, ordena e tira os buracos.
+func send_bag_sort() -> void:
+	if _authenticated:
+		_send(Protocol.MSG_BAG_SORT, {})
 
 
 func _notification(what: int) -> void:

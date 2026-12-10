@@ -88,7 +88,7 @@ extends RefCounted
 ## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
-const VERSION: int = 55
+const VERSION: int = 56
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -145,9 +145,11 @@ const MSG_EQUIP: String = "equip"
 ## Tira o item do slot para a mochila. data: { slot: "hand" | "head" | "chest" | "feet", index?: vaga da mochila onde
 ## foi solto (sem = no fim) }.
 const MSG_UNEQUIP: String = "unequip"
-## Organiza a mochila: troca o item da vaga [code]from[/code] com o da vaga [code]to[/code] (vaga livre = vai para o
-## fim). data: { from: int, to: int }. Ver mmo-docs [JOGO-04], [CLI-10].
+## Arrasta um item na mochila: [code]from[/code] e [code]to[/code] são **vagas** da grade (0 = primeira): vaga livre =
+## o item fica lá; ocupada = trocam de lugar. data: { from: int, to: int }. Ver mmo-docs [JOGO-04], [CLI-10].
 const MSG_BAG_MOVE: String = "bag_move"
+## "Organizar": junta pilhas iguais, ordena e tira os buracos da mochila. Sem dados. v56, [CLI-10].
+const MSG_BAG_SORT: String = "bag_sort"
 ## Divide uma pilha da mochila: { uid, amount } tira [code]amount[/code] unidades para uma vaga nova ([JOGO-34]).
 ## Responde com o [code]inventory[/code] novo.
 const MSG_BAG_SPLIT: String = "bag_split"

@@ -33,6 +33,8 @@ signal play_area_changed
 signal unequip_requested(slot: String, index: int)
 ## Arrastou um item da mochila da vaga [param from] para a [param to] ([CLI-10]).
 signal bag_move_requested(from: int, to: int)
+## "Organizar" a mochila ([CLI-10]).
+signal bag_sort_requested
 ## Confirmou destruir o item [param uid] na ficha ([JOGO-24]).
 signal item_destroy_requested(uid: String)
 ## "Dividir" na ficha de uma pilha ([JOGO-34]): [param amount] unidades de [param uid] vão para uma vaga nova.
@@ -394,7 +396,6 @@ func _ready() -> void:
 	(%CloseMapButton as Button).pressed.connect(_open_panel.bind(null))
 	(%MapBackButton as Button).pressed.connect(_open_panel.bind(_menu_panel))
 	(%CloseMenuButton as Button).pressed.connect(_open_panel.bind(null))
-	(%InventoryBackButton as Button).pressed.connect(_open_panel.bind(_menu_panel))
 	(%CloseInventoryButton as Button).pressed.connect(_open_panel.bind(null))
 	# X vermelho em pixel art nos botões de fechar das cenas (a fonte não tem "✕").
 	for close_name: String in ["CloseMapButton", "CloseMenuButton", "CloseInventoryButton"]:
@@ -406,6 +407,7 @@ func _ready() -> void:
 	_inventory_view.equip_requested.connect(equip_requested.emit)
 	_inventory_view.unequip_requested.connect(unequip_requested.emit)
 	_inventory_view.bag_move_requested.connect(bag_move_requested.emit)
+	_inventory_view.bag_sort_requested.connect(bag_sort_requested.emit)
 	_inventory_view.consumable_set_requested.connect(consumable_set_requested.emit)
 	_item_detail.back_pressed.connect(func() -> void: _open_panel(_inventory_panel))
 	_item_detail.action_pressed.connect(_on_item_action)
@@ -2477,6 +2479,8 @@ const DESKTOP_VITALS_WIDTH: float = 540.0
 const DESKTOP_BAR_SEPARATION: int = 16
 ## PC: folga (px) que toda janela deixa em cima e embaixo (pedido do dono, 2026-12-08: o Menu encostava nas bordas).
 const DESKTOP_PANEL_MARGIN: float = 56.0
+## Celular: folga (px) em cima e embaixo do Inventário.
+const TOUCH_INVENTORY_MARGIN: float = 32.0
 ## PC: largura máxima (px) do Inventário, que abre largo com boneco e mochila lado a lado ([InventoryView]).
 const DESKTOP_WIDE_PANEL_MAX: float = 1500.0
 ## PC: folga (px) entre as duas colunas do Ferreiro largo (a da direita é a lista de itens, [BlacksmithPanel]).
@@ -2563,6 +2567,10 @@ func _apply_desktop_column() -> void:
 ## espaço é reduzida por escala, inteira e no meio (a animação de abrir termina nessa escala, [UiFx]). No celular, nada.
 func _fit_desktop_panel(panel: PanelContainer) -> void:
 	if not InputActions.is_desktop():
+		# Celular: o Inventário (sem o "Voltar", só o X) não encosta na borda de cima nem na de baixo da tela.
+		if panel == _inventory_panel:
+			panel.offset_top = TOUCH_INVENTORY_MARGIN
+			panel.offset_bottom = -TOUCH_INVENTORY_MARGIN
 		return
 	if is_zero_approx(panel.anchor_top) and is_equal_approx(panel.anchor_bottom, 1.0):
 		panel.offset_top = DESKTOP_PANEL_MARGIN

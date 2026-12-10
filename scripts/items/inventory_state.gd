@@ -66,6 +66,9 @@ class Item:
 	## Quanto a Loja do Ferreiro paga por este item, em moedas ([JOGO-23]).
 	## ATENÇÃO: sellPrice do ItemView em mmo-server/src/net/protocol.ts (conta em src/items/shop.ts).
 	var sell_price: int = 0
+	## Vaga na grade da mochila (0 = primeira); -1 = fora da mochila ou sem vaga (o servidor sempre manda na mochila).
+	## ATENÇÃO: ItemView.pos em mmo-server/src/net/protocol.ts.
+	var pos: int = -1
 
 	## Nome com o nível: "Espada Longa +3" (+0 = só o nome); pilha com a quantidade: "Areia x12" ([JOGO-34]).
 	func display_name() -> String:
@@ -119,6 +122,7 @@ class Item:
 		item.xp_next = Protocol.read_float(data, "xpNext")
 		item.fusion_xp = Protocol.read_float(data, "fusionXp")
 		item.sell_price = Protocol.read_int(data, "sellPrice")
+		item.pos = Protocol.read_int(data, "pos", -1)
 		return item
 
 
@@ -137,6 +141,32 @@ var storage_tab_cost: int = 0
 var consumable_ids: Array[String] = ["", ""]
 var consumable_names: Array[String] = ["", ""]
 var consumable_counts: Array[int] = [0, 0]
+## As vagas da mochila na grade: [code]cells()[k][/code] = item da vaga k ou null (vaga livre, pode ter buraco no meio).
+## Quem tem [member Item.pos] válido e livre fica nele; os outros ocupam as primeiras vagas livres (mesma regra do
+## servidor, mmo-server/src/items/bagLayout.ts). Tamanho = o maior entre a capacidade e os itens.
+func cells() -> Array[Item]:
+	var result: Array[Item] = []
+	result.resize(maxi(bag_capacity, bag.size()))
+	var loose: Array[Item] = []
+	for item: Item in bag:
+		if item.pos >= 0 and item.pos < result.size() and result[item.pos] == null:
+			result[item.pos] = item
+		else:
+			loose.append(item)
+	var next: int = 0
+	for item: Item in loose:
+		while result[next] != null:
+			next += 1
+		result[next] = item
+	return result
+
+
+## O item da vaga [param index] da mochila, ou null (livre / fora da grade).
+func bag_cell(index: int) -> Item:
+	var all: Array[Item] = cells()
+	return all[index] if index >= 0 and index < all.size() else null
+
+
 ## Ataque simples sem arma.
 var unarmed_attack: AbilityView = AbilityView.new("punch", "Soco", "hand", AbilityView.AimType.DIRECTION, 1.5)
 

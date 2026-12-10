@@ -74,6 +74,7 @@ func _ready() -> void:
 	_hud.equip_requested.connect(Network.instance.send_equip)
 	_hud.unequip_requested.connect(Network.instance.send_unequip)
 	_hud.bag_move_requested.connect(Network.instance.send_bag_move)
+	_hud.bag_sort_requested.connect(Network.instance.send_bag_sort)
 	_hud.item_destroy_requested.connect(Network.instance.send_item_destroy)
 	_hud.bag_split_requested.connect(Network.instance.send_bag_split)
 	# Alquimia ([JOGO-34]): receitas, craft, cartas de poção e coleta.

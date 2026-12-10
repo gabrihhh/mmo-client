@@ -29,7 +29,9 @@ const RARITY_LINE_PX: float = 3.0
 const ICON_MARGIN_PX: float = 10.0
 ## Quanto (px) o dedo pode andar e ainda contar como toque; mais que isso = rolando.
 const DRAG_CANCEL_PX: float = 14.0
-## Quanto tempo (s) segurando parado até pegar o item para arrastar.
+## PC: quanto (px) o mouse apertado anda até pegar o item para arrastar (sem o atraso de segurar do celular).
+const DESKTOP_DRAG_START_PX: float = 5.0
+## Quanto tempo (s) segurando parado até pegar o item para arrastar (celular).
 const HOLD_TO_DRAG_S: float = 0.25
 ## Cor do fundo do quadro.
 const BACKGROUND: Color = Color(0.11, 0.08, 0.06, 0.95)
@@ -113,6 +115,10 @@ func _gui_input(event: InputEvent) -> void:
 		if _dragging:
 			accept_event()
 			drag_moved.emit(motion.global_position)
+		elif _held and draggable and item != null and InputActions.is_desktop():
+			# PC: com o botão do mouse apertado, mexer um pouco já pega o item (sem esperar o "segurar", que é do dedo).
+			if motion.position.distance_to(_press_position) > DESKTOP_DRAG_START_PX:
+				_start_drag()
 		elif _held and motion.position.distance_to(_press_position) > DRAG_CANCEL_PX:
 			_held = false
 			queue_redraw()
@@ -124,10 +130,15 @@ func _process(delta: float) -> void:
 		return
 	_held_time += delta
 	if _held_time >= HOLD_TO_DRAG_S:
-		_dragging = true
-		drag_started.emit()
-		drag_moved.emit(get_global_rect().position + _press_position)
-		queue_redraw()
+		_start_drag()
+
+
+## Pega o item para arrastar: avisa quem escuta e põe o "fantasma" no ponto do toque.
+func _start_drag() -> void:
+	_dragging = true
+	drag_started.emit()
+	drag_moved.emit(get_global_rect().position + _press_position)
+	queue_redraw()
 
 
 ## Arrastando um item agora.

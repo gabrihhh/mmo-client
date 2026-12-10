@@ -6,17 +6,19 @@ extends PanelContainer
 ## ```
 ## ┌──────── Ferreiro ─────── [X]┐
 ## │ (●) 1.234 moedas              │
-## │ [ícone]  Espada Longa +3      │  item escolhido
+## │ [ícone][pedra] Espada Longa +3│  item escolhido e o encaixe da pedra
 ## │          Dano 5 · Defesa 1    │
 ## │ Escolha o que melhorar:       │
 ## │ [Dano      5 → 7   (+2)]      │  um botão por atributo do conjunto
 ## │ [Crítico   novo    (+1)]      │  (novo = +1; o item já tem = +2)
-## │ [ Melhorar · 118 · 59% ]      │
+## │ Sucesso: 59% · Falha: 41%     │  com pedra: "59% + 10% (pedra) = 69%"
+## │ Custo: 118 moedas             │
+## │ [        Melhorar        ]    │
 ## │ Deu certo! Espada Longa +4    │  resultado
-## │ Seus itens:                   │
-## │ [■][■][■][■][■] (rola)        │  vestidos primeiro, depois a mochila
-## │ [Voltar]                      │
+## │ Inventário:                   │
+## │ [■][■][■][■][■] (rola)        │  igual ao Inventário do jogador (vestidos + vagas da mochila)
 ## └───────────────────────────────┘
+## Sem botão "Voltar": o X do topo fecha (2026-12-10, pedido do dono, para sobrar espaço).
 ## ```
 ## Preço e chance vêm prontos do servidor (no inventário); o servidor confere tudo e sorteia ([JOGO-16]).
 ## Tocar no quadro do item escolhido **tira ele de lá** (volta a "Escolha um item"). Item escolhido que estava vestido
@@ -99,6 +101,8 @@ var _selected_attrs: Label = null
 ## Botões dos atributos em grade de 2 colunas (o ferreiro aceita os 10 em qualquer peça desde 2026-11-27).
 var _attribute_box: GridContainer = null
 var _upgrade_button: Button = null
+## Linha acima do "Melhorar": sucesso, falha e custo (com a pedra: "59% + 10% (pedra) = 69%").
+var _upgrade_info: Label = null
 var _result_label: Label = null
 var _pick_grid: GridContainer = null
 var _forge: UpgradeForge = null
@@ -186,29 +190,27 @@ func _ready() -> void:
 	_tab_bar.tab_selected.connect(_set_mode)
 	column.add_child(_tab_bar)
 
-	# Corpo com rolagem: o que sobrar de altura (atributos de uma adaga, descrição...) rola em vez de esticar a janela
-	# além da borda da tela. O Voltar fica fora dele, sempre à vista.
-	var body_scroll: ScrollContainer = ScrollContainer.new()
-	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body_scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
-	column.add_child(body_scroll)
 	var body: HBoxContainer = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 24)
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_scroll.add_child(body)
+	column.add_child(body)
+	# Coluna principal com rolagem: o que sobrar de altura (atributos de uma adaga, descrição...) rola em vez de esticar
+	# a janela além da borda da tela. Com a lista ao lado (PC) ela fica parada na coluna da direita ([member _side]).
+	var main_scroll: ScrollContainer = ScrollContainer.new()
+	main_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main_scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
+	body.add_child(main_scroll)
 	_main = VBoxContainer.new()
 	_main.add_theme_constant_override("separation", 12)
 	_main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(_main)
+	main_scroll.add_child(_main)
 	_side = VBoxContainer.new()
 	_side.add_theme_constant_override("separation", 12)
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side.visible = false
 	body.add_child(_side)
-	# Daqui até a lista, tudo vai na coluna principal (o Voltar volta para a de fora, embaixo das duas).
-	var outer: VBoxContainer = column
+	# Daqui até a lista, tudo vai na coluna principal.
 	column = _main
 
 	var selected: HBoxContainer = HBoxContainer.new()
@@ -261,6 +263,10 @@ func _ready() -> void:
 	_attribute_box.add_theme_constant_override("h_separation", 8)
 	_attribute_box.add_theme_constant_override("v_separation", 8)
 	_upgrade_section.add_child(_attribute_box)
+	# Chance de dar certo / errar e o preço, em cima do botão (o botão só diz "Melhorar").
+	_upgrade_info = _label("", 26, Color(1, 1, 1, 0.9))
+	_upgrade_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_section.add_child(_upgrade_info)
 	_upgrade_button = PixelMenuPanel.make_button(I18n.t("smith.upgrade"))
 	_upgrade_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
@@ -325,11 +331,6 @@ func _ready() -> void:
 	_pick_grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(_pick_grid)
 
-	var back: Button = PixelMenuPanel.make_button(I18n.t("common.back"))
-	I18n.bind(back, "common.back")
-	back.custom_minimum_size = Vector2(0.0, 88.0)
-	back.pressed.connect(close_pressed.emit)
-	outer.add_child(back)
 	_side.resized.connect(_fit_pick_columns)
 	# Forja por cima de tudo (último filho: o PanelContainer a estica sobre o conteúdo).
 	_forge = UpgradeForge.new()
@@ -351,6 +352,7 @@ func set_side_list(enabled: bool) -> void:
 	_side.visible = enabled and _mode != "furnace"
 	if not enabled:
 		_pick_grid.columns = 5
+		_rebuild_pick_grid()
 	_fit_pick_columns()
 	_refresh_selected()
 
@@ -365,7 +367,11 @@ func _fit_pick_columns() -> void:
 	if not _side_list or _side.size.x <= 0.0:
 		return
 	var gap: float = float(_pick_grid.get_theme_constant("h_separation"))
-	_pick_grid.columns = maxi(1, floori((_side.size.x + gap) / (PICK_SLOT_PX + gap)))
+	# No máximo as colunas do Inventário do PC (a lista fica igual à dele quando cabe).
+	var fit: int = clampi(floori((_side.size.x + gap) / (PICK_SLOT_PX + gap)), 1, InventoryView.DESKTOP_BAG_COLUMNS)
+	if fit != _pick_grid.columns:
+		_pick_grid.columns = fit
+		_rebuild_pick_grid()
 
 
 ## Inventário novo (troca, melhoria): refaz a lista e mantém o item escolhido, se ainda existir.
@@ -519,17 +525,46 @@ func _find(uid: String) -> InventoryState.Item:
 
 func _refresh() -> void:
 	_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(_gold)})
+	_pick_label.text = I18n.t("smith.for_sale") if _in_shop_buy() else I18n.t("smith.your_items")
+	_rebuild_pick_grid()
+	_refresh_selected()
+
+
+## Refaz a grade da lista. Comprando na Loja: as peças à venda. Nos outros casos o **Inventário idêntico ao do
+## jogador**: os 4 quadros vestidos e a grade da mochila com as mesmas vagas e buracos que ele deixou (vaga livre =
+## quadro vazio; [method InventoryState.cells]).
+func _rebuild_pick_grid() -> void:
 	for child: Node in _pick_grid.get_children():
 		child.queue_free()
-	_pick_label.text = I18n.t("smith.for_sale") if _in_shop_buy() else I18n.t("smith.your_items")
-	for item: InventoryState.Item in _pick_items():
-		var view: ItemSlot = ItemSlot.new()
-		view.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
-		view.show_item(item)
+	if _in_shop_buy():
+		for offer: InventoryState.Item in _offers:
+			_add_pick_cell(offer)
+		return
+	if _inventory == null:
+		return
+	for slot: String in InventoryState.SLOTS:
+		_add_pick_cell(_inventory.item_in(slot))
+	# A mochila começa numa fileira nova, como no Inventário.
+	var columns: int = maxi(1, _pick_grid.columns)
+	for k: int in range((columns - InventoryState.SLOTS.size() % columns) % columns):
+		var spacer: Control = Control.new()
+		spacer.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
+		_pick_grid.add_child(spacer)
+	for cell: InventoryState.Item in _inventory.cells():
+		_add_pick_cell(cell)
+
+
+## Um quadro da lista: [param item] (null = vaga livre, sem toque).
+func _add_pick_cell(item: InventoryState.Item) -> void:
+	var view: ItemSlot = ItemSlot.new()
+	view.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
+	view.show_item(item)
+	if item == null:
+		view.disabled = true
+	else:
 		view.drop_highlight = 1 if item.uid == _selected_uid else 0
 		view.pressed.connect(_on_pick_pressed.bind(item.uid))
-		_pick_grid.add_child(view)
-	_refresh_selected()
+	_pick_grid.add_child(view)
 
 
 ## Toque num quadro da lista: peça = escolhe; rubi = vai para o encaixe da pedra; outro material/poção = aviso.
@@ -644,12 +679,17 @@ func _refresh_button() -> void:
 		_stone_id = ""
 	_refresh_stone_slot()
 	var bonus: float = STONE_BONUS.get(_stone_id, 0.0) if item != null and item.upgrade_chance < 1.0 else 0.0
+	_upgrade_button.text = I18n.t("smith.upgrade")
 	if item == null:
-		_upgrade_button.text = I18n.t("smith.upgrade")
+		_upgrade_info.text = ""
 		_upgrade_button.disabled = true
 		return
-	var chance: String = "%d%%" % roundi(minf(1.0, item.upgrade_chance + bonus) * 100.0) if item.upgrade_chance + bonus >= 0.01 else "1%"
-	_upgrade_button.text = I18n.t("smith.upgrade_to", {"level": item.level + 1, "n": InventoryView.format_gold(item.upgrade_cost), "chance": chance})
+	var base_pct: int = maxi(1, roundi(item.upgrade_chance * 100.0))
+	var total_pct: int = maxi(1, roundi(minf(1.0, item.upgrade_chance + bonus) * 100.0))
+	var success: String = "%d%%" % total_pct
+	if bonus > 0.0:
+		success = I18n.t("smith.info_stone", {"base": base_pct, "bonus": roundi(bonus * 100.0), "total": total_pct})
+	_upgrade_info.text = I18n.t("smith.info", {"success": success, "fail": 100 - total_pct, "n": InventoryView.format_gold(item.upgrade_cost)})
 	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost
 	if not _waiting and _selected_attribute.is_empty() and _result_label.text.is_empty():
 		_show_message(I18n.t("smith.pick_attr"), Color(1, 1, 1, 0.55))

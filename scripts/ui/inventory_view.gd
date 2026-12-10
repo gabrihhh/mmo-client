@@ -26,8 +26,10 @@ signal empty_slot_pressed(slot: String)
 signal equip_requested(uid: String)
 ## Tirar o item do [param slot] para a vaga [param index] da mochila.
 signal unequip_requested(slot: String, index: int)
-## Trocar de lugar os itens das vagas [param from] e [param to] da mochila.
+## Levar o item da vaga [param from] para a vaga [param to] da mochila (livre = fica lá; ocupada = trocam).
 signal bag_move_requested(from: int, to: int)
+## Apertou "Organizar" ([CLI-10]).
+signal bag_sort_requested
 ## Pôr a poção [param item_id] no consumível [param card] (0 ou 1); vazio = esvaziar ([JOGO-34]).
 signal consumable_set_requested(card: int, item_id: String)
 
@@ -175,6 +177,12 @@ func _build_status_row() -> Control:
 	_bag_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	_bag_label.text = I18n.t("inventory.tab_bag")
 	row.add_child(_bag_label)
+	var sort_button: Button = PixelMenuPanel.make_button(I18n.t("inventory.sort"))
+	sort_button.custom_minimum_size = Vector2(170.0, PixelMenuPanel.TOUCH_MIN_PX)
+	sort_button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+	I18n.bind(sort_button, "inventory.sort")
+	sort_button.pressed.connect(bag_sort_requested.emit)
+	row.add_child(sort_button)
 	return panel
 
 
@@ -258,11 +266,12 @@ func show_inventory(inventory: InventoryState) -> void:
 		_consumable_slots[i].show_item(potion, I18n.t("hud.potion"))
 		_consumable_slots[i].draggable = potion != null
 	_bag_label.text = I18n.t("inventory.bag_count", {"n": inventory.bag.size(), "max": inventory.bag_capacity})
-	for i: int in range(maxi(inventory.bag_capacity, inventory.bag.size())):
+	var cells: Array[InventoryState.Item] = inventory.cells()
+	for i: int in range(cells.size()):
 		var view: ItemSlot = ItemSlot.new()
 		view.custom_minimum_size = Vector2(BAG_SLOT_PX, BAG_SLOT_PX)
-		if i < inventory.bag.size():
-			var item: InventoryState.Item = inventory.bag[i]
+		if cells[i] != null:
+			var item: InventoryState.Item = cells[i]
 			view.show_item(item)
 			view.draggable = true
 			view.pressed.connect(item_pressed.emit.bind(item, false))
@@ -352,7 +361,7 @@ func _on_drag_started(bag_index: int, slot: String, consumable: int) -> void:
 	if consumable >= 0:
 		_drag_item = _consumable_item(consumable)
 	else:
-		_drag_item = _inventory.bag[bag_index] if bag_index >= 0 else _inventory.item_in(slot)
+		_drag_item = _inventory.bag_cell(bag_index) if bag_index >= 0 else _inventory.item_in(slot)
 	if _drag_item == null:
 		_cancel_drag()
 		return
@@ -440,7 +449,8 @@ func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, targe
 	if from_bag >= 0:
 		return "" if index == from_bag else "ok"
 	# Vestido → mochila: cabe se a vaga tem item do mesmo slot (troca) ou se há vaga livre.
-	if index < _inventory.bag.size() and _inventory.bag[index].slot == from_slot:
+	var there: InventoryState.Item = _inventory.bag_cell(index)
+	if there != null and there.slot == from_slot:
 		return "ok"
 	if _inventory.bag.size() >= _inventory.bag_capacity:
 		return I18n.t("hud.bag_full")
@@ -457,9 +467,9 @@ func _apply_drop(item: InventoryState.Item, from_bag: int, from_slot: String, ta
 	var index: int = target["bag"]
 	if from_bag >= 0:
 		bag_move_requested.emit(from_bag, index)
-	elif index < _inventory.bag.size() and _inventory.bag[index].slot == from_slot:
+	elif _inventory.bag_cell(index) != null and _inventory.bag_cell(index).slot == from_slot:
 		# Solto em cima de um item do mesmo slot: veste aquele (o vestido vai para a vaga dele).
-		equip_requested.emit(_inventory.bag[index].uid)
+		equip_requested.emit(_inventory.bag_cell(index).uid)
 	else:
 		unequip_requested.emit(from_slot, index)
 
