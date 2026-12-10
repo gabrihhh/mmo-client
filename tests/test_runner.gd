@@ -31,6 +31,16 @@ const TESTS: PackedStringArray = [
 	"_test_combat_feel",
 	"_test_key_bindings",
 	"_test_tickets_panel",
+	"_test_premium_showcase",
+	"_test_wardrobe_view",
+	"_test_player_cosmetics",
+	"_test_rename_panel",
+	"_test_i18n_keys",
+	"_test_i18n_t",
+	"_test_i18n_format",
+	"_test_locale_currency",
+	"_test_server_text",
+	"_test_no_hardcoded_pt",
 ]
 
 ## Conferências que deram certo / errado (um teste faz várias).
@@ -39,6 +49,9 @@ var _failed: int = 0
 
 
 func _initialize() -> void:
+	# Os testes conferem textos em português ([CLI-16]): idioma fixo, sem gravar no aparelho.
+	I18n.setup()
+	I18n.set_language("pt", false)
 	for test_name: String in TESTS:
 		var before: int = _failed
 		var finished: Variant = call(test_name)
@@ -55,6 +68,16 @@ func _run_async_tests() -> void:
 	if not finished:
 		_fail("_test_ui_layout não terminou (erro de execução? veja acima)")
 	print("%s %s" % ["ok    " if _failed == before else "FALHOU", "_test_ui_layout"])
+	before = _failed
+	var players: bool = await _test_player_text_nodes()
+	if not players:
+		_fail("_test_player_text_nodes não terminou (erro de execução? veja acima)")
+	print("%s %s" % ["ok    " if _failed == before else "FALHOU", "_test_player_text_nodes"])
+	before = _failed
+	var switched: bool = await _test_language_switch()
+	if not switched:
+		_fail("_test_language_switch não terminou (erro de execução? veja acima)")
+	print("%s %s" % ["ok    " if _failed == before else "FALHOU", "_test_language_switch"])
 	print("Resultado: %d conferências ok, %d falharam" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -425,6 +448,146 @@ func _test_tickets_panel() -> bool:
 	return true
 
 
+## Estado da Loja de teste ([JOGO-27]): vitrine com banner e 3 ofertas, uma aura possuída e uma não.
+func _premium_fixture(extra: Dictionary = {}) -> PremiumState:
+	var product := func(id: String, category: String, price: int, base: int, cosmetic: Dictionary = {}, owned: bool = false) -> Dictionary:
+		var entry: Dictionary = {"id": id, "category": category, "name": "Nome %s" % id, "description": "Desc", "price": price,
+			"basePrice": base, "discount": 0 if price == base else 100 - price * 100 / base, "once": not cosmetic.is_empty(), "owned": owned}
+		if not cosmetic.is_empty():
+			entry["cosmetic"] = cosmetic
+		return entry
+	var data: Dictionary = {
+		"diamonds": 1000,
+		"products": [
+			product.call("aura_arcane", "visual", 600, 600, {"id": "aura_arcane", "kind": "aura", "set": null}, true),
+			product.call("aura_ember", "visual", 480, 600, {"id": "aura_ember", "kind": "aura", "set": null}),
+			product.call("vip_30d", "vip", 240, 300),
+			product.call("bag_slots", "convenience", 250, 250),
+			product.call("rename", "convenience", 300, 300),
+		],
+		"packs": [],
+		"showcase": {
+			"banner": {"productId": "vip_30d", "price": 240, "basePrice": 300, "discount": 20, "endsIn": 190000},
+			"daily": [
+				{"productId": "aura_ember", "price": 480, "basePrice": 600, "discount": 20, "endsIn": 3600},
+				{"productId": "bag_slots", "price": 250, "basePrice": 250, "discount": 0, "endsIn": 3600},
+				{"productId": "aura_arcane", "price": 600, "basePrice": 600, "discount": 0, "endsIn": 3600},
+			],
+		},
+		"cosmetics": ["aura_arcane"],
+		"wardrobe": {"sets": {}, "weapons": {}, "aura": "aura_arcane", "trail": null},
+		"bagSlots": 0,
+		"rename": {"price": 300, "availableIn": 0, "reserved": [{"username": "Antigo", "expiresIn": 86400}]},
+		"guest": false,
+	}
+	data.merge(extra, true)
+	return PremiumState.from_dict(data)
+
+
+## Loja premium nova ([JOGO-27]): vitrine com cartões, preço riscado, "Adquirido"/"Usar", preço que mudou.
+func _test_premium_showcase() -> bool:
+	var state: PremiumState = _premium_fixture()
+	_check(state.banner != null and state.banner.discount == 20 and state.daily.size() == 3, "vitrine lida do servidor")
+	_check(state.owns("aura_arcane") and not state.owns("aura_ember") and state.wardrobe_aura == "aura_arcane", "cosméticos e Guarda-roupa lidos")
+	_check(state.rename_price == 300 and state.rename_reserved.size() == 1, "troca de nome lida")
+	var shop: PremiumShopPanel = PremiumShopPanel.new()
+	shop.show_state(state)
+	var cards: int = 0
+	for child: Node in shop._list.get_children():
+		if not child.is_queued_for_deletion() and String(child.name).begins_with("Card_"):
+			cards += 1
+	_check(cards == 4, "vitrine: banner + 3 ofertas em cartões (%d)" % cards)
+	var texts: String = ", ".join(_visible_texts(shop._list))
+	_check(texts.contains("acaba em"), "oferta mostra o contador")
+	_check(texts.contains("Adquirido") and texts.contains("Usar"), "cosmético que tem: Adquirido + Usar")
+	shop.open_product("aura_ember")
+	texts = ", ".join(_visible_texts(shop._list))
+	_check(texts.contains("Voltar à lista") and texts.contains("Comprar · 480"), "detalhe com o preço com desconto")
+	shop._arm("aura_ember")
+	var bought: Array = []
+	shop.buy_requested.connect(func(id: String, price: int) -> void: bought.append([id, price]))
+	shop._buy("aura_ember")
+	_check(bought == [["aura_ember", 480]], "comprar manda o preço mostrado")
+	shop.show_price_changed("aura_ember", 600)
+	_check(shop._confirm_id == "aura_ember" and not shop._busy, "preço mudou: pede confirmação de novo")
+	var guest: PremiumShopPanel = PremiumShopPanel.new()
+	guest.show_state(_premium_fixture({"guest": true}))
+	_check(", ".join(_visible_texts(guest._list)).contains(I18n.t(PremiumShopPanel.GUEST_TEXT)), "convidado: pede para criar conta")
+	shop.free()
+	guest.free()
+	return true
+
+
+## Guarda-roupa ([JOGO-37]): "Nenhuma" + o que tem; o que não tem leva à Loja; escolher emite o pedido.
+func _test_wardrobe_view() -> bool:
+	var view: WardrobeView = WardrobeView.new()
+	view.show_state(_premium_fixture(), null)
+	var owned: Button = view.find_child("Choice_aura_arcane", true, false) as Button
+	var locked: Button = view.find_child("Choice_aura_ember", true, false) as Button
+	_check(owned != null and locked != null, "auras no Guarda-roupa")
+	_check(locked != null and locked.text.contains("na Loja"), "a que não tem aparece com o selo da Loja")
+	var asked: Array = []
+	view.wardrobe_set_requested.connect(func(kind: String, set_name: String, id: String) -> void: asked.append([kind, set_name, id]))
+	var shop_asked: Array[String] = []
+	view.shop_requested.connect(func(id: String) -> void: shop_asked.append(id))
+	if owned != null:
+		owned.pressed.emit()
+	if locked != null:
+		locked.pressed.emit()
+	_check(asked == [["aura", "", "aura_arcane"]], "escolher a aura que tem pede ao servidor")
+	_check(shop_asked == ["aura_ember"], "a que não tem abre a Loja")
+	view.free()
+	return true
+
+
+## Visual cosmético no personagem ([JOGO-37]): PlayerState lê cosmetics e avisa; skin sem malha cai na peça normal.
+func _test_player_cosmetics() -> bool:
+	var state: PlayerState = PlayerState.new()
+	var changed: Array[int] = [0]
+	state.look_changed.connect(func() -> void: changed[0] += 1)
+	var look: Dictionary = {"head": "knight_helm", "chest": "knight_plate", "feet": "knight_greaves"}
+	state.set_look(look, {}, {"set": "skin_set_knight", "aura": "aura_arcane", "lixo": "x"})
+	_check(changed[0] == 1 and state.cosmetics == {"set": "skin_set_knight", "aura": "aura_arcane"}, "cosmetics lidos (só as chaves conhecidas)")
+	state.set_look(look, {}, {"set": "skin_set_knight", "aura": "aura_arcane"})
+	_check(changed[0] == 1, "igual: não avisa de novo")
+	state.set_look(look, {}, {})
+	_check(changed[0] == 2 and state.cosmetics.is_empty(), "sem cosmetics: volta ao normal")
+	var cosmetics: Dictionary[String, String] = {"set": "skin_set_knight"}
+	_check(ItemModels.shown_model_path("head", "knight_helm", cosmetics, Protocol.BODY_MALE) == ItemModels.model_path("knight_helm", Protocol.BODY_MALE),
+		"skin ainda sem malha: aparece a peça normal")
+	_check(ItemModels.skin_model_path("nao_existe", "head", Protocol.BODY_MALE).is_empty(), "skin desconhecida: sem malha")
+	var effects: CosmeticEffects = CosmeticEffects.new()
+	effects.bind(state)
+	state.set_look(look, {}, {"aura": "aura_ember", "trail": "trail_stardust"})
+	_check(effects.aura_id() == "aura_ember" and effects.trail_id() == "trail_stardust", "aura e rastro seguem o estado")
+	effects.free()
+	return true
+
+
+## Trocar o nome ([JOGO-38]): proibido/inválido avisa sem enviar; espera mostra a data; reservado volta sem espera.
+func _test_rename_panel() -> bool:
+	var panel: RenamePanel = RenamePanel.new()
+	panel.show_state(_premium_fixture(), "Atual")
+	var sent: Array = []
+	panel.rename_requested.connect(func(name: String, price: int) -> void: sent.append([name, price]))
+	_check(not panel.name_problem("Adm1n").is_empty() and not panel.name_problem("ab").is_empty(), "proibido e curto avisam")
+	_check(not panel.name_problem("Atual").is_empty(), "igual ao atual avisa")
+	panel._field.text = "Admin_9"
+	panel._on_confirm()
+	_check(sent.is_empty() and not panel._message.text.is_empty(), "nome proibido não é enviado")
+	_check(panel.find_child("Reserved_Antigo", true, false) != null and panel.is_reserved_mine("antigo"), "nome reservado: botão Voltar")
+	panel._field.text = "NovoNome"
+	panel._on_confirm()
+	panel._on_confirm()
+	_check(sent == [["NovoNome", 300]], "dois toques trocam pelo preço mostrado")
+	var waiting: RenamePanel = RenamePanel.new()
+	waiting.show_state(_premium_fixture({"rename": {"price": 300, "availableIn": 20 * 86400, "reserved": []}}), "Atual")
+	_check(waiting._wait_label.text.contains("Você poderá trocar em"), "na espera mostra a data")
+	panel.free()
+	waiting.free()
+	return true
+
+
 ## Textos de [Label]/[Button] dentro de [param root] (ignora os que vão ser apagados).
 func _visible_texts(root: Node) -> PackedStringArray:
 	var texts: PackedStringArray = []
@@ -516,8 +679,11 @@ func _check_tab_bar() -> void:
 	bar.free()
 	sub.free()
 	var shop: PremiumShopPanel = PremiumShopPanel.new()
-	_check(shop._product_bar.visible and shop._main_bar.selected == PremiumShopPanel._MAIN_PRODUCTS,
-		"Loja abre em Loja com as sub-abas de produto")
+	_check(not shop._product_bar.visible and shop._main_bar.selected == "showcase",
+		"Loja abre na Vitrine, sem as sub-abas de produto")
+	shop._main_bar.get_tab(PremiumShopPanel._MAIN_PRODUCTS).pressed.emit()
+	_check(shop._product_bar.visible and shop._tab == PremiumState.CATEGORY_VISUAL, "Loja mostra as sub-abas, começando no Visual")
+	shop._product_bar.get_tab(PremiumState.CATEGORY_VIP).pressed.emit()
 	shop._main_bar.get_tab("history").pressed.emit()
 	_check(not shop._product_bar.visible and shop._tab == "history", "Histórico esconde as sub-abas")
 	shop._main_bar.get_tab(PremiumShopPanel._MAIN_PRODUCTS).pressed.emit()
@@ -553,3 +719,224 @@ func _inside_scroll(control: Control) -> bool:
 			return true
 		parent = parent.get_parent()
 	return false
+
+
+# --- Idiomas e moeda ([CLI-16]) ---
+
+## Acentos do português: texto com eles numa tela em inglês = algo ficou sem tradução.
+const PT_ACCENTS: String = "ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔ"
+
+
+## pt.json e en.json com as mesmas chaves; toda chave do servidor (server_keys.json) nos dois, com os mesmos marcadores
+## e o português igual ao do servidor; marcadores iguais entre os idiomas em toda chave.
+func _test_i18n_keys() -> bool:
+	var pt: Dictionary = _json("res://i18n/pt.json")
+	var en: Dictionary = _json("res://i18n/en.json")
+	var server: Dictionary = _json("res://i18n/server_keys.json")
+	_check(pt.size() > 0 and pt.size() == en.size(), "pt.json e en.json com o mesmo número de chaves (%d × %d)" % [pt.size(), en.size()])
+	for key: Variant in pt:
+		_check(en.has(key), "en.json tem a chave %s" % key)
+		if en.has(key):
+			_check(_markers(str(pt[key])) == _markers(str(en[key])), "marcadores iguais em pt/en: %s" % key)
+	for key: Variant in en:
+		_check(pt.has(key), "pt.json tem a chave %s (está só no en.json)" % key)
+	var messages: Dictionary = server.get("messages", {})
+	var catalog: Dictionary = server.get("catalog", {})
+	_check(messages.size() > 100 and catalog.size() > 100, "server_keys.json com frases e catálogo")
+	for key: Variant in messages:
+		var entry: Dictionary = messages[key]
+		_check(pt.get(key, "") == entry.get("pt", "?"), "pt.json = português do servidor: %s" % key)
+		var params: PackedStringArray = []
+		for name: Variant in entry.get("params", []):
+			params.append(str(name))
+		params.sort()
+		_check(_markers(str(en.get(key, ""))) == params, "en.json com os marcadores do servidor: %s" % key)
+	for key: Variant in catalog:
+		_check(pt.get(key, "") == catalog[key] and en.has(key), "catálogo do servidor em pt/en: %s" % key)
+	return true
+
+
+## t(): troca em uma passada (nome "{name}" sai igual), reserva em português, chave faltando = a chave, BBCode escapado.
+func _test_i18n_t() -> bool:
+	I18n.set_language("pt", false)
+	_check(I18n.t("srv.group.already_member", {"name": "{name}"}) == "{name} já está no seu grupo.", "uma passada: valor com {} sai igual")
+	_check(I18n.fill("{a}{b}", {"a": "{b}", "b": "x"}) == "{b}x", "uma passada: o valor nunca vira marcador")
+	_check(I18n.fill("{falta}", {}) == "{falta}", "marcador sem valor fica como está")
+	_check(I18n.t("chave.que.nao.existe") == "chave.que.nao.existe", "chave faltando nos dois: a própria chave")
+	_check(I18n.t_rich("chat.to", {"name": "[b]x"}) == "para [lb]b]x", "t_rich escapa BBCode nos valores")
+	_check(I18n.tn("shop.stones", 1) == "1 pedra" and I18n.tn("shop.stones", 3) == "3 pedras", "plural .one/.other")
+	I18n.set_language("en", false)
+	_check(I18n.t("common.back") == "Back", "inglês: common.back")
+	_check(I18n.item_name("knight_sword", "x") == "Longsword", "nome do item pelo id no inglês")
+	_check(I18n.item_name("nao_existe", "Reserva") == "Reserva", "item sem chave: nome do servidor")
+	I18n.set_language("pt", false)
+	_check(I18n.item_name("knight_sword") == "Espada longa", "nome do item pelo id no português")
+	return true
+
+
+## Número, dinheiro, tempo e data nos dois idiomas.
+func _test_i18n_format() -> bool:
+	_check(I18nFormat.number(1300, 0, "pt") == "1.300" and I18nFormat.number(1300, 0, "en") == "1,300", "milhar pt/en")
+	_check(I18nFormat.number(1.5, 1, "pt") == "1,5" and I18nFormat.number(1.5, 1, "en") == "1.5", "decimal pt/en")
+	_check(I18nFormat.number(2.0, 2, "pt") == "2" and I18nFormat.number(0.25, 2, "en") == "0.25", "casas zeradas somem")
+	_check(I18nFormat.number(-1234567, 0, "pt") == "-1.234.567", "negativo com milhar")
+	_check(I18nFormat.money(490, "BRL", "pt") == "R$ 4,90" and I18nFormat.money(499, "USD", "pt") == "US$ 4,99", "moeda em português")
+	_check(I18nFormat.money(499, "USD", "en") == "$4.99" and I18nFormat.money(490, "BRL", "en") == "R$4.90", "moeda em inglês")
+	_check(I18nFormat.money(999900, "USD", "en") == "$9,999.00", "moeda com milhar")
+	I18n.set_language("en", false)
+	_check(I18nFormat.duration(2 * 86400 + 4 * 3600) == "2d 4h" and I18nFormat.duration(30) == "1 min", "tempo em inglês")
+	var noon: float = 1794916800000.0
+	_check(I18nFormat.date(noon).begins_with("Nov 17") or I18nFormat.date(noon).begins_with("Nov 16") or I18nFormat.date(noon).begins_with("Nov 18"), "data em inglês: " + I18nFormat.date(noon))
+	I18n.set_language("pt", false)
+	_check(I18nFormat.duration(2 * 86400 + 4 * 3600) == "2 d 4 h", "tempo em português")
+	_check(I18nFormat.date(noon).ends_with("/11/2026"), "data em português: " + I18nFormat.date(noon))
+	return true
+
+
+## Moeda pela região do aparelho (nunca pelo idioma) e idioma inicial pelo aparelho.
+func _test_locale_currency() -> bool:
+	var cases: Dictionary[String, String] = {
+		"pt_BR": "BRL", "en_US": "USD", "en_BR": "BRL", "pt": "BRL", "pt_PT": "USD", "fr": "USD", "fr_FR": "USD",
+		"pt_BR.UTF-8": "BRL", "pt-BR": "BRL", "pt_BR@euro": "BRL", "C": "USD", "POSIX": "USD", "": "USD", "es_BR": "BRL",
+	}
+	for raw: String in cases:
+		_check(LocaleInfo.currency_for_locale(raw) == cases[raw], "moeda de '%s' = %s (veio %s)" % [raw, cases[raw], LocaleInfo.currency_for_locale(raw)])
+	_check(LocaleInfo.initial_language("pt_PT") == "pt" and LocaleInfo.initial_language("pt_BR") == "pt", "aparelho em português abre em português")
+	_check(LocaleInfo.initial_language("en_US") == "en" and LocaleInfo.initial_language("es_ES") == "en" and LocaleInfo.initial_language("") == "en", "outro idioma abre em inglês")
+	var pack: PremiumState.Pack = PremiumState.Pack.new()
+	pack.prices = {"BRL": 490, "USD": 499}
+	I18n.set_language("en", false)
+	_check(pack.price_text("BRL") == "R$4.90" and pack.price_text("USD") == "$4.99", "pacote: preço na moeda pedida, formato do idioma")
+	I18n.set_language("pt", false)
+	_check(pack.price_text("USD") == "US$ 4,99", "trocar o idioma não muda a moeda, só o formato")
+	return true
+
+
+## Frase do servidor por chave nos dois idiomas; sem chave (servidor antigo), o message.
+func _test_server_text() -> bool:
+	var data: Dictionary = {"key": "srv.exit.soon_levels", "params": {"map": "campina", "min": 0, "max": 5}, "message": "Em breve: x"}
+	I18n.set_language("en", false)
+	_check(ServerText.resolve(data) == "Coming soon: Novice Meadow (lv 0-5).", "frase do servidor em inglês: " + ServerText.resolve(data))
+	var cooldown: Dictionary = {"key": "srv.cast.cooldown", "params": {"ability": "punch", "seconds": 1.5}, "message": ""}
+	_check(ServerText.resolve(cooldown) == "Punch recharges in 1.5 s.", "habilidade pelo id e segundos com 1 casa: " + ServerText.resolve(cooldown))
+	var named: Dictionary = {"key": "srv.friend.removed", "params": {"name": "common.back"}, "message": ""}
+	_check(ServerText.resolve(named) == "common.back was removed from your friends.", "nome de jogador vai cru (nunca traduzido)")
+	I18n.set_language("pt", false)
+	_check(ServerText.resolve(data) == "Em breve: Campina dos Novatos (nv 0-5).", "frase do servidor em português: " + ServerText.resolve(data))
+	_check(ServerText.resolve({"code": "x", "message": "Antigo"}) == "Antigo", "sem key: mostra o message")
+	_check(ServerText.resolve({"key": "srv.nao.existe", "message": "Reserva"}) == "Reserva", "key desconhecida: mostra o message")
+	return true
+
+
+## Nós que mostram texto de jogador (chat, nome sobre a cabeça, ticket) com o auto-translate desligado.
+func _test_player_text_nodes() -> bool:
+	var chat: ChatPanel = ChatPanel.new()
+	root.add_child(chat)
+	await process_frame
+	_check(chat._log.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "chat: log sem auto-translate")
+	chat.queue_free()
+	var holder: Node3D = Node3D.new()
+	root.add_child(holder)
+	ChatBubble.show_on(holder, "common.back")
+	await process_frame
+	var bubble: ChatBubble = holder.get_node_or_null("ChatBubble") as ChatBubble
+	_check(bubble != null and bubble._label != null and bubble._label.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "balão do chat sem auto-translate")
+	holder.queue_free()
+	var tickets: TicketsPanel = TicketsPanel.new()
+	root.add_child(tickets)
+	await process_frame
+	var ticket: TicketInfo = TicketInfo.from_dict({"id": "t1", "kind": "bug", "title": "common.back", "text": "common.close", "status": "open", "createdAt": 0.0})
+	tickets._current = ticket
+	tickets._render_detail(false)
+	var player_labels: int = 0
+	for node: Node in tickets._detail_box.find_children("*", "Label", true, false):
+		var label: Label = node as Label
+		if label.text == "common.back" or label.text == "common.close":
+			player_labels += 1
+			_check(label.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "ticket: texto do jogador sem auto-translate")
+	_check(player_labels == 2, "ticket: título e texto do jogador mostrados crus")
+	tickets.queue_free()
+	return true
+
+
+## Nenhum texto com acento escrito direto em scripts/ (fora de comentário, print/push_warning e dos atualizadores, que
+## têm tabela própria): todo texto da tela passa pelo [I18n].
+func _test_no_hardcoded_pt() -> bool:
+	var literal: RegEx = RegEx.create_from_string("\"([^\"\\\\]|\\\\.)*\"")
+	# Português sem acento: palavras comuns que não aparecem em ids nem em inglês.
+	var pt_words: RegEx = RegEx.create_from_string("\\b(para|com|voce|uma|Pronto|Aperte|Voltar|Fechar|Comprar|Vender|Sair|Entrar|Mochila|moedas|Aguarde|Toque|Escolha|Nenhum|Nada|Novo|Carregando)\\b")
+	for path: String in _files_with_extension("res://scripts", "gd"):
+		if path.ends_with("boot/updater.gd") or path.ends_with("boot/live_updater.gd"):
+			continue
+		var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
+		for i: int in range(lines.size()):
+			var line: String = lines[i].strip_edges()
+			if line.begins_with("#") or line.contains("push_warning") or line.contains("push_error") or line.contains("print("):
+				continue
+			for found: RegExMatch in literal.search_all(line):
+				var text: String = found.get_string()
+				var accented: bool = false
+				for character: String in PT_ACCENTS:
+					if text.contains(character):
+						accented = true
+						break
+				_check(not accented and pt_words.search(text) == null, "texto em português direto no código: %s:%d %s" % [path, i + 1, text])
+	return true
+
+
+## Troca de idioma com a HUD, a Configuração e a Loja abertas: em inglês nenhum texto visível com acento; volta ao
+## português na hora.
+func _test_language_switch() -> bool:
+	var hud_scene: PackedScene = load("res://scenes/ui/hud.tscn") as PackedScene
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = Vector2i(720, 1280)
+	root.add_child(viewport)
+	var hud: Hud = hud_scene.instantiate() as Hud
+	viewport.add_child(hud)
+	await process_frame
+	hud._open_panel(hud._settings_panel)
+	await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
+	I18n.set_language("en", false)
+	await process_frame
+	await process_frame
+	var leftover: PackedStringArray = []
+	for text: String in _visible_texts(hud):
+		# O nome de cada idioma fica na própria língua (botão "Português").
+		if text == I18n.t("settings.language.pt"):
+			continue
+		for character: String in PT_ACCENTS:
+			if text.contains(character):
+				leftover.append(text)
+				break
+	_check(leftover.is_empty(), "inglês: nenhum texto visível com acento na Configuração/HUD (%s)" % ", ".join(leftover))
+	_check(hud._settings_tab_buttons[Hud.SETTINGS_TAB_VIDEO].text == "Video", "aba Vídeo virou Video na hora")
+	hud._open_panel(hud._premium_panel)
+	await create_timer(UiFx.OPEN_SECONDS + 0.1).timeout
+	leftover.clear()
+	for text: String in _visible_texts(hud._premium_panel):
+		for character: String in PT_ACCENTS:
+			if text.contains(character):
+				leftover.append(text)
+				break
+	_check(leftover.is_empty(), "inglês: Loja sem texto com acento (%s)" % ", ".join(leftover))
+	I18n.set_language("pt", false)
+	await process_frame
+	_check(hud._settings_tab_buttons[Hud.SETTINGS_TAB_VIDEO].text == "Vídeo", "volta ao português na hora")
+	viewport.queue_free()
+	await process_frame
+	return true
+
+
+func _json(path: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return parsed if parsed is Dictionary else {}
+
+
+## Marcadores `{nome}` de um texto, ordenados.
+func _markers(text: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for found: RegExMatch in RegEx.create_from_string("\\{([a-z_]+)\\}").search_all(text):
+		if not out.has(found.get_string(1)):
+			out.append(found.get_string(1))
+	out.sort()
+	return out

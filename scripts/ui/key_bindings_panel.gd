@@ -20,8 +20,8 @@ var _hint: Label = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Teclas")
-	_hint = PixelMenuPanel.make_label("Clique na tecla para trocar.", PixelMenuPanel.MUTED_COLOR)
+	set_title_key("settings.keys")
+	_hint = PixelMenuPanel.make_label(I18n.t("keys.click_to_change"), PixelMenuPanel.MUTED_COLOR)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_hint)
 	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
@@ -34,6 +34,7 @@ func _init() -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var title_label: Label = PixelMenuPanel.make_label(binding.title)
+		I18n.bind(title_label, "keys.%s" % binding.action)
 		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title_label)
 		var key_button: Button = PixelMenuPanel.make_button("")
@@ -43,17 +44,20 @@ func _init() -> void:
 		_key_buttons[binding.action] = key_button
 		list.add_child(row)
 	var fixed: Label = PixelMenuPanel.make_label(
-		"Fixas: clique esquerdo = ataque, botão direito = girar a câmera, setas = andar, Esc = voltar/Menu.",
+		I18n.t("keys.fixed"),
 		PixelMenuPanel.MUTED_COLOR)
 	fixed.autowrap_mode = TextServer.AUTOWRAP_WORD
+	I18n.bind(fixed, "keys.fixed")
 	list.add_child(fixed)
-	var reset: Button = PixelMenuPanel.make_button("Restaurar padrão")
+	var reset: Button = PixelMenuPanel.make_button(I18n.t("keys.reset"))
+	I18n.bind(reset, "keys.reset")
 	reset.pressed.connect(func() -> void:
 		KeyBindings.reset_all()
 		_stop_waiting()
 		bindings_changed.emit())
 	list.add_child(reset)
 	visibility_changed.connect(_stop_waiting)
+	I18n.changed().connect(_refresh)
 	_refresh()
 
 
@@ -88,6 +92,6 @@ func _stop_waiting() -> void:
 func _refresh() -> void:
 	for action: StringName in _key_buttons:
 		var button: Button = _key_buttons[action]
-		button.text = "Aperte..." if action == _waiting else KeyBindings.key_label(action)
+		button.text = I18n.t("keys.press") if action == _waiting else KeyBindings.key_label(action)
 		PixelMenuPanel.mark_tab(button, action == _waiting)
-	_hint.text = "Aperte a nova tecla (Esc desiste)." if _waiting != &"" else "Clique na tecla para trocar."
+	_hint.text = I18n.t("keys.press_new") if _waiting != &"" else I18n.t("keys.click_to_change")

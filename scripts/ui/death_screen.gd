@@ -55,7 +55,7 @@ func _init() -> void:
 ## Monta a forja e o resumo já na criação (pode receber [method start] antes de entrar na árvore).
 func _build() -> void:
 	_forge = UpgradeForge.new()
-	_forge.charge_text = "O destino do seu item"
+	_forge.charge_text = I18n.t("death.fate")
 	_forge.finished.connect(_show_summary)
 	add_child(_forge)
 	_summary = VBoxContainer.new()
@@ -66,13 +66,14 @@ func _build() -> void:
 	_summary.add_theme_constant_override("separation", 24)
 	_summary.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(_summary)
-	var title: Label = _label("Você morreu", 72, FAIL_RED)
+	var title: Label = _label(I18n.t("death.title"), 72, FAIL_RED)
+	I18n.bind(title, "death.title")
 	_summary.add_child(title)
 	_summary_lines = _label("", 34, Color(1, 1, 1, 0.9))
 	_summary.add_child(_summary_lines)
 	_item_line = _label("", 30, GOLD)
 	_summary.add_child(_item_line)
-	_respawn_button = PixelMenuPanel.make_button("Renascer")
+	_respawn_button = PixelMenuPanel.make_button(I18n.t("death.respawn"))
 	_respawn_button.custom_minimum_size = Vector2(420.0, 104.0)
 	_respawn_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_respawn_button.pressed.connect(_on_respawn_pressed)
@@ -116,7 +117,7 @@ func is_showing() -> bool:
 ## Segundos até renascer sozinho (vem do snapshot): atualiza o texto embaixo do botão.
 func set_respawn_in(seconds: float) -> void:
 	if _countdown != null:
-		_countdown.text = "Renasce sozinho em %d s" % ceili(seconds) if seconds > 0.0 else ""
+		_countdown.text = I18n.t("death.auto_respawn", {"n": ceili(seconds)}) if seconds > 0.0 else ""
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -169,11 +170,11 @@ func _begin_forge() -> void:
 	_time = 0.0
 	_forge.start(ItemIcons.item(piece.item.item_id), ItemIcons.set_color(piece.item.set_name))
 	if _report.broken:
-		_forge.set_result(false, "Seu item quebrou!", "%s sumiu do inventário" % piece.item.display_name())
+		_forge.set_result(false, I18n.t("death.item_broke"), I18n.t("death.item_gone", {"item": piece.item.display_name()}))
 	elif _report.protected_item:
-		_forge.set_result(true, "Proteção usada", "%s preservado" % piece.item.display_name())
+		_forge.set_result(true, I18n.t("death.protection_used"), I18n.t("death.item_kept_name", {"item": piece.item.display_name()}))
 	else:
-		_forge.set_result(true, "Item preservado", piece.item.display_name())
+		_forge.set_result(true, I18n.t("death.item_kept"), piece.item.display_name())
 
 
 func _show_summary() -> void:
@@ -183,22 +184,22 @@ func _show_summary() -> void:
 	_time = 0.0
 	var lines: Array[String] = []
 	if not _report.killer.is_empty():
-		lines.append("Derrotado por %s" % _report.killer)
-	lines.append("− %s moedas" % InventoryView.format_gold(_report.gold_lost))
+		lines.append(I18n.t("death.killed_by", {"name": _report.killer}))
+	lines.append(I18n.t("death.gold_lost", {"n": InventoryView.format_gold(_report.gold_lost)}))
 	# Morte para jogador ([JOGO-22]): perde nível (e as moedas foram para quem matou); para monstro: XP.
 	if _report.levels_lost > 0:
-		lines.append("− %d nível" % _report.levels_lost)
+		lines.append(I18n.tn("death.levels_lost", _report.levels_lost))
 	if _report.xp_lost > 0.0:
-		lines.append("− %s XP" % ("%d" % roundi(_report.xp_lost) if is_equal_approx(_report.xp_lost, roundf(_report.xp_lost)) else "%.1f" % _report.xp_lost))
+		lines.append(I18n.t("death.xp_lost", {"n": I18nFormat.number(_report.xp_lost, 1)}))
 	_summary_lines.text = "\n".join(lines)
 	var piece: DeathReport.Piece = _report.picked()
 	if piece == null:
 		_item_line.text = ""
 	elif _report.broken:
-		_item_line.text = "Seu item quebrou: %s" % piece.item.display_name()
+		_item_line.text = I18n.t("death.item_broke_line", {"item": piece.item.display_name()})
 		_item_line.add_theme_color_override("font_color", FAIL_RED)
 	else:
-		_item_line.text = ("Proteção usada · item preservado: %s" if _report.protected_item else "Item preservado: %s") % piece.item.display_name()
+		_item_line.text = I18n.t("death.protected_line" if _report.protected_item else "death.kept_line", {"item": piece.item.display_name()})
 		_item_line.add_theme_color_override("font_color", GOLD)
 	_summary.visible = true
 
@@ -220,12 +221,12 @@ func _draw() -> void:
 			var t: float = clampf(_time / 0.35, 0.0, 1.0)
 			draw_rect(Rect2(Vector2.ZERO, size), Color(RED.r, RED.g, RED.b, RED.a * t))
 			var font_size: int = int(lerpf(56.0, 96.0, t))
-			_draw_centered(font, "Você morreu", size.y * 0.42, font_size, Color(1, 0.92, 0.9))
+			_draw_centered(font, I18n.t("death.title"), size.y * 0.42, font_size, Color(1, 0.92, 0.9))
 			if _report != null and not _report.killer.is_empty():
-				_draw_centered(font, "Derrotado por %s" % _report.killer, size.y * 0.42 + 80.0, 32, Color(1, 1, 1, 0.8 * t))
+				_draw_centered(font, I18n.t("death.killed_by", {"name": _report.killer}), size.y * 0.42 + 80.0, 32, Color(1, 1, 1, 0.8 * t))
 		Phase.ROULETTE:
 			draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
-			_draw_centered(font, "Qual item o destino vai testar?", size.y * 0.28, 34, Color(1, 1, 1, 0.85))
+			_draw_centered(font, I18n.t("death.which_item"), size.y * 0.28, 34, Color(1, 1, 1, 0.85))
 			_draw_roulette()
 		Phase.FORGE, Phase.SUMMARY:
 			draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)

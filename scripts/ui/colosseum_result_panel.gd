@@ -11,7 +11,7 @@ const GOLD_COLOR: Color = Color(1.0, 0.84, 0.3)
 const WIN_COLOR: Color = Color(0.5, 1.0, 0.5)
 const LOSS_COLOR: Color = Color(1.0, 0.55, 0.45)
 const DIM_COLOR: Color = Color(1, 1, 1, 0.7)
-const _TITLES: Dictionary[String, String] = {"win": "Vitória!", "loss": "Derrota", "draw": "Empate", "abandon": "Você abandonou"}
+const _TITLES: Dictionary[String, String] = {"win": "colosseum.win", "loss": "colosseum.loss", "draw": "colosseum.draw", "abandon": "colosseum.abandon"}
 
 var _headline: Label = null
 var _score: Label = null
@@ -21,7 +21,7 @@ var _note: Label = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Coliseu")
+	set_title_key("hud.colosseum")
 	back_button.text = "OK"
 	_headline = PixelMenuPanel.make_label("", GOLD_COLOR)
 	_headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -41,26 +41,26 @@ func _init() -> void:
 
 ## Mostra o fim da partida [param result].
 func show_result(result: ColosseumData.Result) -> void:
-	var title: String = _TITLES.get(result.outcome, result.outcome)
+	var title: String = I18n.t(_TITLES[result.outcome]) if _TITLES.has(result.outcome) else result.outcome
 	if result.annulled and result.outcome != "abandon":
-		title = "Partida anulada"
+		title = I18n.t("colosseum.annulled")
 	_headline.text = title
 	var color: Color = WIN_COLOR if result.outcome == "win" else (LOSS_COLOR if result.outcome in ["loss", "abandon"] else GOLD_COLOR)
 	_headline.add_theme_color_override("font_color", color)
-	_score.text = "%s · placar %d x %d" % [result.mode, result.score[0], result.score[1]]
+	_score.text = I18n.t("colosseum.score", {"mode": result.mode, "a": result.score[0], "b": result.score[1]})
 	var lines: Array[String] = []
 	if result.gold > 0 or result.xp > 0.0 or result.points > 0:
-		lines.append("+%s moedas" % InventoryView.format_gold(result.gold))
-		lines.append("+%s XP" % str(snappedf(result.xp, 0.1)))
-		lines.append("+%d Pontos de Coliseu" % result.points)
-	lines.append("Ranking %s: %d (%s)" % [result.mode, result.rating, ("%+d" % result.rating_delta) if result.rating_delta != 0 else "±0"])
-	lines.append("Nível %d" % result.level)
+		lines.append(I18n.t("combat.gold_gain", {"n": InventoryView.format_gold(result.gold)}))
+		lines.append(I18n.t("combat.xp_gain", {"n": I18nFormat.number(result.xp, 1)}))
+		lines.append(I18n.t("colosseum.points_gain", {"n": result.points}))
+	lines.append(I18n.t("colosseum.rating_result", {"mode": result.mode, "rating": result.rating, "delta": ("%+d" % result.rating_delta) if result.rating_delta != 0 else "±0"}))
+	lines.append(I18n.t("colosseum.level", {"n": result.level}))
 	_lines.text = "\n".join(lines)
 	var notes: Array[String] = []
 	if result.annulled:
-		notes.append("Alguém abandonou antes do fim do 1º round: sem prêmio nem ranking.")
+		notes.append(I18n.t("colosseum.note_annulled"))
 	if result.outcome == "abandon":
-		notes.append("Abandonar tira ranking e bloqueia o Coliseu por 10 min.")
+		notes.append(I18n.t("colosseum.note_abandon"))
 	elif not result.rewarded and not result.annulled:
-		notes.append("Você já jogou as partidas premiadas de hoje: só o ranking contou.")
+		notes.append(I18n.t("colosseum.note_limit"))
 	_note.text = "\n".join(notes)

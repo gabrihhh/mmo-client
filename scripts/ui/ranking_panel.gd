@@ -16,15 +16,15 @@ const HEIGHT_PX: float = 1100.0
 const PODIUM_COLORS: Array[Color] = [Color(1.0, 0.84, 0.3), Color(0.85, 0.88, 0.95), Color(0.9, 0.6, 0.35)]
 const KEY_COLOR: Color = Color(1, 1, 1, 0.7)
 const VALUE_COLOR: Color = Color(1, 0.85, 0.6)
-## Abas de cima: id → texto ("guild" abre as sub-abas).
-const _TOP_TABS: Dictionary[String, String] = {"monsters": "Monstros", "pvp": "PvP", "guild": "Guilda", "colosseum": "Coliseu"}
-const _GUILD_TABS: Dictionary[String, String] = {"monsters": "Monstros", "pvp": "PvP"}
+## Abas de cima: id → chave do texto ([I18n]; "guild" abre as sub-abas).
+const _TOP_TABS: Dictionary[String, String] = {"monsters": "ranking.monsters", "pvp": "ranking.pvp", "guild": "hud.guild", "colosseum": "hud.colosseum"}
+const _GUILD_TABS: Dictionary[String, String] = {"monsters": "ranking.monsters", "pvp": "ranking.pvp"}
 ## Sub-abas do Coliseu ([JOGO-28]): um ranking por modo.
 const _COLOSSEUM_TABS: Dictionary[String, String] = {
 	RankingData.CATEGORY_COLOSSEUM_1X1: "1x1", RankingData.CATEGORY_COLOSSEUM_2X2: "2x2", RankingData.CATEGORY_COLOSSEUM_3X3: "3x3",
 }
 const _PERIOD_TABS: Dictionary[String, String] = {
-	RankingData.PERIOD_DAILY: "Diário", RankingData.PERIOD_WEEKLY: "Semanal", RankingData.PERIOD_GLOBAL: "Global",
+	RankingData.PERIOD_DAILY: "ranking.daily", RankingData.PERIOD_WEEKLY: "ranking.weekly", RankingData.PERIOD_GLOBAL: "ranking.global",
 }
 
 ## Aba de cima escolhida ("monsters", "pvp" ou "guild"), sub-aba da guilda e período.
@@ -62,7 +62,10 @@ var _cache: Dictionary[String, CacheEntry] = {}
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Ranking")
+	set_title_key("hud.ranking")
+	I18n.changed().connect(func() -> void:
+		if visible:
+			_request())
 	_top_bar = _make_bar(_TOP_TABS, PixelTabBar.Level.MAIN, _on_top_tab)
 	body.add_child(_top_bar)
 	_guild_bar = _make_bar(_GUILD_TABS, PixelTabBar.Level.SUB, _on_guild_tab)
@@ -117,23 +120,23 @@ func show_ranking(ranking: RankingData, has_guild: bool) -> void:
 	_clear_list()
 	var guild: bool = RankingData.is_guild(ranking.category)
 	var xp: bool = ranking.category == RankingData.CATEGORY_MONSTERS or ranking.category == RankingData.CATEGORY_GUILD_MONSTERS
-	var measure: String = "XP de monstros" if xp else "Jogadores mortos"
+	var measure: String = I18n.t("guild.monster_xp") if xp else I18n.t("guild.kills")
 	if RankingData.is_colosseum(ranking.category):
 		# Global = pontos atuais do modo; diário/semanal = pontos ganhos no período ([JOGO-28]).
-		measure = "Pontos de ranking" if ranking.period == RankingData.PERIOD_GLOBAL else "Pontos ganhos"
+		measure = I18n.t("ranking.points") if ranking.period == RankingData.PERIOD_GLOBAL else I18n.t("ranking.points_gained")
 	_info.text = "%s · %s" % [measure, _reset_text(ranking.resets_in)]
 	if ranking.rows.is_empty():
-		_list.add_child(PixelMenuPanel.make_empty_state("Ninguém pontuou ainda.\nSeja o primeiro!", "icon_list"))
+		_list.add_child(PixelMenuPanel.make_empty_state(I18n.t("ranking.empty"), "icon_list"))
 	# Minha linha (ou a da minha guilda) fica destacada na lista quando está no top.
 	var my_rank: int = ranking.me.rank if ranking.me != null and not (guild and not has_guild) else -1
 	for row: RankingData.Row in ranking.rows:
 		_add_row(row, row.rank == my_rank)
 	if guild and not has_guild:
-		_me_label.text = "Você não está numa guilda."
+		_me_label.text = I18n.t("guild.not_in_guild")
 	elif ranking.me == null:
-		_me_label.text = "Sua guilda ainda não pontuou aqui." if guild else "Você ainda não pontuou aqui."
+		_me_label.text = I18n.t("ranking.guild_no_score") if guild else I18n.t("ranking.no_score")
 	else:
-		_me_label.text = "%s: %dº · %s" % ["Sua guilda" if guild else "Você", ranking.me.rank, _value_text(ranking.me.value)]
+		_me_label.text = I18n.t("ranking.me_guild" if guild else "ranking.me", {"rank": ranking.me.rank, "value": _value_text(ranking.me.value)})
 
 
 ## Pede a tabela da aba atual; até chegar, o esqueleto das linhas (sem resposta em 8 s: "Tentar de novo").
@@ -181,7 +184,10 @@ func _on_period_tab(id: String) -> void:
 func _make_bar(tabs: Dictionary[String, String], level: PixelTabBar.Level, on_selected: Callable) -> PixelTabBar:
 	var bar: PixelTabBar = PixelTabBar.new(level)
 	for id: String in tabs.keys():
-		bar.add_tab(id, tabs[id])
+		var key: String = tabs[id]
+		var tab: Button = bar.add_tab(id, I18n.t(key) if I18n.has(key) else key)
+		if I18n.has(key):
+			I18n.bind(tab, key)
 	bar.tab_selected.connect(on_selected)
 	return bar
 
@@ -191,7 +197,8 @@ func _make_period_row() -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	for id: String in _PERIOD_TABS.keys():
-		var button: Button = PixelMenuPanel.make_tab(_PERIOD_TABS[id])
+		var button: Button = PixelMenuPanel.make_tab(I18n.t(_PERIOD_TABS[id]))
+		I18n.bind(button, _PERIOD_TABS[id])
 		button.pressed.connect(_on_period_tab.bind(id))
 		row.add_child(button)
 		_period_buttons[id] = button
@@ -277,14 +284,9 @@ static func _value_text(value: float) -> String:
 ## "vira em 5 h 12 min" (diário/semanal) ou "desde 17/11/2026" (global).
 static func _reset_text(seconds: int) -> String:
 	if seconds <= 0:
-		return "desde 17/11/2026"
-	var hours: int = seconds / 3600
-	var minutes: int = (seconds % 3600) / 60
-	if hours >= 24:
-		return "vira em %d d %d h" % [hours / 24, hours % 24]
-	if hours > 0:
-		return "vira em %d h %d min" % [hours, minutes]
-	return "vira em %d min" % maxi(1, minutes)
+		# Começo dos rankings: 17/11/2026 (meio-dia UTC, para o fuso não mudar o dia).
+		return I18n.t("ranking.since", {"date": I18nFormat.date(1794916800000.0)})
+	return I18n.t("ranking.resets_in", {"time": I18nFormat.duration(seconds)})
 
 
 func _clear_list() -> void:

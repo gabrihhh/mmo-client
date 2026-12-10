@@ -36,7 +36,7 @@ class Region:
 
 	## "Nome (nv 5-7)".
 	func title() -> String:
-		return "%s (nv %d-%d)" % [name, min_level, max_level]
+		return I18n.t("zone.region_title", {"zone": I18n.map_name(ZoneCatalog.current_id(), name), "min": min_level, "max": max_level})
 
 
 ## Uma fogueira: centro (x, altura, z em m), tamanho (m) e raio do chão do acampamento em volta (m; 0 = nenhum).

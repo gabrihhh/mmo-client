@@ -34,9 +34,8 @@ func _process(delta: float) -> void:
 	for node: Node in models:
 		if (node as CharacterModel).is_awake() and (node as CharacterModel).is_visible_in_tree():
 			awake += 1
-	text = "Ping %s · Rede ±%d ms · Margem %d ms · %d FPS (pior %d ms) · Bonecos %d/%d" % [
-		ping, int(network.jitter_ms), delay_ms, Engine.get_frames_per_second(), network.worst_frame_window_ms,
-		awake, models.size()]
+	text = I18n.t("perf.line", {"ping": ping, "jitter": int(network.jitter_ms), "delay": delay_ms, "fps": Engine.get_frames_per_second(),
+		"worst": network.worst_frame_window_ms, "awake": awake, "total": models.size()})
 	var color: Color = COLOR_GOOD
 	if network.ping_ms > 150.0:
 		color = COLOR_BAD

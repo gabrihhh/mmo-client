@@ -16,6 +16,9 @@ extends Node
 ## jeito.
 ## Item sem malha voxel (hoje nenhum: os 5 conjuntos têm malha) continua vestido, com atributos e cartas, mas não
 ## aparece no boneco (pedido do dono, 2026-12-07).
+## **Skins** ([JOGO-37]): com [member PlayerState.cosmetics] (o servidor já decidiu a regra do conjunto completo), a
+## malha da skin entra no lugar da peça ([method ItemModels.shown_model_path]); o brilho de melhoria continua o do item
+## original, por cima ([JOGO-17]); empunhadura, par e giro da arma também vêm do item original.
 
 ## Slots do look que podem ter peça no boneco. ATENÇÃO: = slots de mmo-server/src/items/catalog.ts.
 const SLOTS: Array[String] = ["hand", "head", "chest", "feet"]
@@ -124,7 +127,8 @@ func _refresh() -> void:
 		var item_id: String = String(_state.look.get(slot, ""))
 		if item_id.is_empty():
 			continue
-		var model: Node3D = ItemModels.instantiate(item_id, body_id)
+		var path: String = ItemModels.shown_model_path(slot, item_id, _state.cosmetics, body_id)
+		var model: Node3D = ItemModels.instantiate_path(path)
 		if model == null:
 			continue
 		# Brilho do item melhorado ([JOGO-17], [ItemGlow]): na cor do conjunto, mais claro a cada 5 níveis.
@@ -133,7 +137,7 @@ func _refresh() -> void:
 		if slot == "hand":
 			_hold(model, glow, level, "Right", ItemModels.hold_roll(item_id))
 			if ItemModels.is_dual(item_id):
-				var pair: Node3D = ItemModels.instantiate(item_id, body_id)
+				var pair: Node3D = ItemModels.instantiate_path(path)
 				if pair != null:
 					_hold(pair, glow, level, "Left", ItemModels.hold_roll(item_id))
 			continue

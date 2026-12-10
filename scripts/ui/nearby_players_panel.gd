@@ -20,9 +20,10 @@ var _shown: PackedStringArray = PackedStringArray()
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Jogadores Próximos")
+	set_title_key("hud.nearby")
 	_empty_label = PixelMenuPanel.make_empty_state(
-		"Ninguém por perto (até %d m).\nA lista se atualiza sozinha." % roundi(Network.NEARBY_RADIUS), "icon_players")
+		I18n.t("nearby.empty", {"n": roundi(Network.NEARBY_RADIUS)}), "icon_players")
+	I18n.bind(_empty_label.get_child(_empty_label.get_child_count() - 1), "nearby.empty", {"n": roundi(Network.NEARBY_RADIUS)})
 	body.add_child(_empty_label)
 	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	# Começa vazia: só o aviso de lista vazia aparece (centralizado).

@@ -44,7 +44,7 @@ func _ready() -> void:
 	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
 	var title: Label = Label.new()
-	title.text = "Bancada de alquimia"
+	I18n.bind(title, "alchemy.title")
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_theme_font_size_override("font_size", 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -56,7 +56,8 @@ func _ready() -> void:
 	close.offset_bottom = PixelMenuPanel.TOUCH_MIN_PX
 	close.pressed.connect(close_pressed.emit)
 	header.add_child(close)
-	var hint: Label = PixelMenuPanel.make_label("Cogumelo + vidro = poção. Cogumelos crescem pelo mapa 0-40; o vidro sai da Fornalha do Ferreiro (2 areia da praia).", Color(1, 1, 1, 0.7))
+	var hint: Label = PixelMenuPanel.make_label("", Color(1, 1, 1, 0.7))
+	I18n.bind(hint, "alchemy.hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 22)
 	column.add_child(hint)
@@ -74,7 +75,8 @@ func _ready() -> void:
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result_label.add_theme_font_size_override("font_size", 26)
 	column.add_child(_result_label)
-	var back: Button = PixelMenuPanel.make_button("Voltar")
+	var back: Button = PixelMenuPanel.make_button(I18n.t("common.back"))
+	I18n.bind(back, "common.back")
 	back.custom_minimum_size = Vector2(0.0, 88.0)
 	back.pressed.connect(close_pressed.emit)
 	column.add_child(back)
@@ -100,7 +102,7 @@ func show_inventory(inventory: InventoryState) -> void:
 func show_result(item_name: String, made: int) -> void:
 	if _result_label == null:
 		return
-	_result_label.text = "Pronto! +%d %s" % [made, item_name]
+	_result_label.text = I18n.t("craft.done", {"n": made, "item": item_name})
 	_result_label.add_theme_color_override("font_color", SUCCESS_COLOR)
 
 

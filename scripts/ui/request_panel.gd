@@ -24,12 +24,12 @@ const KIND_TRADE: String = "trade"
 const WIDTH_PX: float = 640.0
 ## Distância do topo da tela (px): logo abaixo da moldura de vida/mana e da linha de XP ([CLI-08]).
 const TOP_PX: float = 230.0
-## Texto de cada tipo (%s = nome de quem pediu).
+## Chave do texto de cada tipo ([I18n]; `{name}` = quem pediu).
 const _TEXTS: Dictionary[String, String] = {
-	KIND_GROUP: "%s convidou você para o grupo",
-	KIND_FRIEND: "%s quer ser seu amigo",
-	KIND_GUILD: "%s convidou você para a guilda",
-	KIND_TRADE: "%s quer trocar com você",
+	KIND_GROUP: "request.group",
+	KIND_FRIEND: "request.friend",
+	KIND_GUILD: "request.guild",
+	KIND_TRADE: "request.trade",
 }
 
 
@@ -108,12 +108,12 @@ func _init() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	column.add_child(row)
-	var accept: Button = PixelMenuPanel.make_button("Aceitar")
+	var accept: Button = PixelMenuPanel.make_button(I18n.t("common.accept"))
 	accept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	accept.add_theme_color_override("font_color", Color(0.6, 1, 0.6))
 	accept.pressed.connect(_answer.bind(true))
 	row.add_child(accept)
-	var reject: Button = PixelMenuPanel.make_button("Recusar")
+	var reject: Button = PixelMenuPanel.make_button(I18n.t("common.decline"))
 	reject.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reject.add_theme_color_override("font_color", Color(1, 0.65, 0.6))
 	reject.pressed.connect(_answer.bind(false))
@@ -194,9 +194,8 @@ func _refresh() -> void:
 			UiFx.fade_in(self, 0.12)
 		else:
 			UiFx.pop_in(self)
-	var more: String = "" if _queue.size() == 1 else "\n+%d pedido%s na fila" % [_queue.size() - 1, "" if _queue.size() == 2 else "s"]
-	var text: String = _TEXTS.get(request.kind, "%s")
-	var sentence: String = text % request.from_name
+	var more: String = "" if _queue.size() == 1 else "\n" + I18n.tn("request.queue", _queue.size() - 1)
+	var sentence: String = I18n.t(_TEXTS[request.kind], {"name": request.from_name}) if _TEXTS.has(request.kind) else request.from_name
 	if not request.detail.is_empty():
 		sentence += " " + request.detail
 	_label.text = "%s (%d s)%s" % [sentence, ceili(request.seconds_left), more]

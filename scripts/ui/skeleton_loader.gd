@@ -58,10 +58,12 @@ func _init(layout: Layout = Layout.LIST, rows: int = 5) -> void:
 	_failed.add_theme_constant_override("separation", 16)
 	_failed.visible = false
 	add_child(_failed)
-	_message = PixelMenuPanel.make_label("Não foi possível carregar.\nVerifique a conexão.", Color(1, 0.7, 0.6))
+	_message = PixelMenuPanel.make_label(I18n.t("loader.failed"), Color(1, 0.7, 0.6))
+	I18n.bind(_message, "loader.failed")
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_failed.add_child(_message)
-	var retry: Button = PixelMenuPanel.make_button("Tentar de novo")
+	var retry: Button = PixelMenuPanel.make_button(I18n.t("common.retry"))
+	I18n.bind(retry, "common.retry")
 	UiFx.guard(retry)
 	retry.pressed.connect(_on_retry)
 	_failed.add_child(retry)

@@ -67,10 +67,11 @@ var _staff_loader: SkeletonLoader = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Tickets")
+	set_title(I18n.t("tickets.title"))
+	I18n.changed().connect(_on_language_changed)
 	_tabs = PixelTabBar.new(PixelTabBar.Level.MAIN)
-	_tabs.add_tab("mine", "Meus tickets")
-	_tabs.add_tab("staff", "Todos")
+	I18n.bind(_tabs.add_tab("mine", I18n.t("tickets.mine")), "tickets.mine")
+	I18n.bind(_tabs.add_tab("staff", I18n.t("tickets.all")), "tickets.all")
 	_tabs.tab_selected.connect(_on_tab)
 	body.add_child(_tabs)
 	_build_list()
@@ -98,10 +99,10 @@ func show_mine(tickets: Array[TicketInfo], open: int, max_open: int) -> void:
 	_open_count = open
 	_max_open = max_open
 	_list_loader.visible = false
-	_slots_label.text = "Abertos: %d de %d" % [open, max_open]
+	_slots_label.text = I18n.t("tickets.open_count", {"n": open, "max": max_open})
 	_new_button.disabled = open >= max_open
-	_new_button.text = "Novo ticket" if open < max_open else "Limite de %d abertos" % max_open
-	_fill(_list, tickets, false, "Nenhum ticket ainda.\nAchou um bug ou tem uma ideia? Conte para a gente!")
+	_new_button.text = I18n.t("tickets.new") if open < max_open else I18n.t("tickets.limit", {"max": max_open})
+	_fill(_list, tickets, false, I18n.t("tickets.empty"))
 	_refresh_current(tickets)
 
 
@@ -109,7 +110,7 @@ func show_mine(tickets: Array[TicketInfo], open: int, max_open: int) -> void:
 func show_all(tickets: Array[TicketInfo]) -> void:
 	_all = tickets
 	_staff_loader.visible = false
-	_fill(_staff_list, tickets, true, "Nenhum ticket na fila.")
+	_fill(_staff_list, tickets, true, I18n.t("tickets.queue_empty"))
 	_refresh_current(tickets)
 
 
@@ -163,7 +164,7 @@ func _build_list() -> void:
 	_slots_label = PixelMenuPanel.make_label("", PixelMenuPanel.MUTED_COLOR)
 	_slots_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list_box.add_child(_slots_label)
-	_new_button = PixelMenuPanel.make_button("Novo ticket")
+	_new_button = PixelMenuPanel.make_button(I18n.t("tickets.new"))
 	_new_button.pressed.connect(func() -> void: _show(Screen.FORM))
 	_list_box.add_child(_new_button)
 	_list_loader = SkeletonLoader.new(SkeletonLoader.Layout.LIST, 4)
@@ -174,7 +175,8 @@ func _build_list() -> void:
 
 func _build_staff() -> void:
 	_staff_box = _add_screen_box()
-	var hint: Label = PixelMenuPanel.make_label("Abertos primeiro, mais antigos no alto.", PixelMenuPanel.MUTED_COLOR)
+	var hint: Label = PixelMenuPanel.make_label(I18n.t("tickets.staff_hint"), PixelMenuPanel.MUTED_COLOR)
+	I18n.bind(hint, "tickets.staff_hint")
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_staff_box.add_child(hint)
 	_staff_loader = SkeletonLoader.new(SkeletonLoader.Layout.LIST, 4)
@@ -196,35 +198,38 @@ func _add_scroll_list(parent: VBoxContainer) -> VBoxContainer:
 
 func _build_form() -> void:
 	_form_box = _add_screen_box()
-	_form_box.add_child(PixelMenuPanel.make_section("Tipo"))
+	_form_box.add_child(PixelMenuPanel.make_section_key("tickets.kind"))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	for kind: String in [TicketInfo.KIND_BUG, TicketInfo.KIND_IDEA]:
-		var button: Button = PixelMenuPanel.make_tab("Bug" if kind == TicketInfo.KIND_BUG else "Ideia")
+		var button: Button = PixelMenuPanel.make_tab("")
+		I18n.bind(button, "ticket.kind.bug" if kind == TicketInfo.KIND_BUG else "ticket.kind.idea")
 		button.pressed.connect(_set_kind.bind(kind))
 		_kind_buttons[kind] = button
 		row.add_child(button)
 	_form_box.add_child(row)
-	_form_box.add_child(PixelMenuPanel.make_section("Título"))
+	_form_box.add_child(PixelMenuPanel.make_section_key("tickets.field_title"))
 	_title_field = LineEdit.new()
 	_title_field.theme_type_variation = &"PixelLineEdit"
-	_title_field.placeholder_text = "Resumo em poucas palavras"
+	_title_field.placeholder_text = "tickets.title_placeholder"
 	_title_field.max_length = TicketInfo.TITLE_MAX
 	_title_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.BUTTON_HEIGHT_PX)
 	_title_field.text_changed.connect(func(_text: String) -> void: _refresh_form())
 	_form_box.add_child(_title_field)
-	_form_box.add_child(PixelMenuPanel.make_section("Descrição"))
-	_text_field = _make_text_box("O que aconteceu? Onde? Dá para repetir?")
+	_form_box.add_child(PixelMenuPanel.make_section_key("tickets.description"))
+	_text_field = _make_text_box("tickets.text_placeholder")
 	_text_field.text_changed.connect(_refresh_form)
 	_form_box.add_child(_text_field)
 	_count_label = PixelMenuPanel.make_label("", PixelMenuPanel.MUTED_COLOR)
 	_count_label.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_form_box.add_child(_count_label)
-	var info: Label = PixelMenuPanel.make_label("Vai junto: aparelho, versão do jogo e onde você está.", PixelMenuPanel.MUTED_COLOR)
+	var info: Label = PixelMenuPanel.make_label(I18n.t("tickets.sent_info"), PixelMenuPanel.MUTED_COLOR)
+	I18n.bind(info, "tickets.sent_info")
 	info.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_form_box.add_child(info)
-	_send_button = PixelMenuPanel.make_button("Enviar")
+	_send_button = PixelMenuPanel.make_button(I18n.t("tickets.send"))
+	I18n.bind(_send_button, "tickets.send")
 	UiFx.guard(_send_button)
 	_send_button.pressed.connect(_on_send)
 	_form_box.add_child(_send_button)
@@ -259,22 +264,22 @@ func _show(screen: Screen) -> void:
 	_tabs.visible = _staff and screen in [Screen.LIST, Screen.STAFF]
 	match screen:
 		Screen.LIST:
-			set_title("Tickets")
+			set_title(I18n.t("tickets.title"))
 			if _mine.is_empty():
 				_list_loader.visible = true
 				_list_loader.restart()
 			list_requested.emit()
 		Screen.STAFF:
-			set_title("Tickets")
+			set_title(I18n.t("tickets.title"))
 			if _all.is_empty():
 				_staff_loader.visible = true
 				_staff_loader.restart()
 			staff_list_requested.emit()
 		Screen.FORM:
-			set_title("Novo ticket")
+			set_title(I18n.t("tickets.new"))
 			_refresh_form()
 		_:
-			set_title(_current.kind_text() if _current != null else "Ticket")
+			set_title(_current.kind_text() if _current != null else I18n.t("tickets.ticket"))
 
 
 # --- Lista ---
@@ -301,6 +306,7 @@ func _make_row(ticket: TicketInfo, for_staff: bool) -> Button:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var title: Label = PixelMenuPanel.make_label("[%s] %s" % [ticket.kind_text(), ticket.title])
+	I18n.player_text(title)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -348,36 +354,45 @@ func _render_detail(for_staff: bool) -> void:
 	column.add_theme_constant_override("separation", 12)
 	scroll.add_child(column)
 	var title: Label = PixelMenuPanel.make_label(ticket.title, PixelMenuPanel.TITLE_COLOR)
+	I18n.player_text(title)
 	title.add_theme_font_size_override("font_size", PixelMenuPanel.BUTTON_FONT_PX)
 	column.add_child(title)
-	var status: Label = PixelMenuPanel.make_label("%s · aberto em %s" % [ticket.status_text(), TicketInfo.date_text(ticket.created_at_ms)], _status_color(ticket.status))
+	var status: Label = PixelMenuPanel.make_label(I18n.t("tickets.opened_at", {"status": ticket.status_text(), "date": TicketInfo.date_text(ticket.created_at_ms)}), _status_color(ticket.status))
 	status.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	column.add_child(status)
 	if for_staff:
-		column.add_child(PixelMenuPanel.make_section("Quem e onde"))
-		var where: String = "%s (x %.1f, z %.1f)" % [ticket.zone, ticket.x, ticket.z] if not ticket.zone.is_empty() else "fora de um mapa"
-		var version: String = "%s, pacote %d" % [ticket.platform, ticket.pack] if not ticket.platform.is_empty() else "não informada"
-		var device: String = ticket.device if not ticket.device.is_empty() else "não informado"
-		var facts: Label = PixelMenuPanel.make_label("Jogador: %s\nAparelho: %s\nVersão: %s\nMapa: %s" % [ticket.player_name, device, version, where], PixelMenuPanel.MUTED_COLOR)
+		column.add_child(PixelMenuPanel.make_section(I18n.t("tickets.who_where")))
+		var where: String = "%s (x %.1f, z %.1f)" % [ticket.zone, ticket.x, ticket.z] if not ticket.zone.is_empty() else I18n.t("tickets.no_map")
+		var version: String = I18n.t("tickets.version_value", {"platform": ticket.platform, "n": ticket.pack}) if not ticket.platform.is_empty() else I18n.t("tickets.not_given_f")
+		var device: String = ticket.device if not ticket.device.is_empty() else I18n.t("tickets.not_given")
+		var player: String = ticket.player_name
+		if not ticket.previous_names.is_empty():
+			# Troca de nome ([JOGO-38]): só a equipe vê os nomes antigos.
+			player += " " + I18n.t("tickets.previous_names", {"names": ", ".join(ticket.previous_names)})
+		var facts: Label = PixelMenuPanel.make_label(I18n.t("tickets.facts", {"player": player, "device": device, "version": version, "map": where}), PixelMenuPanel.MUTED_COLOR)
 		facts.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		column.add_child(facts)
-	column.add_child(PixelMenuPanel.make_section("Descrição"))
-	column.add_child(PixelMenuPanel.make_label(ticket.text))
+	column.add_child(PixelMenuPanel.make_section(I18n.t("tickets.description")))
+	var text_label: Label = PixelMenuPanel.make_label(ticket.text)
+	I18n.player_text(text_label)
+	column.add_child(text_label)
 	if ticket.status == TicketInfo.STATUS_CLOSED:
-		column.add_child(PixelMenuPanel.make_section("Resposta da equipe (%s)" % TicketInfo.date_text(ticket.closed_at_ms)))
-		column.add_child(PixelMenuPanel.make_label(ticket.reply, STATUS_COLORS[TicketInfo.STATUS_CLOSED]))
+		column.add_child(PixelMenuPanel.make_section(I18n.t("tickets.team_reply", {"date": TicketInfo.date_text(ticket.closed_at_ms)})))
+		var reply_label: Label = PixelMenuPanel.make_label(ticket.reply, STATUS_COLORS[TicketInfo.STATUS_CLOSED])
+		I18n.player_text(reply_label)
+		column.add_child(reply_label)
 		var signature: Label = PixelMenuPanel.make_label("— %s" % ticket.staff_name, PixelMenuPanel.MUTED_COLOR)
 		signature.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		signature.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		column.add_child(signature)
 		if not for_staff:
-			var gone: Label = PixelMenuPanel.make_label("Some da lista 7 dias depois de respondido.", PixelMenuPanel.MUTED_COLOR)
+			var gone: Label = PixelMenuPanel.make_label(I18n.t("tickets.disappears"), PixelMenuPanel.MUTED_COLOR)
 			gone.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 			column.add_child(gone)
 	elif for_staff:
 		_add_staff_actions(column, ticket)
 	else:
-		var wait: Label = PixelMenuPanel.make_label("A equipe vai ler e responder aqui. Você recebe um aviso quando chegar.", PixelMenuPanel.MUTED_COLOR)
+		var wait: Label = PixelMenuPanel.make_label(I18n.t("tickets.wait_reply"), PixelMenuPanel.MUTED_COLOR)
 		wait.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		column.add_child(wait)
 
@@ -385,15 +400,15 @@ func _render_detail(for_staff: bool) -> void:
 ## Equipe, ticket não fechado: "Marcar em andamento" (só aberto) e a resposta final com "Responder e fechar".
 func _add_staff_actions(column: VBoxContainer, ticket: TicketInfo) -> void:
 	if ticket.status == TicketInfo.STATUS_OPEN:
-		var progress: Button = PixelMenuPanel.make_button("Marcar em andamento")
+		var progress: Button = PixelMenuPanel.make_button(I18n.t("tickets.mark_progress"))
 		progress.mouse_filter = Control.MOUSE_FILTER_PASS
 		UiFx.guard(progress)
 		progress.pressed.connect(func() -> void: progress_requested.emit(ticket.id))
 		column.add_child(progress)
-	column.add_child(PixelMenuPanel.make_section("Resposta final (fecha o ticket)"))
-	var reply: TextEdit = _make_text_box("Escreva a resposta para o jogador")
+	column.add_child(PixelMenuPanel.make_section(I18n.t("tickets.final_reply")))
+	var reply: TextEdit = _make_text_box("tickets.reply_placeholder")
 	column.add_child(reply)
-	var close: Button = PixelMenuPanel.make_button("Responder e fechar")
+	var close: Button = PixelMenuPanel.make_button(I18n.t("tickets.reply_close"))
 	close.mouse_filter = Control.MOUSE_FILTER_PASS
 	close.disabled = true
 	reply.text_changed.connect(func() -> void:
@@ -404,6 +419,16 @@ func _add_staff_actions(column: VBoxContainer, ticket: TicketInfo) -> void:
 
 
 ## Cor do estado [param status] (STATUS_* de [TicketInfo]).
+## Idioma trocado: a tela aberta se refaz (listas pedem de novo ao servidor; ficha e formulário na hora).
+func _on_language_changed() -> void:
+	# Escondido ou no formulário (não perde o que já foi digitado): nada a refazer agora.
+	if not visible or _screen == Screen.FORM:
+		return
+	if _screen in [Screen.DETAIL, Screen.STAFF_DETAIL] and _current != null:
+		_render_detail(_screen == Screen.STAFF_DETAIL)
+	_show(_screen)
+
+
 func _status_color(status: String) -> Color:
 	return STATUS_COLORS[status] if STATUS_COLORS.has(status) else PixelMenuPanel.MUTED_COLOR
 

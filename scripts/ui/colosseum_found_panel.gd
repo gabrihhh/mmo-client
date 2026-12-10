@@ -40,11 +40,11 @@ func _init() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	column.add_child(row)
-	_accept = PixelMenuPanel.make_button("Aceitar")
+	_accept = PixelMenuPanel.make_button(I18n.t("common.accept"))
 	_accept.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_accept.pressed.connect(_answer.bind(true))
 	row.add_child(_accept)
-	_decline = PixelMenuPanel.make_button("Recusar")
+	_decline = PixelMenuPanel.make_button(I18n.t("common.decline"))
 	_decline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_decline.pressed.connect(_answer.bind(false))
 	row.add_child(_decline)
@@ -99,9 +99,9 @@ func _answer(accept: bool) -> void:
 
 
 func _refresh() -> void:
-	var text: String = "Partida do Coliseu encontrada (%s)!\n%d s" % [_mode, ceili(_seconds_left)]
+	var text: String = I18n.t("colosseum.found", {"mode": _mode, "n": ceili(_seconds_left)})
 	if _total > 0:
-		text += "  ·  %d/%d aceitaram" % [_accepted, _total]
+		text += "  ·  " + I18n.t("colosseum.accepted", {"n": _accepted, "max": _total})
 	if _answered:
-		text += "\nEsperando os outros…"
+		text += "\n" + I18n.t("colosseum.waiting_others")
 	_label.text = text

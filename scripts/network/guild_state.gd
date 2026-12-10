@@ -14,8 +14,9 @@ const ROLE_MEMBER: String = "member"
 const MAX_MEMBERS: int = 50
 ## Tamanho máximo da descrição. ATENÇÃO: GUILD_DESCRIPTION_MAX em mmo-server/src/net/protocol.ts.
 const DESCRIPTION_MAX: int = 120
-## Nome de cada cargo na tela.
-const ROLE_LABELS: Dictionary[String, String] = {ROLE_LEADER: "Líder", ROLE_OFFICER: "Oficial", ROLE_MEMBER: "Membro"}
+## Nome do cargo na tela, no idioma atual (`guild.role.<cargo>`).
+static func role_label(role: String) -> String:
+	return I18n.t("guild.role.%s" % role) if I18n.has("guild.role.%s" % role) else role
 
 
 ## Um membro da guilda.

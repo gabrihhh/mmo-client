@@ -31,6 +31,8 @@ func _ready() -> void:
 	# PC: cursor pixel art que muda enquanto o botão está apertado ([CursorSkin]).
 	CursorSkin.attach_if_desktop(get_tree())
 	LocalSettings.apply_volume()
+	# Idiomas ([CLI-16]): textos por chave e idioma salvo ou o do aparelho, antes da primeira tela.
+	I18n.setup()
 	# Dev: `--dev-window=LxA` e `--screenshot=` ([DevScreenshot]).
 	DevScreenshot.attach_if_requested(get_tree())
 	get_tree().change_scene_to_file.call_deferred(LOGIN_SCENE)

@@ -55,7 +55,7 @@ func _init() -> void:
 	_title = PixelMenuPanel.make_label("", GOLD_COLOR)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title)
-	var hide: Button = PixelMenuPanel.make_button("Esconder")
+	var hide: Button = PixelMenuPanel.make_button(I18n.t("colosseum.hide"))
 	hide.custom_minimum_size = Vector2(200.0, PixelMenuPanel.TOUCH_MIN_PX)
 	hide.pressed.connect(hide_pressed.emit)
 	header.add_child(hide)
@@ -76,7 +76,8 @@ func _init() -> void:
 	plus.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	plus.pressed.connect(_change_count.bind(1))
 	amount.add_child(plus)
-	var max_button: Button = _small_button("Máx")
+	var max_button: Button = _small_button(I18n.t("colosseum.max"))
+	I18n.bind(max_button, "colosseum.max")
 	max_button.custom_minimum_size = Vector2(120.0, PixelMenuPanel.TOUCH_MIN_PX)
 	max_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	max_button.pressed.connect(_change_count.bind(PREP_CHOICES))
@@ -104,31 +105,31 @@ func _refresh() -> void:
 	if _state == null:
 		return
 	if not has_choices():
-		_title.text = "Escolhas feitas!" if _state.phase == ColosseumData.PHASE_PREP else ""
+		_title.text = I18n.t("colosseum.choices_done") if _state.phase == ColosseumData.PHASE_PREP else ""
 		_open_slot = ""
 		return
-	_title.text = "Escolhas: faltam %d de %d" % [_state.choices_left, PREP_CHOICES]
+	_title.text = I18n.t("colosseum.choices_left", {"n": _state.choices_left, "max": PREP_CHOICES})
 	_count = clampi(_count, 1, _state.choices_left)
-	_count_label.text = "%d por toque" % _count
+	_count_label.text = I18n.t("colosseum.per_tap", {"n": _count})
 	var piece: ColosseumData.Piece = _piece(_open_slot)
 	if piece == null:
 		_open_slot = ""
 		for each: ColosseumData.Piece in _state.pieces:
-			var button: Button = _small_button("%s · %s  %s" % [ColosseumData.SLOT_NAMES.get(each.slot, each.slot), each.set_name, _attrs_text(each)])
+			var button: Button = _small_button("%s · %s  %s" % [ColosseumData.slot_name(each.slot), I18n.set_name(each.set_name), _attrs_text(each)])
 			button.pressed.connect(_open_piece.bind(each.slot))
 			_list.add_child(button)
 		return
-	_list.add_child(PixelMenuPanel.make_label("%s (%s): escolha um atributo" % [ColosseumData.SLOT_NAMES.get(piece.slot, piece.slot), piece.set_name], DIM_COLOR))
+	_list.add_child(PixelMenuPanel.make_label(I18n.t("colosseum.pick_attribute", {"slot": ColosseumData.slot_name(piece.slot), "set": I18n.set_name(piece.set_name)}), DIM_COLOR))
 	for attribute: String in piece.allowed:
 		var have: int = piece.attrs.get(attribute, 0)
 		var label: String = "%s  +%d" % [ItemAttributes.title(attribute), _total_gain(have, _count)]
 		if have > 0:
-			label += "  (tem %d)" % have
+			label += "  " + I18n.t("colosseum.has", {"n": have})
 		var button: Button = _small_button(label)
 		button.disabled = _waiting
 		button.pressed.connect(_choose.bind(piece.slot, attribute))
 		_list.add_child(button)
-	var back: Button = _small_button("Voltar às peças")
+	var back: Button = _small_button(I18n.t("colosseum.back_to_pieces"))
 	back.pressed.connect(_open_piece.bind(""))
 	_list.add_child(back)
 
@@ -178,7 +179,7 @@ static func _attrs_text(piece: ColosseumData.Piece) -> String:
 		var points: int = piece.attrs.get(attribute, 0)
 		if points > 0:
 			parts.append("%s %d" % [ItemAttributes.title(attribute), points])
-	return "(sem pontos)" if parts.is_empty() else "(" + " · ".join(parts) + ")"
+	return "(%s)" % I18n.t("colosseum.no_points") if parts.is_empty() else "(" + " · ".join(parts) + ")"
 
 
 ## Botão de lista mais baixo que o do Menu (cabe mais na tela).

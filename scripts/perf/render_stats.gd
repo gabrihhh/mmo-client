@@ -33,7 +33,7 @@ static func sample(viewport: Viewport, delta: float) -> void:
 static func take_summary(tree: SceneTree) -> String:
 	var frames: int = _frame_ms.size()
 	if frames == 0:
-		return "Desenho: sem quadros"
+		return "Render: no frames"
 	var total_ms: float = 0.0
 	for ms: float in _frame_ms:
 		total_ms += ms
@@ -44,7 +44,7 @@ static func take_summary(tree: SceneTree) -> String:
 	for node: Node in tree.get_nodes_in_group(CharacterModel.GROUP):
 		if (node as CharacterModel).is_awake():
 			awake += 1
-	var line: String = "Desenho: %d FPS · quadro %.1f ms (p95 %.1f, pior %.1f) · GPU %.1f ms · %d draw calls · %dk triângulos · %d personagens acordados" % [
+	var line: String = "Render: %d FPS · frame %.1f ms (p95 %.1f, worst %.1f) · GPU %.1f ms · %d draw calls · %dk triangles · %d awake characters" % [
 		roundi(1000.0 * float(frames) / maxf(total_ms, 0.001)), total_ms / float(frames), p95, sorted[frames - 1],
 		_gpu_ms_sum / float(frames), roundi(_draw_calls_sum / float(frames)), roundi(_primitives_sum / float(frames) / 1000.0), awake]
 	_frame_ms.clear()

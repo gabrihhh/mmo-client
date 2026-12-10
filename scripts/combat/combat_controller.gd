@@ -38,7 +38,7 @@ var _player: LocalPlayer = null
 var _hud: Hud = null
 var _preview: AimPreview = null
 ## Ataque simples e as 6 cartas atuais (do que está vestido, [InventoryState]); null = slot vazio.
-var _attack: AbilityView = AbilityView.new("punch", "Soco", "Arma", AbilityView.AimType.DIRECTION, 1.5)
+var _attack: AbilityView = AbilityView.new("punch", "Soco", "hand", AbilityView.AimType.DIRECTION, 1.5)
 var _abilities: Array[AbilityView] = []
 ## Recarga por POSIÇÃO de carta (índice 0..5 → instante em ms em que fica pronta, e a duração total que começou), como
 ## no servidor ([JOGO-06], Zone.cardSlot): trocar de item não zera — a carta nova na mesma posição espera o que
@@ -121,7 +121,7 @@ func _is_cooling(index: int) -> bool:
 	if left <= 0.0:
 		return false
 	var ability: AbilityView = _ability_at(index)
-	_hud.show_toast("%s recarrega em %.1f s" % [ability.title if ability != null else "Carta", left])
+	_hud.show_toast(I18n.t("combat.cooldown", {"ability": ability.title if ability != null else I18n.t("detail.card"), "n": I18nFormat.number(left, 1)}))
 	return true
 
 
@@ -168,7 +168,7 @@ func _on_combat_event(event: Dictionary) -> void:
 		var cancelled: int = _index_of(ability_id)
 		if cancelled >= 0:
 			_card_ready_ms.erase(cancelled)
-			_hud.show_toast("%s cancelado (você andou)" % _abilities[cancelled].title)
+			_hud.show_toast(I18n.t("combat.cancelled_moved", {"ability": _abilities[cancelled].title}))
 		_refresh_cooldowns()
 		return
 	if type != "cast_start":
@@ -299,7 +299,7 @@ func _on_card_tapped(ability: AbilityView) -> void:
 			_cast(ability)
 		AbilityView.AimType.TARGET:
 			if target == null:
-				_hud.show_toast("%s: ninguém no alcance (arraste para mirar)" % ability.title)
+				_hud.show_toast(I18n.t("combat.no_target_range", {"ability": ability.title}))
 			else:
 				_cast(ability, target.session_id, target.global_position)
 		AbilityView.AimType.DIRECTION, AbilityView.AimType.AREA:
@@ -325,7 +325,7 @@ func _release_card_at(ability: AbilityView, aim: Vector3) -> void:
 		AbilityView.AimType.TARGET:
 			var target: RemotePlayer = _zone.get_target_node(picked)
 			if target == null:
-				_hud.show_toast("%s: ninguém na mira" % ability.title)
+				_hud.show_toast(I18n.t("combat.no_target_aim", {"ability": ability.title}))
 			else:
 				_cast(ability, target.session_id, target.global_position)
 		AbilityView.AimType.ALLY:
@@ -493,7 +493,7 @@ func _cast(ability: AbilityView, target_id: String = "", point: Vector3 = Vector
 		if _is_cooling(_index_of(ability.id)):
 			return
 		if Network.instance.mana < ability.mana_cost:
-			_hud.show_toast("Mana insuficiente.")
+			_hud.show_toast(I18n.t("combat.no_mana"))
 			return
 		var direction: Vector3 = (point - origin) if point != Vector3.INF else _player.get_facing()
 		if _player.cast_movement(ability, direction.x, direction.z):

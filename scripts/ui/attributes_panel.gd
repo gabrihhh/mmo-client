@@ -27,7 +27,7 @@ var _content: VBoxContainer = null
 
 func _init() -> void:
 	super(0.0)
-	set_title("Atributos")
+	set_title(I18n.t("actions.attributes"))
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override("separation", 10)
 	body.add_child(_content)
@@ -55,19 +55,19 @@ func show_attributes(attributes: PlayerAttributes) -> void:
 		return
 	set_title(attributes.name)
 	_clear()
-	_add_row("Nível", InventoryView.format_gold(attributes.level))
+	_add_row(I18n.t("attributes.level"), InventoryView.format_gold(attributes.level))
 	if attributes.hidden:
-		_content.add_child(PixelMenuPanel.make_empty_state("Perfil privado.\nO jogador escondeu os atributos.", "icon_players"))
+		_content.add_child(PixelMenuPanel.make_empty_state(I18n.t("attributes.private"), "icon_players"))
 		return
-	_add_row("Vida máxima", str(roundi(attributes.max_hp)))
-	_add_row("Mana máxima", str(roundi(attributes.max_mana)))
-	_add_row("Dano", _power_text(attributes.damage_power))
-	_add_row("Cura", _power_text(attributes.healing_power))
-	_add_row("Escudo", _power_text(attributes.shield_power))
-	_add_row("XP de monstros", InventoryView.format_gold(floori(attributes.monster_xp)))
-	_add_row("Jogadores mortos", InventoryView.format_gold(attributes.kills))
-	_add_row("Mortes", InventoryView.format_gold(attributes.deaths))
-	_content.add_child(PixelMenuPanel.make_section("Equipado"))
+	_add_row(I18n.t("attributes.max_hp"), str(roundi(attributes.max_hp)))
+	_add_row(I18n.t("attributes.max_mana"), str(roundi(attributes.max_mana)))
+	_add_row(I18n.t("attr.damage"), _power_text(attributes.damage_power))
+	_add_row(I18n.t("attr.healing"), _power_text(attributes.healing_power))
+	_add_row(I18n.t("attr.shield"), _power_text(attributes.shield_power))
+	_add_row(I18n.t("guild.monster_xp"), InventoryView.format_gold(floori(attributes.monster_xp)))
+	_add_row(I18n.t("guild.kills"), InventoryView.format_gold(attributes.kills))
+	_add_row(I18n.t("attributes.deaths"), InventoryView.format_gold(attributes.deaths))
+	_content.add_child(PixelMenuPanel.make_section(I18n.t("attributes.equipped")))
 	for slot: String in InventoryState.SLOTS:
 		var item: PlayerAttributes.EquippedItem = attributes.equipped[slot] if attributes.equipped.has(slot) else null
 		_add_item_row(slot, item)
@@ -128,8 +128,8 @@ func _add_item_row(slot: String, item: PlayerAttributes.EquippedItem) -> void:
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	frame.add_child(icon)
 	row.add_child(frame)
-	var slot_label: String = AbilityView.SLOT_LABELS[slot] if AbilityView.SLOT_LABELS.has(slot) else slot
-	var label: Label = PixelMenuPanel.make_label("%s: %s" % [slot_label, item.name if item != null else "—"])
+	var slot_label: String = AbilityView.slot_name(slot)
+	var label: Label = PixelMenuPanel.make_label("%s: %s" % [slot_label, I18n.item_name(item.item_id, item.name) if item != null else "—"])
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(label)

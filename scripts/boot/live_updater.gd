@@ -53,8 +53,57 @@ var _downloading: bool = false
 ## Manifesto validado em uso.
 var _manifest: Dictionary = {}
 
+## Textos desta tela por idioma ([CLI-16]). Tabela própria porque este script não pode usar o [I18n] (ver acima).
+## ATENÇÃO: mesmos textos em scripts/boot/updater.gd (APK).
+const _TEXTS: Dictionary[String, Dictionary] = {
+	"pt": {
+		"updating": "Atualização nova — atualizando...",
+		"no_connection": "Sem conexão com o servidor para atualizar.\n(erro %d/%d)",
+		"bad_response": "Resposta inválida do servidor de atualização.",
+		"new_installer": "Há um instalador novo. Baixe e instale o APK mais recente para continuar.",
+		"no_update": "O servidor está numa versão diferente do jogo, mas ainda não há atualização publicada.\nTente de novo em instantes.",
+		"downloading": "Atualização nova — baixando a versão %d...",
+		"download_error": "Não foi possível baixar a atualização (%s).",
+		"download_failed": "O download da atualização falhou. Tente de novo.",
+		"corrupted": "A atualização chegou corrompida. Tente de novo.",
+		"loading": "Carregando a versão %d...",
+		"open_failed": "Não foi possível abrir a atualização. Tente de novo.",
+		"retry": "Tentar de novo",
+	},
+	"en": {
+		"updating": "New update — updating...",
+		"no_connection": "No connection to the server to update.\n(error %d/%d)",
+		"bad_response": "Invalid response from the update server.",
+		"new_installer": "There is a new installer. Download and install the latest APK to continue.",
+		"no_update": "The server is on a different game version, but no update has been published yet.\nTry again in a moment.",
+		"downloading": "New update — downloading version %d...",
+		"download_error": "Could not download the update (%s).",
+		"download_failed": "The update download failed. Try again.",
+		"corrupted": "The update arrived corrupted. Try again.",
+		"loading": "Loading version %d...",
+		"open_failed": "Could not open the update. Try again.",
+		"retry": "Try again",
+	},
+}
+## Onde o idioma escolhido fica guardado. ATENÇÃO: igual a LocalSettings (scripts/ui/local_settings.gd).
+const _SETTINGS_PATH: String = "user://settings.cfg"
+const _SETTINGS_SECTION: String = "i18n"
+const _SETTINGS_KEY: String = "language"
+
+
+## Texto [param key] no idioma escolhido (ou o do aparelho: português se `pt*`, senão inglês).
+static func _t(key: String) -> String:
+	var config: ConfigFile = ConfigFile.new()
+	var language: String = ""
+	if config.load(_SETTINGS_PATH) == OK:
+		language = str(config.get_value(_SETTINGS_SECTION, _SETTINGS_KEY, ""))
+	if not _TEXTS.has(language):
+		language = "pt" if OS.get_locale_language() == "pt" else "en"
+	return str(_TEXTS[language].get(key, key))
+
 
 func _ready() -> void:
+	_retry_button.text = _t("retry")
 	_retry_button.pressed.connect(_start)
 	_http = HTTPRequest.new()
 	add_child(_http)
@@ -77,7 +126,7 @@ func _process(_delta: float) -> void:
 func _start() -> void:
 	_retry_button.visible = false
 	_progress_bar.visible = false
-	_set_status("Atualização nova — atualizando...")
+	_set_status(_t("updating"))
 	_http.cancel_request()
 	_http.timeout = MANIFEST_TIMEOUT_S
 	_http.download_file = ""
@@ -90,20 +139,20 @@ func _start() -> void:
 
 func _on_manifest_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_fail("Sem conexão com o servidor para atualizar.\n(erro %d/%d)" % [result, code])
+		_fail(_t("no_connection") % [result, code])
 		return
 	var manifest: Dictionary = _parse_manifest(body.get_string_from_utf8())
 	if manifest.is_empty():
-		_fail("Resposta inválida do servidor de atualização.")
+		_fail(_t("bad_response"))
 		return
 	var min_launcher: int = manifest["minLauncherVersion"]
 	if min_launcher > _launcher_version():
-		_set_status("Há um instalador novo. Baixe e instale o APK mais recente para continuar.")
+		_set_status(_t("new_installer"))
 		return
 	var version: int = manifest["version"]
 	if version <= _installed_version():
 		# Recusado por protocolo diferente mas sem pacote novo (servidor à frente da publicação): sem laço.
-		_fail("O servidor está numa versão diferente do jogo, mas ainda não há atualização publicada.\nTente de novo em instantes.")
+		_fail(_t("no_update"))
 		return
 	_manifest = manifest
 	_download_pack()
@@ -113,7 +162,7 @@ func _download_pack() -> void:
 	var version: int = _manifest["version"]
 	var url: String = _manifest["url"]
 	DirAccess.make_dir_recursive_absolute(UPDATE_DIR)
-	_set_status("Atualização nova — baixando a versão %d..." % version)
+	_set_status(_t("downloading") % version)
 	_progress_bar.value = 0.0
 	_progress_bar.visible = true
 	_http.timeout = 0.0
@@ -124,7 +173,7 @@ func _download_pack() -> void:
 	var error: Error = _http.request(full_url)
 	if error != OK:
 		_downloading = false
-		_fail("Não foi possível baixar a atualização (%s)." % error_string(error))
+		_fail(_t("download_error") % error_string(error))
 
 
 func _on_pack_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -135,20 +184,20 @@ func _on_pack_downloaded(result: int, code: int, _headers: PackedStringArray, _b
 	var part: String = final_path + ".part"
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		DirAccess.remove_absolute(part)
-		_fail("O download da atualização falhou. Tente de novo.")
+		_fail(_t("download_failed"))
 		return
 	var expected_sha: String = _manifest["sha256"]
 	if FileAccess.get_sha256(part) != expected_sha:
 		DirAccess.remove_absolute(part)
-		_fail("A atualização chegou corrompida. Tente de novo.")
+		_fail(_t("corrupted"))
 		return
 	DirAccess.remove_absolute(final_path)
 	DirAccess.rename_absolute(part, final_path)
 	_progress_bar.visible = false
-	_set_status("Carregando a versão %d..." % version)
+	_set_status(_t("loading") % version)
 	if not ProjectSettings.load_resource_pack(final_path, true):
 		DirAccess.remove_absolute(final_path)
-		_fail("Não foi possível abrir a atualização. Tente de novo.")
+		_fail(_t("open_failed"))
 		return
 	# Só depois de carregar: o atualizador do APK passa a abrir esta versão nas próximas vezes.
 	var config: ConfigFile = ConfigFile.new()

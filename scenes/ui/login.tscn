@@ -124,7 +124,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Usuário ou e-mail"
+placeholder_text = "login.field_login"
 
 [node name="PasswordField" type="LineEdit" parent="Center/Panel/VBox/LoginForm"]
 unique_name_in_owner = true
@@ -132,7 +132,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Senha"
+placeholder_text = "login.field_password"
 secret = true
 virtual_keyboard_type = 6
 
@@ -142,7 +142,7 @@ custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_type_variation = &"PixelButton"
 theme_override_font_sizes/font_size = 40
-text = "Entrar"
+text = "login.enter"
 
 [node name="GuestButton" type="Button" parent="Center/Panel/VBox/LoginForm"]
 unique_name_in_owner = true
@@ -150,7 +150,7 @@ custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 theme_type_variation = &"PixelButton"
 theme_override_font_sizes/font_size = 32
-text = "Entrar como convidado"
+text = "login.enter_guest"
 
 [node name="ForgotButton" type="Button" parent="Center/Panel/VBox/LoginForm"]
 unique_name_in_owner = true
@@ -160,7 +160,7 @@ theme_override_colors/font_color = Color(0.965, 0.77, 0.32, 1)
 theme_override_colors/font_hover_color = Color(1, 0.88, 0.55, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.88, 0.55, 1)
 theme_override_font_sizes/font_size = 28
-text = "Esqueci a senha"
+text = "login.forgot"
 flat = true
 
 [node name="ToRegisterButton" type="Button" parent="Center/Panel/VBox/LoginForm"]
@@ -171,7 +171,7 @@ theme_override_colors/font_color = Color(0.965, 0.77, 0.32, 1)
 theme_override_colors/font_hover_color = Color(1, 0.88, 0.55, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.88, 0.55, 1)
 theme_override_font_sizes/font_size = 28
-text = "Não tem conta? Criar conta"
+text = "login.go_register"
 flat = true
 
 [node name="RegisterForm" type="VBoxContainer" parent="Center/Panel/VBox"]
@@ -186,7 +186,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Username (aparece no jogo)"
+placeholder_text = "login.field_username"
 
 [node name="EmailField" type="LineEdit" parent="Center/Panel/VBox/RegisterForm"]
 unique_name_in_owner = true
@@ -194,7 +194,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "E-mail"
+placeholder_text = "login.field_email"
 virtual_keyboard_type = 5
 
 [node name="NewPasswordField" type="LineEdit" parent="Center/Panel/VBox/RegisterForm"]
@@ -203,7 +203,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Senha (mín. 8)"
+placeholder_text = "login.field_new_password"
 secret = true
 virtual_keyboard_type = 6
 
@@ -213,7 +213,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Confirmar senha"
+placeholder_text = "login.field_confirm"
 secret = true
 virtual_keyboard_type = 6
 
@@ -223,7 +223,7 @@ custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_type_variation = &"PixelButton"
 theme_override_font_sizes/font_size = 40
-text = "Criar conta"
+text = "login.register"
 
 [node name="ToLoginButton" type="Button" parent="Center/Panel/VBox/RegisterForm"]
 unique_name_in_owner = true
@@ -233,7 +233,7 @@ theme_override_colors/font_color = Color(0.965, 0.77, 0.32, 1)
 theme_override_colors/font_hover_color = Color(1, 0.88, 0.55, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.88, 0.55, 1)
 theme_override_font_sizes/font_size = 28
-text = "Já tem conta? Entrar"
+text = "login.go_login"
 flat = true
 
 [node name="ResetForm" type="VBoxContainer" parent="Center/Panel/VBox"]
@@ -248,7 +248,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Usuário ou e-mail da conta"
+placeholder_text = "login.field_account"
 
 [node name="ResetSendButton" type="Button" parent="Center/Panel/VBox/ResetForm"]
 unique_name_in_owner = true
@@ -256,7 +256,7 @@ custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_type_variation = &"PixelButton"
 theme_override_font_sizes/font_size = 40
-text = "Enviar código"
+text = "login.send_code"
 
 [node name="ResetCodeStep" type="VBoxContainer" parent="Center/Panel/VBox/ResetForm"]
 unique_name_in_owner = true
@@ -270,7 +270,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Código do e-mail (6 números)"
+placeholder_text = "login.field_code"
 virtual_keyboard_type = 2
 
 [node name="ResetPasswordField" type="LineEdit" parent="Center/Panel/VBox/ResetForm/ResetCodeStep"]
@@ -279,7 +279,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Senha nova (mín. 8)"
+placeholder_text = "login.field_reset_password"
 secret = true
 virtual_keyboard_type = 6
 
@@ -289,7 +289,7 @@ custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 theme_type_variation = &"PixelLineEdit"
 theme_override_font_sizes/font_size = 32
-placeholder_text = "Confirmar senha nova"
+placeholder_text = "login.field_reset_confirm"
 secret = true
 virtual_keyboard_type = 6
 
@@ -299,7 +299,7 @@ custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_type_variation = &"PixelButton"
 theme_override_font_sizes/font_size = 40
-text = "Trocar senha"
+text = "login.reset"
 
 [node name="ResetResendButton" type="Button" parent="Center/Panel/VBox/ResetForm/ResetCodeStep"]
 unique_name_in_owner = true
@@ -309,7 +309,7 @@ theme_override_colors/font_color = Color(0.965, 0.77, 0.32, 1)
 theme_override_colors/font_hover_color = Color(1, 0.88, 0.55, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.88, 0.55, 1)
 theme_override_font_sizes/font_size = 28
-text = "Não chegou? Enviar de novo"
+text = "login.resend"
 flat = true
 
 [node name="ResetBackButton" type="Button" parent="Center/Panel/VBox/ResetForm"]
@@ -320,5 +320,5 @@ theme_override_colors/font_color = Color(0.965, 0.77, 0.32, 1)
 theme_override_colors/font_hover_color = Color(1, 0.88, 0.55, 1)
 theme_override_colors/font_pressed_color = Color(1, 0.88, 0.55, 1)
 theme_override_font_sizes/font_size = 28
-text = "Voltar para entrar"
+text = "login.back"
 flat = true

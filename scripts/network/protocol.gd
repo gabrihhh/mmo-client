@@ -82,7 +82,13 @@ extends RefCounted
 ## NPC com [code]service: "colosseum"[/code] (estande do Coliseu) e [constant MSG_GATHER_NODES] (sai o
 ## [code]gatherHidden[/code] do welcome).
 ## v52: corpos de monstro novos no body do NPC (BODY_PEASANT_ZOMBIE ... BODY_ROYAL_GUARD, um por mapa, [JOGO-35]).
-const VERSION: int = 52
+## v53: remake da Loja premium ([JOGO-27], [JOGO-37], [JOGO-38]): Vitrine, preço com desconto, cosméticos, Guarda-roupa,
+## +10 mochila e trocar o nome no [constant MSG_PREMIUM]; [constant MSG_PREMIUM_BUY] exige expectedPrice
+## ([constant MSG_PREMIUM_PRICE_CHANGED]); [constant MSG_WARDROBE_SET], [constant MSG_PREMIUM_RENAME],
+## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
+## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
+## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
+const VERSION: int = 54
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -196,8 +202,15 @@ const MSG_TICKET_CLOSE: String = "ticket_close"
 const MSG_UPGRADE: String = "upgrade"
 ## Loja premium ([JOGO-27]): abre (sem payload; resposta [constant MSG_PREMIUM]).
 const MSG_PREMIUM_OPEN: String = "premium_open"
-## Compra um produto com Diamantes: { productId }. Resposta: [constant MSG_PREMIUM_RESULT] + [constant MSG_PREMIUM].
+## Compra um produto com Diamantes: { productId, expectedPrice } (o preço mostrado). Resposta: [constant MSG_PREMIUM_RESULT]
+## + [constant MSG_PREMIUM], ou [constant MSG_PREMIUM_PRICE_CHANGED] se o preço mudou (nada cobrado).
 const MSG_PREMIUM_BUY: String = "premium_buy"
+## Muda o Guarda-roupa ([JOGO-37]): { kind: "set"|"weapon"|"aura"|"trail", set (conjunto ou null), cosmeticId (ou null =
+## Padrão/Nenhum) }. Resposta: [constant MSG_PREMIUM] (e o evento look para todos, se o visual mudar).
+const MSG_WARDROBE_SET: String = "wardrobe_set"
+## Troca o nome ([JOGO-38]): { username, expectedPrice }. Resposta: [constant MSG_PREMIUM_RESULT] +
+## [constant MSG_RENAME_RESULT] + [constant MSG_PREMIUM], ou erro (nada cobrado).
+const MSG_PREMIUM_RENAME: String = "premium_rename"
 ## Compra um pacote de Diamantes: { packId } (hoje só a compra de teste do servidor de dev). Mesma resposta.
 const MSG_PREMIUM_PACK: String = "premium_pack"
 ## Pede o histórico de compras (sem payload; resposta [constant MSG_PREMIUM_HISTORY_LIST]).
@@ -391,6 +404,10 @@ const MSG_PREMIUM: String = "premium"
 const MSG_PREMIUM_RESULT: String = "premium_result"
 ## Loja premium: histórico { entries: [{ at (ms), kind, name, diamonds, test }] }.
 const MSG_PREMIUM_HISTORY_LIST: String = "premium_history_list"
+## Loja premium: o preço mostrado mudou (oferta virou) { productId, price }; nada cobrado, confirmar de novo.
+const MSG_PREMIUM_PRICE_CHANGED: String = "premium_price_changed"
+## Trocou o nome ([JOGO-38]): { username (o novo, também o login), nextRenameIn (s) }.
+const MSG_RENAME_RESULT: String = "rename_result"
 # Coliseu ([JOGO-28]). ATENÇÃO: ServerMessageType.Colosseum* e os payloads em mmo-server/src/net/protocol.ts.
 ## Tela do Coliseu: { rating: {modo: n}, points, banSeconds, queued: modo|null, waiting: {modo: n}, rewardsToday, rewardsLimit }.
 const MSG_COLOSSEUM_INFO: String = "colosseum_info"
@@ -518,6 +535,28 @@ const ERR_COLOSSEUM_NO_CHOICES: String = "colosseum_no_choices"
 const ERR_NOT_FRIENDS: String = "not_friends"
 ## Loja premium ([JOGO-27]): Diamantes a menos que o preço (a Loja leva aos pacotes).
 const ERR_NOT_ENOUGH_DIAMONDS: String = "not_enough_diamonds"
+## Loja premium: compra de produto único que a conta já tem.
+const ERR_ALREADY_OWNED: String = "already_owned"
+## Loja premium ([JOGO-27]): outra compra desta conexão ainda em andamento.
+const ERR_PURCHASE_PENDING: String = "purchase_pending"
+## Loja premium: conta de convidado não compra, não troca o nome nem usa cosméticos.
+const ERR_PREMIUM_GUEST: String = "premium_guest"
+## Guarda-roupa ([JOGO-37]): cosmético que a conta não tem / de outro tipo ou conjunto.
+const ERR_COSMETIC_NOT_OWNED: String = "cosmetic_not_owned"
+const ERR_COSMETIC_WRONG_SET: String = "cosmetic_wrong_set"
+## Trocar o nome ([JOGO-38]): proibido, em uso, reservado, na espera de 30 dias, bloqueado agora, igual ao atual.
+const ERR_USERNAME_FORBIDDEN: String = "username_forbidden"
+const ERR_USERNAME_TAKEN: String = "username_taken"
+const ERR_INVALID_USERNAME: String = "invalid_username"
+const ERR_USERNAME_RESERVED: String = "username_reserved"
+const ERR_RENAME_COOLDOWN: String = "rename_cooldown"
+const ERR_RENAME_BLOCKED: String = "rename_blocked"
+const ERR_SAME_USERNAME: String = "same_username"
+## Erros que são resposta à troca de nome (a tela de trocar o nome mostra a mensagem do servidor).
+const RENAME_ERRORS: Array[String] = [
+	ERR_USERNAME_FORBIDDEN, ERR_USERNAME_TAKEN, ERR_INVALID_USERNAME, ERR_USERNAME_RESERVED, ERR_RENAME_COOLDOWN,
+	ERR_RENAME_BLOCKED, ERR_SAME_USERNAME,
+]
 
 # --- Regras de conta (só para avisar na hora; quem decide é o servidor) ---
 ## Username: 3 a 16 caracteres, letras sem acento, números e _. Único sem diferenciar maiúsculas,
@@ -533,20 +572,52 @@ const PASSWORD_MAX_LENGTH: int = 72
 static func username_problem(username: String) -> String:
 	var regex: RegEx = RegEx.create_from_string("^[A-Za-z0-9_]+$")
 	if username.length() < USERNAME_MIN_LENGTH or username.length() > USERNAME_MAX_LENGTH or regex.search(username) == null:
-		return "Username deve ter de %d a %d caracteres: letras, números ou _." % [USERNAME_MIN_LENGTH, USERNAME_MAX_LENGTH]
+		return I18n.t("login.username_rule", {"min": USERNAME_MIN_LENGTH, "max": USERNAME_MAX_LENGTH})
 	return ""
+
+
+## Começos de nome proibidos, já sem _ e com números parecidos trocados ([method name_variant_key]).
+## ATENÇÃO: espelho de mmo-server/src/accounts/names.ts (quem decide é o servidor; aqui só avisa na hora).
+const FORBIDDEN_NAME_PREFIXES: Array[String] = ["admin", "suporte", "moderador", "patara", "convidado"]
+
+
+## Nome em minúsculas, sem _ e com números parecidos com letras trocados (Adm1n → admin), como o servidor compara.
+static func name_variant_key(username: String) -> String:
+	var lookalike: Dictionary[String, String] = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t"}
+	var key: String = ""
+	for character: String in username.strip_edges().to_lower():
+		if character == "_":
+			continue
+		key += lookalike.get(character, character)
+	return key
+
+
+## true se [param username] é proibido (Admin, GM, Suporte, Moderador, Patara, Convidado e variações). [param guest] =
+## cadastro do botão de convidado (aceita Convidado_ + números).
+static func is_forbidden_username(username: String, guest: bool = false) -> bool:
+	var name: String = username.strip_edges()
+	if guest and RegEx.create_from_string("^(?i)convidado_[0-9]+$").search(name) != null:
+		return false
+	var plain: String = name.to_lower().replace("_", "")
+	if RegEx.create_from_string("^gm[0-9]*$").search(plain) != null:
+		return true
+	var key: String = name_variant_key(name)
+	for prefix: String in FORBIDDEN_NAME_PREFIXES:
+		if key.begins_with(prefix):
+			return true
+	return false
 
 
 ## Mensagem de erro para o e-mail, ou "" se estiver válido.
 static func email_problem(email: String) -> String:
 	var regex: RegEx = RegEx.create_from_string("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
-	return "" if regex.search(email) != null else "E-mail inválido."
+	return "" if regex.search(email) != null else I18n.t("login.invalid_email")
 
 
 ## Mensagem de erro para a senha, ou "" se estiver válida.
 static func password_problem(password: String) -> String:
 	if password.length() < PASSWORD_MIN_LENGTH or password.length() > PASSWORD_MAX_LENGTH:
-		return "A senha deve ter de %d a %d caracteres." % [PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH]
+		return I18n.t("login.password_rule", {"min": PASSWORD_MIN_LENGTH, "max": PASSWORD_MAX_LENGTH})
 	return ""
 
 

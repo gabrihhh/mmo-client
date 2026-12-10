@@ -35,8 +35,17 @@ var in_view: bool = true
 
 ## Id do jogador (playerId, estável).
 var id: String = ""
-## Nome exibido acima do personagem: o username exatamente como foi cadastrado.
-var name: String = ""
+## Nome exibido acima do personagem: o username exatamente como foi cadastrado; NPC/monstro: o nome no idioma
+## atual pelo [member kind] (`npc.<kind>.name`, [I18n]), com o do servidor de reserva.
+var name: String:
+	get:
+		return _name if kind.is_empty() else I18n.npc_name(kind, _name)
+	set(value):
+		_name = value
+var _name: String = ""
+## Tipo do NPC (`dummy`, `blacksmith`, `campina_boss`...; v54). Vazio = jogador.
+## ATENÇÃO: NpcSnapshot.kind em mmo-server/src/net/protocol.ts.
+var kind: String = ""
 ## Último estado autoritativo recebido, em float de 64 bits (usado na reconciliação do jogador local).
 var x: float = 0.0
 var y: float = 0.0
@@ -63,6 +72,12 @@ var look: Dictionary[String, String] = {}
 ## Nível de melhoria de cada peça vestida (slot → nível; sem chave = +0): o brilho que todos veem ([JOGO-17], [ItemGlow]).
 ## ATENÇÃO: LookLevels em mmo-server/src/net/protocol.ts.
 var look_levels: Dictionary[String, int] = {}
+## Visual cosmético que todos veem ([JOGO-37]), já com a regra do conjunto completo decidida no servidor: "set"
+## (skin do conjunto), "weapon" (skin da arma), "aura", "trail" → id do cosmético. Ausente = nenhum.
+## ATENÇÃO: CosmeticsView em mmo-server/src/net/protocol.ts.
+var cosmetics: Dictionary[String, String] = {}
+## Chaves aceitas em [member cosmetics].
+const COSMETIC_KEYS: Array[String] = ["set", "weapon", "aura", "trail"]
 ## Corpo do personagem (qual modelo desenhar): [constant Protocol.BODY_MALE] ou [constant Protocol.BODY_FEMALE].
 ## Vem no PlayerInfo; bonecos/NPCs ficam com o padrão.
 var body: String = Protocol.BODY_MALE
@@ -113,7 +128,8 @@ static func from_snapshot(data: Dictionary, at_tick: int) -> PlayerState:
 	var state: PlayerState = PlayerState.new()
 	state.id = Protocol.read_string(data, "id")
 	state.name = Protocol.read_string(data, "name")
-	state.set_look(Protocol.read_dict(data, "look"), Protocol.read_dict(data, "levels"))
+	state.kind = Protocol.read_string(data, "kind")
+	state.set_look(Protocol.read_dict(data, "look"), Protocol.read_dict(data, "levels"), Protocol.read_dict(data, "cosmetics"))
 	var info_body: String = Protocol.read_string(data, "body")
 	if not info_body.is_empty():
 		state.body = info_body
@@ -134,8 +150,9 @@ static func from_snapshot(data: Dictionary, at_tick: int) -> PlayerState:
 	return state
 
 
-## Troca a aparência a partir do Look do servidor ({ hand, head, chest, feet: itemId ou null }).
-func set_look(data: Dictionary, levels: Dictionary = {}) -> void:
+## Troca a aparência a partir do Look do servidor ({ hand, head, chest, feet: itemId ou null }), o brilho
+## ([param levels]) e o visual cosmético ([param cosmetics_data], [member cosmetics]; vazio = nenhum).
+func set_look(data: Dictionary, levels: Dictionary = {}, cosmetics_data: Dictionary = {}) -> void:
 	var new_look: Dictionary[String, String] = {}
 	var new_levels: Dictionary[String, int] = {}
 	for slot: String in InventoryState.SLOTS:
@@ -145,10 +162,16 @@ func set_look(data: Dictionary, levels: Dictionary = {}) -> void:
 			var level: int = Protocol.read_int(levels, slot)
 			if level > 0:
 				new_levels[slot] = level
-	if new_look == look and new_levels == look_levels:
+	var new_cosmetics: Dictionary[String, String] = {}
+	for key: String in COSMETIC_KEYS:
+		var cosmetic_id: String = Protocol.read_string(cosmetics_data, key)
+		if not cosmetic_id.is_empty():
+			new_cosmetics[key] = cosmetic_id
+	if new_look == look and new_levels == look_levels and new_cosmetics == cosmetics:
 		return
 	look = new_look
 	look_levels = new_levels
+	cosmetics = new_cosmetics
 	look_changed.emit()
 
 

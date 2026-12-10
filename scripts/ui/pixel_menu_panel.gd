@@ -106,14 +106,21 @@ func _init(height_px: float = 0.0) -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(body)
 
-	back_button = set_icon(make_button("Voltar"), "icon_arrow_left", 36)
+	back_button = set_icon(make_button(I18n.t("common.back")), "icon_arrow_left", 36)
+	I18n.bind(back_button, "common.back")
 	back_button.pressed.connect(back_pressed.emit)
 	column.add_child(back_button)
 
 
-## Troca o título do cabeçalho.
+## Troca o título do cabeçalho (texto pronto; não muda sozinho na troca de idioma).
 func set_title(text: String) -> void:
+	_title.remove_from_group(I18n.BOUND_GROUP)
 	_title.text = text
+
+
+## Título pela chave [param key] ([I18n]): troca sozinho quando o idioma muda.
+func set_title_key(key: String, params: Dictionary = {}) -> void:
+	I18n.bind(_title, key, params)
 
 
 ## Botão no estilo do Menu (`PixelButton`: fundo das cartas em pixel art), com o texto à esquerda se
@@ -198,6 +205,13 @@ static func make_divider() -> ColorRect:
 
 
 ## Título de seção dentro do painel: texto dourado pequeno e o filete embaixo (ex.: "Equipado", "Membros").
+## [method make_section] com o título pela chave [param key] ([I18n]): troca sozinho quando o idioma muda.
+static func make_section_key(key: String, params: Dictionary = {}) -> VBoxContainer:
+	var box: VBoxContainer = make_section(I18n.t(key, params))
+	I18n.bind(box.get_child(0), key, params)
+	return box
+
+
 static func make_section(text: String) -> VBoxContainer:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)

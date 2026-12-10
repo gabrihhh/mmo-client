@@ -34,6 +34,34 @@ const _FOLDERS: Dictionary[String, String] = {
 	"healer_robe": "res://assets/itens/chest/healer",
 	"healer_sandals": "res://assets/itens/boot/healer",
 }
+## Skins da Loja premium ([JOGO-37]): cosmético → nome da pasta da skin em cada slot (res://assets/itens/<slot>/<nome>,
+## mesma arquitetura de um item: male/<slot>-<nome>.glb e female/). A skin de conjunto troca cabeça, peito e pés; a de
+## arma troca a mão. Skin sem malha ainda (o dono aprova uma por vez no mmo-create, [CRIA-08]) = a peça normal aparece.
+## ATENÇÃO: ids de mmo-server/src/premium/cosmetics.ts (COSMETICS).
+const _SKIN_NAMES: Dictionary[String, String] = {
+	"skin_set_knight": "skin_knight",
+	"skin_set_assassin": "skin_assassin",
+	"skin_set_ranger": "skin_ranger",
+	"skin_set_healer": "skin_healer",
+	"skin_set_mage": "skin_mage",
+	"skin_weapon_knight": "skin_knight",
+	"skin_weapon_assassin": "skin_assassin",
+	"skin_weapon_ranger": "skin_ranger",
+	"skin_weapon_healer": "skin_healer",
+	"skin_weapon_mage": "skin_mage",
+}
+## Peças de cada conjunto (ItemDef.set) por slot: o detalhe da Loja prova a skin de conjunto com cabeça, peito e pés
+## do conjunto e a de arma com a arma dele ([JOGO-27]). ATENÇÃO: MAGE_SET… em mmo-server/src/items/catalog.ts.
+const SET_ITEMS: Dictionary[String, Dictionary] = {
+	"Mago": {"hand": "arcane_staff", "head": "mage_hat", "chest": "mage_tunic", "feet": "mage_shoes"},
+	"Cavaleiro": {"hand": "knight_sword", "head": "knight_helm", "chest": "knight_plate", "feet": "knight_greaves"},
+	"Atirador": {"hand": "ranger_crossbow", "head": "ranger_hood", "chest": "ranger_jerkin", "feet": "ranger_boots"},
+	"Assassino": {"hand": "assassin_daggers", "head": "assassin_hood", "chest": "assassin_vest", "feet": "assassin_boots"},
+	"Curandeiro": {"hand": "healer_tome", "head": "healer_circlet", "chest": "healer_robe", "feet": "healer_sandals"},
+}
+## Slot do look → pasta de slot em res://assets/itens (os pés ficam em "boot").
+const _SLOT_FOLDERS: Dictionary[String, String] = {"hand": "hand", "head": "head", "chest": "chest", "feet": "boot"}
+
 ## Corpos com pasta própria dentro da pasta do item. ATENÇÃO: = BODY_TYPES do servidor (corpos de jogador). Corpo de
 ## monstro (o zumbi) não tem pasta: usa a malha do masculino ([method model_path] cai na reserva; zumbi não veste nada).
 const BODIES: Array[String] = [Protocol.BODY_MALE, Protocol.BODY_FEMALE]
@@ -113,6 +141,49 @@ static func model_path(item_id: String, body: String) -> String:
 				result = path
 	_path_cache[key] = result
 	return result
+
+
+## Malha da skin [param cosmetic_id] no slot [param slot] ("hand", "head", "chest", "feet") para o corpo [param body];
+## "" = a skin não tem malha nesse slot (aparece a peça normal). Mesma regra de nome e de corpo reserva dos itens.
+static func skin_model_path(cosmetic_id: String, slot: String, body: String) -> String:
+	var skin: String = _SKIN_NAMES.get(cosmetic_id, "")
+	var slot_folder: String = _SLOT_FOLDERS.get(slot, "")
+	if skin.is_empty() or slot_folder.is_empty():
+		return ""
+	var key: String = "skin:%s|%s|%s" % [cosmetic_id, slot, body]
+	if _path_cache.has(key):
+		return _path_cache[key]
+	var result: String = ""
+	var order: Array[String] = [body]
+	for other: String in BODIES:
+		if other != body:
+			order.append(other)
+	for candidate_body: String in order:
+		var path: String = "res://assets/itens/%s/%s/%s/%s-%s.glb" % [slot_folder, skin, candidate_body, slot_folder, skin]
+		if result.is_empty() and ResourceLoader.exists(path):
+			result = path
+	_path_cache[key] = result
+	return result
+
+
+## Malha que aparece no slot [param slot] vestindo [param item_id] com o visual [param cosmetics] ([member
+## PlayerState.cosmetics]): a da skin (conjunto em cabeça/peito/pés, arma na mão) se houver malha, senão a do item.
+## "" = nada aparece.
+static func shown_model_path(slot: String, item_id: String, cosmetics: Dictionary[String, String], body: String) -> String:
+	var skin_id: String = String(cosmetics.get("weapon" if slot == "hand" else "set", ""))
+	if not skin_id.is_empty():
+		var skin_path: String = skin_model_path(skin_id, slot, body)
+		if not skin_path.is_empty():
+			return skin_path
+	return model_path(item_id, body)
+
+
+## Cria a cena do .glb [param path] (de [method shown_model_path]); null se vazio ou não carregou.
+static func instantiate_path(path: String) -> Node3D:
+	if path.is_empty():
+		return null
+	var scene: PackedScene = load(path) as PackedScene
+	return null if scene == null else scene.instantiate() as Node3D
 
 
 ## true se [param item_id] tem malha para algum corpo (aparece no boneco).

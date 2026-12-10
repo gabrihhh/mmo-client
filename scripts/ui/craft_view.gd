@@ -62,7 +62,7 @@ func _rebuild() -> void:
 		remove_child(child)
 		child.queue_free()
 	if _recipes.is_empty():
-		add_child(PixelMenuPanel.make_empty_state("Nenhuma receita aqui."))
+		add_child(PixelMenuPanel.make_empty_state(I18n.t("craft.no_recipes")))
 		return
 	for recipe: CraftRecipe in _recipes:
 		add_child(_recipe_row(recipe))
@@ -88,8 +88,8 @@ func _recipe_row(recipe: CraftRecipe) -> Control:
 	var texts: VBoxContainer = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_child(_label(recipe.output_name, 30, Color.WHITE))
-	texts.add_child(_label("%s → %d %s" % [recipe.ingredients_text(), recipe.amount, recipe.output_name], 20, DIM))
+	texts.add_child(_label(I18n.item_name(recipe.output, recipe.output_name), 30, Color.WHITE))
+	texts.add_child(_label("%s → %d %s" % [recipe.ingredients_text(), recipe.amount, I18n.item_name(recipe.output, recipe.output_name)], 20, DIM))
 	texts.add_child(_label(_have_text(recipe), 20, DIM if can > 0 else MISSING))
 	top.add_child(texts)
 	box.add_child(top)
@@ -109,12 +109,12 @@ func _recipe_row(recipe: CraftRecipe) -> Control:
 	plus.disabled = _waiting or times >= can
 	plus.pressed.connect(_change.bind(recipe.id, times + 1))
 	row.add_child(plus)
-	var most: Button = PixelMenuPanel.make_button("Máx")
+	var most: Button = PixelMenuPanel.make_button(I18n.t("colosseum.max"))
 	most.custom_minimum_size = Vector2(120.0, STEP_PX)
 	most.disabled = _waiting or can <= 1 or times == can
 	most.pressed.connect(_change.bind(recipe.id, can))
 	row.add_child(most)
-	var make: Button = PixelMenuPanel.make_button("Fazer %d" % times if times > 0 else "Faltam materiais")
+	var make: Button = PixelMenuPanel.make_button(I18n.t("craft.make", {"n": times}) if times > 0 else I18n.t("craft.missing"))
 	make.custom_minimum_size = Vector2(0.0, STEP_PX)
 	make.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	make.disabled = _waiting or times <= 0
@@ -130,8 +130,8 @@ func _have_text(recipe: CraftRecipe) -> String:
 	var parts: Array[String] = []
 	for item_id: String in recipe.ingredient_ids:
 		var have: int = _inventory.count_of(item_id) if _inventory != null else 0
-		parts.append("%d %s" % [have, recipe.ingredient_names[item_id]])
-	return "Você tem " + " · ".join(parts)
+		parts.append("%d %s" % [have, I18n.item_name(item_id, recipe.ingredient_names[item_id])])
+	return I18n.t("craft.you_have", {"list": " · ".join(parts)})
 
 
 ## Item de mentira para o ícone do que sai (empilhável, sem quantidade).

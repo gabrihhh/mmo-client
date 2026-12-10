@@ -12,8 +12,13 @@ class Binding:
 	extends RefCounted
 	## Nome da ação no [InputMap].
 	var action: StringName
-	## Nome mostrado na Configuração.
-	var title: String
+	## Nome mostrado na Configuração, no idioma atual (`keys.<ação>`, [I18n]).
+	var title: String:
+		get:
+			return I18n.t("keys.%s" % action) if I18n.has("keys.%s" % action) else _title
+		set(value):
+			_title = value
+	var _title: String = ""
 	## Tecla padrão (física).
 	var default_key: Key
 
@@ -44,22 +49,22 @@ const BACK: StringName = &"desktop_back"
 ## Todas as ações trocáveis, na ordem em que aparecem na Configuração.
 static func all() -> Array[Binding]:
 	return [
-		Binding.new(InputActions.MOVE_FORWARD, "Andar para a frente", KEY_W),
-		Binding.new(InputActions.MOVE_LEFT, "Andar para a esquerda", KEY_A),
-		Binding.new(InputActions.MOVE_BACK, "Andar para trás", KEY_S),
-		Binding.new(InputActions.MOVE_RIGHT, "Andar para a direita", KEY_D),
+		Binding.new(InputActions.MOVE_FORWARD, "", KEY_W),
+		Binding.new(InputActions.MOVE_LEFT, "", KEY_A),
+		Binding.new(InputActions.MOVE_BACK, "", KEY_S),
+		Binding.new(InputActions.MOVE_RIGHT, "", KEY_D),
 		Binding.new(CARDS[0], "Carta 1", KEY_1),
 		Binding.new(CARDS[1], "Carta 2", KEY_2),
 		Binding.new(CARDS[2], "Carta 3", KEY_3),
 		Binding.new(CARDS[3], "Carta 4", KEY_Q),
 		Binding.new(CARDS[4], "Carta 5", KEY_E),
 		Binding.new(CARDS[5], "Carta 6", KEY_F),
-		Binding.new(CONSUMABLES[0], "Consumível 1", KEY_C),
-		Binding.new(CONSUMABLES[1], "Consumível 2", KEY_V),
+		Binding.new(CONSUMABLES[0], "", KEY_C),
+		Binding.new(CONSUMABLES[1], "", KEY_V),
 		Binding.new(OPEN_CHAT, "Chat", KEY_ENTER),
-		Binding.new(OPEN_INVENTORY, "Inventário", KEY_I),
+		Binding.new(OPEN_INVENTORY, "", KEY_I),
 		Binding.new(OPEN_MAP, "Mapa", KEY_M),
-		Binding.new(OPEN_PLAYERS, "Jogadores próximos", KEY_P),
+		Binding.new(OPEN_PLAYERS, "", KEY_P),
 		Binding.new(OPEN_FRIENDS, "Amigos", KEY_O),
 		Binding.new(OPEN_GUILD, "Guilda", KEY_G),
 	]
@@ -100,7 +105,7 @@ static func label_of(key: Key) -> String:
 		KEY_NONE:
 			return "—"
 		KEY_SPACE:
-			return "Espaço"
+			return I18n.t("keys.space")
 		KEY_ENTER:
 			return "Enter"
 		KEY_TAB:

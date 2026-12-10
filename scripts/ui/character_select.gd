@@ -24,21 +24,17 @@ const LOGIN_SCENE: String = "res://scenes/ui/login.tscn"
 const SIDE_OFFSET: float = 0.55
 ## Quanto cada um gira para dentro (graus), para ficarem de frente um pouco um para o outro.
 const INWARD_TURN: float = 12.0
-## Nome de cada corpo na tela.
-const BODY_TITLES: Dictionary[String, String] = {Protocol.BODY_FEMALE: "Mulher", Protocol.BODY_MALE: "Homem"}
-## Classes que dá para escolher na primeira entrada, na ordem da tela: arma (itemId), classe (= `set` do item, dá a
-## cor), nome da arma, perfil ([JOGO-09]) em palavras simples e quanto girar o personagem (graus) para a pose parada
-## daquela arma ficar de frente para a câmera (a da espada longa é de lado). O Curandeiro fica de fora (pedido do dono).
+## Chave do nome de cada corpo na tela ([I18n]).
+const BODY_TITLES: Dictionary[String, String] = {Protocol.BODY_FEMALE: "select.female", Protocol.BODY_MALE: "select.male"}
+## Classes que dá para escolher na primeira entrada, na ordem da tela: arma (itemId; nome por [method I18n.item_name],
+## perfil [JOGO-09] e ideia em `select.profile.<arma>`/`select.idea.<arma>`), classe (= `set` do item, dá a cor) e
+## quanto girar o personagem (graus) para a pose parada daquela arma ficar de frente para a câmera (a da espada longa é de lado). O Curandeiro fica de fora (pedido do dono).
 ## ATENÇÃO: espelho de STARTER_WEAPONS em mmo-server/src/items/catalog.ts (o servidor recusa arma fora da lista).
 const STARTER_CLASSES: Array[Dictionary] = [
-	{"weapon": "knight_sword", "class": "Cavaleiro", "weapon_name": "Espada longa",
-		"profile": "Pouco dano · Muita vida", "idea": "Aguenta a pancada na frente do grupo", "turn": 40.0},
-	{"weapon": "arcane_staff", "class": "Mago", "weapon_name": "Cajado arcano",
-		"profile": "Dano médio · Pouca vida", "idea": "Ataca de longe, com magias em área", "turn": 0.0},
-	{"weapon": "ranger_crossbow", "class": "Atirador", "weapon_name": "Besta de caça",
-		"profile": "Dano médio · Pouca vida", "idea": "O alcance mais longo de todos", "turn": 0.0},
-	{"weapon": "assassin_daggers", "class": "Assassino", "weapon_name": "Adagas gêmeas",
-		"profile": "Muito dano · Pouca vida", "idea": "Golpes fortíssimos, mas que demoram a voltar", "turn": 0.0},
+	{"weapon": "knight_sword", "class": "Cavaleiro", "turn": 40.0},
+	{"weapon": "arcane_staff", "class": "Mago", "turn": 0.0},
+	{"weapon": "ranger_crossbow", "class": "Atirador", "turn": 0.0},
+	{"weapon": "assassin_daggers", "class": "Assassino", "turn": 0.0},
 ]
 ## Altura (px, na tela de 720×1280) de cada linha de classe.
 const CLASS_ROW_HEIGHT: float = 100.0
@@ -164,14 +160,14 @@ func _build_class_step() -> void:
 	buttons.add_theme_constant_override("separation", 20)
 	_class_step.add_child(buttons)
 	var back: Button = Button.new()
-	back.text = "Voltar"
+	back.text = I18n.t("common.back")
 	back.custom_minimum_size = Vector2(0.0, 88.0)
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.add_theme_font_size_override("font_size", 30)
 	back.pressed.connect(_back_to_body_step)
 	buttons.add_child(back)
 	_start_button = Button.new()
-	_start_button.text = "Começar"
+	_start_button.text = I18n.t("select.start")
 	_start_button.custom_minimum_size = Vector2(0.0, 88.0)
 	_start_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_button.size_flags_stretch_ratio = 1.6
@@ -224,10 +220,10 @@ func _make_class_row(entry: Dictionary) -> Button:
 	texts.add_theme_constant_override("separation", 0)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(texts)
-	var title: Label = _make_label("%s  ·  %s" % [entry["class"], entry["weapon_name"]], 28, set_color.lightened(0.25))
+	var title: Label = _make_label("%s  ·  %s" % [I18n.set_name(str(entry["class"])), I18n.item_name(str(entry["weapon"]))], 28, set_color.lightened(0.25))
 	texts.add_child(title)
-	texts.add_child(_make_label(str(entry["profile"]), 23, Color(1.0, 0.92, 0.75)))
-	texts.add_child(_make_label(str(entry["idea"]), 19, Color(1.0, 1.0, 1.0, 0.75)))
+	texts.add_child(_make_label(I18n.t("select.profile.%s" % entry["weapon"]), 23, Color(1.0, 0.92, 0.75)))
+	texts.add_child(_make_label(I18n.t("select.idea.%s" % entry["weapon"]), 19, Color(1.0, 1.0, 1.0, 0.75)))
 	return row
 
 
@@ -274,8 +270,8 @@ func _choose_body(body: String) -> void:
 	_camera.v_offset = CLASS_STEP_CAMERA_V_OFFSET
 	_body_buttons.visible = false
 	_class_step.visible = true
-	_title.text = "Escolha sua classe"
-	_hint_label.text = "Você ganha uma arma. As outras saem dos baús."
+	_title.text = I18n.t("select.class_title")
+	_hint_label.text = I18n.t("select.class_hint")
 	if not _weapon.is_empty():
 		_choose_class(_weapon)
 
@@ -323,8 +319,7 @@ func _ask_confirm() -> void:
 	if _body.is_empty() or _weapon.is_empty():
 		return
 	var entry: Dictionary = _class_entry(_weapon)
-	_confirm_label.text = "%s · %s (%s)\nO personagem não poderá ser mudado depois." % [
-		BODY_TITLES[_body], entry["class"], entry["weapon_name"]]
+	_confirm_label.text = I18n.t("select.confirm", {"body": I18n.t(BODY_TITLES[_body]), "class": I18n.set_name(str(entry["class"])), "weapon": I18n.item_name(str(entry["weapon"]))})
 	_class_step.visible = false
 	_confirm_panel.visible = true
 
@@ -339,7 +334,7 @@ func _on_confirm() -> void:
 	if _body.is_empty() or _weapon.is_empty():
 		return
 	_confirm_panel.visible = false
-	_status_label.text = "Entrando..."
+	_status_label.text = I18n.t("login.entering")
 	Network.instance.choose_body(_body, _weapon)
 
 

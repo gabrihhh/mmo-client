@@ -38,9 +38,9 @@ static func from_dict(data: Dictionary) -> ZoneExit:
 
 ## Texto da placa: "Nome" + "nv a-b" (sem faixa no lobby) + "Em breve" quando fechado.
 func label() -> String:
-	var text: String = name
+	var text: String = I18n.map_name(to, name)
 	if max_level > 0:
-		text += "\nnv %d-%d" % [min_level, max_level]
+		text += "\n" + I18n.t("zone.level_range", {"min": min_level, "max": max_level})
 	if closed:
-		text += "\nEm breve"
+		text += "\n" + I18n.t("zone.coming_soon")
 	return text

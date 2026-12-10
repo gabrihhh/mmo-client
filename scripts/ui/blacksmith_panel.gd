@@ -143,7 +143,7 @@ func _ready() -> void:
 	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
 	var title: Label = Label.new()
-	title.text = "Ferreiro"
+	I18n.bind(title, "smith.title")
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.add_theme_font_size_override("font_size", 44)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -171,7 +171,7 @@ func _ready() -> void:
 	# Abas de pasta ([PixelTabBar]): Melhorar (moedas), Fundir (item igual, [JOGO-20]), Loja ([JOGO-23]) e Fornalha ([JOGO-34]).
 	_tab_bar = PixelTabBar.new()
 	for mode: String in ["upgrade", "fuse", "shop", "furnace"]:
-		_tab_bar.add_tab(mode, _tab_title(mode))
+		I18n.bind(_tab_bar.add_tab(mode, _tab_title(mode)), "smith.tab.%s" % mode)
 	_tab_bar.tab_selected.connect(_set_mode)
 	column.add_child(_tab_bar)
 
@@ -204,7 +204,7 @@ func _ready() -> void:
 	var texts: VBoxContainer = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	_selected_name = _label("Escolha um item", 32, Color.WHITE)
+	_selected_name = _label(I18n.t("smith.pick_item"), 32, Color.WHITE)
 	texts.add_child(_selected_name)
 	_selected_attrs = _label("", 20, Color(1, 1, 1, 0.75))
 	texts.add_child(_selected_attrs)
@@ -215,13 +215,15 @@ func _ready() -> void:
 	_upgrade_section = VBoxContainer.new()
 	_upgrade_section.add_theme_constant_override("separation", 12)
 	column.add_child(_upgrade_section)
-	_upgrade_section.add_child(_label("Escolha o atributo que a melhoria vai dar: atributo novo ganha 1 ponto; um que o item já tem ganha 2.", 20, Color(1, 1, 1, 0.6)))
+	var upgrade_hint: Label = _label("", 20, Color(1, 1, 1, 0.6))
+	I18n.bind(upgrade_hint, "smith.upgrade_hint")
+	_upgrade_section.add_child(upgrade_hint)
 	_attribute_box = GridContainer.new()
 	_attribute_box.columns = 2
 	_attribute_box.add_theme_constant_override("h_separation", 8)
 	_attribute_box.add_theme_constant_override("v_separation", 8)
 	_upgrade_section.add_child(_attribute_box)
-	_upgrade_button = PixelMenuPanel.make_button("Melhorar")
+	_upgrade_button = PixelMenuPanel.make_button(I18n.t("smith.upgrade"))
 	_upgrade_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
 	_upgrade_section.add_child(_upgrade_button)
@@ -245,7 +247,7 @@ func _ready() -> void:
 	_material_grid.add_theme_constant_override("h_separation", 12)
 	_material_grid.add_theme_constant_override("v_separation", 12)
 	_fuse_section.add_child(_material_grid)
-	_fuse_button = PixelMenuPanel.make_button("Fundir")
+	_fuse_button = PixelMenuPanel.make_button(I18n.t("smith.fuse"))
 	_fuse_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_fuse_button.pressed.connect(_on_fuse_pressed)
 	_fuse_section.add_child(_fuse_button)
@@ -254,11 +256,11 @@ func _ready() -> void:
 	_shop_section.add_theme_constant_override("separation", 12)
 	column.add_child(_shop_section)
 	_shop_bar = PixelTabBar.new(PixelTabBar.Level.SUB)
-	_shop_bar.add_tab("buy", "Comprar")
-	_shop_bar.add_tab("sell", "Vender")
+	I18n.bind(_shop_bar.add_tab("buy", I18n.t("smith.buy")), "smith.buy")
+	I18n.bind(_shop_bar.add_tab("sell", I18n.t("smith.sell")), "smith.sell")
 	_shop_bar.tab_selected.connect(func(id: String) -> void: _set_shop_buy(id == "buy"))
 	_shop_section.add_child(_shop_bar)
-	_shop_button = PixelMenuPanel.make_button("Comprar")
+	_shop_button = PixelMenuPanel.make_button(I18n.t("smith.buy"))
 	_shop_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_shop_button.pressed.connect(_on_shop_pressed)
 	_shop_section.add_child(_shop_button)
@@ -275,7 +277,7 @@ func _ready() -> void:
 	_result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_label)
 
-	_pick_label = _label("Seus itens:", 20, Color(1, 1, 1, 0.6))
+	_pick_label = _label(I18n.t("smith.your_items"), 20, Color(1, 1, 1, 0.6))
 	column.add_child(_pick_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
@@ -291,7 +293,8 @@ func _ready() -> void:
 	_pick_grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(_pick_grid)
 
-	var back: Button = PixelMenuPanel.make_button("Voltar")
+	var back: Button = PixelMenuPanel.make_button(I18n.t("common.back"))
+	I18n.bind(back, "common.back")
 	back.custom_minimum_size = Vector2(0.0, 88.0)
 	back.pressed.connect(close_pressed.emit)
 	outer.add_child(back)
@@ -301,6 +304,7 @@ func _ready() -> void:
 	_forge.finished.connect(_on_forge_finished)
 	add_child(_forge)
 	_set_mode("upgrade")
+	I18n.changed().connect(_on_language_changed)
 
 
 ## PC ([Hud]): [param enabled] = a lista "Seus itens" vai para a coluna da direita (janela larga); false = embaixo,
@@ -370,7 +374,7 @@ func set_gold(amount: int) -> void:
 		return
 	_gold = amount
 	if is_node_ready():
-		_gold_label.text = "%s moedas" % InventoryView.format_gold(amount)
+		_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(amount)})
 		_refresh_button()
 
 
@@ -386,19 +390,19 @@ func set_upgrade_stones(count: int) -> void:
 ## Resposta do servidor a uma tentativa ([signal Network.upgrade_result]).
 func show_result(uid: String, success: bool, cost: int, attribute: String, level: int, points: int) -> void:
 	var item: InventoryState.Item = _find(uid)
-	var item_name: String = item.name if item != null else "Item"
+	var item_name: String = item.name if item != null else I18n.t("common.item")
 	var message: String = ""
 	if success:
-		message = "Deu certo! %s +%d · %s +%d" % [item_name, level, ItemAttributes.title(attribute), points]
+		message = I18n.t("smith.upgrade_ok", {"item": item_name, "level": level, "attr": ItemAttributes.title(attribute), "points": points})
 	else:
-		message = "Falhou... perdeu %s moedas (continua +%d)" % [InventoryView.format_gold(cost), level]
+		message = I18n.t("smith.upgrade_failed", {"n": InventoryView.format_gold(cost), "level": level})
 	var color: Color = SUCCESS_COLOR if success else FAIL_COLOR
 	if _forge.is_running():
 		# Mostra no ápice da forja; a linha de resultado só depois que ela fechar.
 		if success:
-			_forge.set_result(true, "+%d!" % level, "%s +%d · %s +%d" % [item_name, level, ItemAttributes.title(attribute), points])
+			_forge.set_result(true, "+%d!" % level, I18n.t("smith.upgrade_detail", {"item": item_name, "level": level, "attr": ItemAttributes.title(attribute), "points": points}))
 		else:
-			_forge.set_result(false, "Falhou", "perdeu %s moedas · continua +%d" % [InventoryView.format_gold(cost), level])
+			_forge.set_result(false, I18n.t("smith.failed"), I18n.t("smith.failed_detail", {"n": InventoryView.format_gold(cost), "level": level}))
 		_pending_message = message
 		_pending_color = color
 		return
@@ -468,10 +472,10 @@ func _find(uid: String) -> InventoryState.Item:
 
 
 func _refresh() -> void:
-	_gold_label.text = "%s moedas" % InventoryView.format_gold(_gold)
+	_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(_gold)})
 	for child: Node in _pick_grid.get_children():
 		child.queue_free()
-	_pick_label.text = "À venda (peças +0):" if _in_shop_buy() else "Seus itens:"
+	_pick_label.text = I18n.t("smith.for_sale") if _in_shop_buy() else I18n.t("smith.your_items")
 	for item: InventoryState.Item in _pick_items():
 		var view: ItemSlot = ItemSlot.new()
 		view.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
@@ -501,8 +505,8 @@ func _refresh_selected() -> void:
 	if item == null:
 		_selected_uid = ""
 		_selected_worn_slot = ""
-		_selected_name.text = "Escolha um item"
-		_selected_attrs.text = "Toque num item da lista ao lado." if _side_list else "Toque num item da lista embaixo."
+		_selected_name.text = I18n.t("smith.pick_item")
+		_selected_attrs.text = I18n.t("smith.tap_side") if _side_list else I18n.t("smith.tap_below")
 		_refresh_button()
 		_refresh_shop()
 		return
@@ -515,8 +519,8 @@ func _refresh_selected() -> void:
 		var have: int = item.attrs.get(id, 0)
 		# Duas linhas (nome em cima, ganho embaixo): cabe "Velocidade de ataque" em meia largura.
 		# Segunda linha: pontos e o efeito antes → depois ("5 → 7 pts · 5% → 7%"); atributo novo ganha 1 ponto.
-		var text: String = ("%s\n%d → %d pts · %s → %s" % [ItemAttributes.title(id), have, have + 2, ItemAttributes.percent_text(id, have), ItemAttributes.percent_text(id, have + 2)]) \
-			if have > 0 else ("%s\nnovo: 1 pt · %s" % [ItemAttributes.title(id), ItemAttributes.percent_text(id, 1)])
+		var text: String = I18n.t("smith.attr_upgrade", {"attr": ItemAttributes.title(id), "have": have, "next": have + 2, "from": ItemAttributes.percent_text(id, have), "to": ItemAttributes.percent_text(id, have + 2)}) \
+			if have > 0 else I18n.t("smith.attr_new", {"attr": ItemAttributes.title(id), "to": ItemAttributes.percent_text(id, 1)})
 		var button: Button = PixelMenuPanel.make_button(text)
 		button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_GRID_BUTTON_PX)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -541,17 +545,17 @@ func _describe(item: InventoryState.Item, worn: InventoryState.Item) -> String:
 		if item.attrs.has(id):
 			lines.append("• %s %d: %s" % [ItemAttributes.title(id), item.attrs[id], ItemAttributes.effect_text(id, item.attrs[id])])
 	if lines.is_empty():
-		lines.append("Sem atributos ainda: cada melhoria dá um.")
+		lines.append(I18n.t("smith.no_attrs"))
 	else:
-		lines.push_front("Atributos (valem enquanto vestido):")
+		lines.push_front(I18n.t("smith.attrs_header"))
 	if item.xp_next > 0.0:
-		lines.append("Experiência %d / %d para o +%d (sobe fundindo itens iguais)" % [roundi(item.xp), roundi(item.xp_next), item.level + 1])
+		lines.append(I18n.t("smith.xp_line", {"xp": roundi(item.xp), "next": roundi(item.xp_next), "level": item.level + 1}))
 	var compare: InventoryState.Item = worn if worn != null and worn.uid != item.uid else null
 	if compare == null and _inventory != null and not _in_shop_buy():
 		var in_slot: InventoryState.Item = _inventory.item_in(item.slot)
 		compare = in_slot if in_slot != null and in_slot.uid != item.uid else null
 	if compare != null:
-		lines.append("Comparado ao vestido (%s):" % compare.display_name())
+		lines.append(I18n.t("smith.compare", {"item": compare.display_name()}))
 		var any: bool = false
 		for id: String in ItemAttributes.IDS:
 			var mine: int = item.attrs.get(id, 0)
@@ -560,9 +564,9 @@ func _describe(item: InventoryState.Item, worn: InventoryState.Item) -> String:
 				continue
 			any = true
 			var diff: int = mine - theirs
-			lines.append("• %s %d vs %d (%s)" % [ItemAttributes.title(id), mine, theirs, ("+%d" % diff) if diff > 0 else (str(diff) if diff < 0 else "igual")])
+			lines.append("• %s %d vs %d (%s)" % [ItemAttributes.title(id), mine, theirs, ("+%d" % diff) if diff > 0 else (str(diff) if diff < 0 else I18n.t("smith.equal"))])
 		if not any:
-			lines.append("• nenhum dos dois tem atributos")
+			lines.append(I18n.t("smith.neither_attrs"))
 	return "\n".join(lines)
 
 
@@ -580,23 +584,23 @@ func _refresh_button() -> void:
 	_stone_button.visible = stone_useful
 	if not stone_useful:
 		_use_stone = false
-	_stone_button.text = ("✓ Usando pedra garantida (%d)" if _use_stone else "Usar pedra garantida (%d)") % _stones
+	_stone_button.text = I18n.t("smith.using_stone" if _use_stone else "smith.use_stone", {"n": _stones})
 	_stone_button.modulate = Color(1, 1, 1) if _use_stone else Color(1, 1, 1, 0.6)
 	if item == null:
-		_upgrade_button.text = "Melhorar"
+		_upgrade_button.text = I18n.t("smith.upgrade")
 		_upgrade_button.disabled = true
 		return
 	var chance: String = "%d%%" % roundi(item.upgrade_chance * 100.0) if item.upgrade_chance >= 0.01 else "1%"
 	if _use_stone:
 		chance = "100%"
-	_upgrade_button.text = "Melhorar para +%d · %s moedas · %s de chance" % [item.level + 1, InventoryView.format_gold(item.upgrade_cost), chance]
+	_upgrade_button.text = I18n.t("smith.upgrade_to", {"level": item.level + 1, "n": InventoryView.format_gold(item.upgrade_cost), "chance": chance})
 	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost
 	if not _waiting and _selected_attribute.is_empty() and _result_label.text.is_empty():
-		_show_message("Escolha um atributo acima.", Color(1, 1, 1, 0.55))
+		_show_message(I18n.t("smith.pick_attr"), Color(1, 1, 1, 0.55))
 	elif not _waiting and _gold < item.upgrade_cost and _result_label.text.is_empty():
-		_show_message("Moedas insuficientes.", FAIL_COLOR)
+		_show_message(I18n.t("common.not_enough_gold"), FAIL_COLOR)
 	elif not _waiting and not _use_stone and item.upgrade_chance < 1.0 and _result_label.text.is_empty():
-		_show_message("Se falhar: perde as moedas e o item continua +%d." % item.level, Color(1, 1, 1, 0.55))
+		_show_message(I18n.t("smith.fail_warning", {"level": item.level}), Color(1, 1, 1, 0.55))
 
 
 func _on_upgrade_pressed() -> void:
@@ -654,12 +658,12 @@ func _set_mode(mode: String) -> void:
 static func _tab_title(mode: String) -> String:
 	match mode:
 		"upgrade":
-			return "Melhorar"
+			return I18n.t("smith.tab.upgrade")
 		"fuse":
-			return "Fundir"
+			return I18n.t("smith.tab.fuse")
 		"furnace":
-			return "Fornalha"
-	return "Loja"
+			return I18n.t("smith.tab.furnace")
+	return I18n.t("smith.tab.shop")
 
 
 # --- Fornalha ([JOGO-34]) ---
@@ -674,7 +678,7 @@ func set_recipes(recipes: Array[CraftRecipe]) -> void:
 ## Craft feito na Fornalha ([signal Network.craft_result]).
 func show_craft_result(item_name: String, made: int) -> void:
 	if is_node_ready():
-		_show_message("Pronto! +%d %s" % [made, item_name], SUCCESS_COLOR)
+		_show_message(I18n.t("craft.done", {"n": made, "item": item_name}), SUCCESS_COLOR)
 
 
 # --- Loja ([JOGO-23]) ---
@@ -691,16 +695,16 @@ func show_shop(items: Array[InventoryState.Item], prices: Array[int]) -> void:
 
 ## Compra/venda feita ([signal Network.shop_result]): mensagem com o item e as moedas.
 func show_shop_result(action: String, item_id: String, gold: int) -> void:
-	var item_name: String = "Item"
+	var item_name: String = I18n.t("common.item")
 	for offer: InventoryState.Item in _offers:
 		if offer.item_id == item_id:
 			item_name = offer.name
 	_waiting = false
 	_sell_confirm_uid = ""
 	if action == "buy":
-		_show_message("Comprou %s por %s moedas (foi para a mochila)." % [item_name, InventoryView.format_gold(gold)], SUCCESS_COLOR)
+		_show_message(I18n.t("smith.bought", {"item": item_name, "n": InventoryView.format_gold(gold)}), SUCCESS_COLOR)
 	else:
-		_show_message("Vendeu %s por %s moedas." % [item_name, InventoryView.format_gold(gold)], GOLD_COLOR)
+		_show_message(I18n.t("smith.sold", {"item": item_name, "n": InventoryView.format_gold(gold)}), GOLD_COLOR)
 	_refresh_shop()
 
 
@@ -728,25 +732,25 @@ func _refresh_shop() -> void:
 		return
 	var item: InventoryState.Item = _find(_selected_uid)
 	if item == null:
-		_shop_button.text = "Comprar" if _shop_buy else "Vender"
+		_shop_button.text = I18n.t("smith.buy") if _shop_buy else I18n.t("smith.sell")
 		_shop_button.disabled = true
 		return
 	if _shop_buy:
 		var price: int = _offer_prices.get(item.uid, 0)
-		_shop_button.text = "Comprar · %s moedas" % InventoryView.format_gold(price)
+		_shop_button.text = I18n.t("smith.buy_for", {"n": InventoryView.format_gold(price)})
 		_shop_button.disabled = _waiting or _gold < price
 		if not _waiting and _gold < price and _result_label.text.is_empty():
-			_show_message("Moedas insuficientes.", FAIL_COLOR)
+			_show_message(I18n.t("common.not_enough_gold"), FAIL_COLOR)
 		return
 	var worn: bool = _inventory != null and not _inventory.bag.has(item)
 	if worn:
-		_shop_button.text = "Tire o item antes de vender"
+		_shop_button.text = I18n.t("smith.unequip_first")
 		_shop_button.disabled = true
 		return
 	if _sell_confirm_uid == item.uid:
-		_shop_button.text = "Confirmar: vender %s por %s?" % [item.display_name(), InventoryView.format_gold(item.sell_price)]
+		_shop_button.text = I18n.t("smith.confirm_sell", {"item": item.display_name(), "n": InventoryView.format_gold(item.sell_price)})
 	else:
-		_shop_button.text = "Vender por %s moedas" % InventoryView.format_gold(item.sell_price)
+		_shop_button.text = I18n.t("smith.sell_for", {"n": InventoryView.format_gold(item.sell_price)})
 	_shop_button.disabled = _waiting
 
 
@@ -799,24 +803,23 @@ func _refresh_fuse() -> void:
 		view.pressed.connect(_choose_material.bind(other.uid))
 		_material_grid.add_child(view)
 	_fuse_button.disabled = true
-	_fuse_button.text = "Fundir"
+	_fuse_button.text = I18n.t("smith.fuse")
 	if item == null:
-		_fuse_hint.text = "Fundir: o item escolhido ganha a experiência de um item IGUAL da mochila, que some. Não custa moedas e nunca falha.\nEscolha o item que vai subir (lista de baixo)."
+		_fuse_hint.text = I18n.t("smith.fuse_intro")
 		return
 	if materials.is_empty():
-		_fuse_hint.text = "Nenhum %s igual na mochila. Só dá para fundir itens iguais (mesmo nome); eles caem dos baús." % item.name
+		_fuse_hint.text = I18n.t("smith.fuse_none", {"item": item.name})
 		return
 	var material: InventoryState.Item = _find(_material_uid)
 	if material == null:
-		_fuse_hint.text = "Escolha qual item igual vai ser sacrificado (ele some e passa a experiência):"
+		_fuse_hint.text = I18n.t("smith.fuse_pick_material")
 		return
 	var after: Array[float] = preview_fusion(item, material.fusion_xp)
 	var level_after: int = int(after[0])
 	var percent: int = roundi(after[1] / float(level_xp(level_after)) * 100.0)
-	_fuse_hint.text = "%s some e dá +%d de experiência.
-%s: +%d → +%d · %d%% do caminho para o +%d" % [
-		material.display_name(), roundi(material.fusion_xp), item.name, item.level, level_after, percent, level_after + 1]
-	_fuse_button.text = "Fundir (%s some)" % material.display_name()
+	_fuse_hint.text = I18n.t("smith.fuse_preview", {"material": material.display_name(), "xp": roundi(material.fusion_xp),
+		"item": item.name, "level": item.level, "after": level_after, "percent": percent, "next": level_after + 1})
+	_fuse_button.text = I18n.t("smith.fuse_with", {"item": material.display_name()})
 	_fuse_button.disabled = _waiting
 
 
@@ -841,10 +844,10 @@ func _on_fuse_pressed() -> void:
 ## Resposta do servidor a uma fusão ([signal Network.fuse_result]).
 func show_fuse_result(uid: String, levels_gained: int, xp_gained: float, level: int, xp: float, xp_next: float) -> void:
 	var item: InventoryState.Item = _find(uid)
-	var item_name: String = item.name if item != null else "Item"
-	var detail: String = "%s +%d · experiência %d / %d" % [item_name, level, roundi(xp), roundi(xp_next)]
-	var big: String = ("+%d!" % level) if levels_gained > 0 else ("+%d exp" % roundi(xp_gained))
-	var message: String = ("Fundiu! %s (+%d nível%s)" % [detail, levels_gained, "" if levels_gained == 1 else "s"]) if levels_gained > 0 else "Fundiu! %s" % detail
+	var item_name: String = item.name if item != null else I18n.t("common.item")
+	var detail: String = I18n.t("smith.fuse_detail", {"item": item_name, "level": level, "xp": roundi(xp), "next": roundi(xp_next)})
+	var big: String = ("+%d!" % level) if levels_gained > 0 else I18n.t("smith.exp_gain", {"n": roundi(xp_gained)})
+	var message: String = I18n.tn("smith.fused_levels", levels_gained, {"detail": detail}) if levels_gained > 0 else I18n.t("smith.fused", {"detail": detail})
 	_material_uid = ""
 	if _forge.is_running():
 		_forge.set_result(true, big, detail)
@@ -853,6 +856,18 @@ func show_fuse_result(uid: String, levels_gained: int, xp_gained: float, level: 
 		return
 	_waiting = false
 	_show_message(message, SUCCESS_COLOR)
+
+
+## Idioma trocado: refaz os textos montados em código (lista, item escolhido, botões da aba aberta).
+func _on_language_changed() -> void:
+	_refresh()
+	match _mode:
+		"upgrade":
+			_refresh_button()
+		"fuse":
+			_refresh_fuse()
+		"shop":
+			_refresh_shop()
 
 
 static func _label(text: String, font_size: int, color: Color) -> Label:

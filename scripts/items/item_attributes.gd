@@ -6,12 +6,6 @@ extends RefCounted
 
 ## Ordem de exibição (a mesma do servidor).
 const IDS: Array[String] = ["damage", "healing", "shield", "health", "mana", "defense", "cooldown", "crit", "attackSpeed", "lifesteal", "healingReceived", "armorPen"]
-## Nome de cada atributo.
-const TITLES: Dictionary[String, String] = {
-	"damage": "Dano", "healing": "Cura", "shield": "Escudo", "health": "Vida", "mana": "Mana", "defense": "Defesa",
-	"cooldown": "Recarga", "crit": "Crítico", "attackSpeed": "Velocidade de ataque", "lifesteal": "Roubo de vida",
-	"healingReceived": "Cura recebida", "armorPen": "Penetração de armadura",
-}
 ## Cor da etiqueta de cada atributo.
 const COLORS: Dictionary[String, Color] = {
 	"damage": Color(0.62, 0.18, 0.14), "healing": Color(0.18, 0.5, 0.2), "shield": Color(0.2, 0.36, 0.62),
@@ -29,7 +23,7 @@ const DIMINISHING_K: float = 0.005
 
 ## Nome do atributo [param id] (id desconhecido = o próprio id).
 static func title(id: String) -> String:
-	return TITLES.get(id, id)
+	return I18n.t("attr.%s" % id) if I18n.has("attr.%s" % id) else id
 
 
 ## Fração do efeito de [param points] pontos no atributo [param id] (0,05 = 5%).
@@ -46,21 +40,21 @@ static func effect_text(id: String, points: int) -> String:
 	var percent: String = _percent(effect(id, points))
 	match id:
 		"defense":
-			return "−%s de dano recebido" % percent
+			return I18n.t("attr_effect.defense", {"n": percent})
 		"cooldown":
-			return "−%s de recarga" % percent
+			return I18n.t("attr_effect.cooldown", {"n": percent})
 		"crit":
-			return "%s de chance de crítico" % percent
+			return I18n.t("attr_effect.crit", {"n": percent})
 		"lifesteal":
-			return "%s do dano vira vida" % percent
+			return I18n.t("attr_effect.lifesteal", {"n": percent})
 		"attackSpeed":
-			return "+%s de velocidade de ataque" % percent
+			return I18n.t("attr_effect.attackSpeed", {"n": percent})
 		"healingReceived":
-			return "+%s de cura recebida (cartas e roubo de vida)" % percent
+			return I18n.t("attr_effect.healingReceived", {"n": percent})
 		"armorPen":
-			return "ignora %s da defesa do alvo" % percent
+			return I18n.t("attr_effect.armorPen", {"n": percent})
 		_:
-			return "+%s de %s" % [percent, title(id).to_lower()]
+			return I18n.t("attr_effect.generic", {"n": percent, "attr": title(id).to_lower()})
 
 
 ## Só a porcentagem do efeito de [param points] pontos em [param id] ("+5%", "4,8%"), para os botões do ferreiro.
@@ -71,5 +65,5 @@ static func percent_text(id: String, points: int) -> String:
 ## 0,0475 → "4,8%" (1 casa, sem ",0").
 static func _percent(fraction: float) -> String:
 	var value: float = snappedf(fraction * 100.0, 0.1)
-	var text: String = str(int(value)) if is_equal_approx(value, roundf(value)) else ("%.1f" % value).replace(".", ",")
+	var text: String = str(int(value)) if is_equal_approx(value, roundf(value)) else I18nFormat.number(value, 1)
 	return text + "%"

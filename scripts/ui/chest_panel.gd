@@ -36,8 +36,8 @@ var _take_all: Button = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Baú")
-	back_button.text = "Fechar"
+	set_title_key("chest.title")
+	I18n.bind(back_button, "common.close")
 	var scroll: ScrollContainer = ScrollContainer.new()
 	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
 	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
@@ -51,7 +51,7 @@ func _init() -> void:
 	_hint = PixelMenuPanel.make_label("", Color(1, 1, 1, 0.7))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_hint)
-	_take_all = PixelMenuPanel.make_button("Pegar tudo")
+	_take_all = PixelMenuPanel.make_button(I18n.t("chest.take_all"))
 	_take_all.add_theme_color_override("font_color", GOLD_COLOR)
 	# Vai ao servidor: toque duplo não manda o pedido duas vezes.
 	UiFx.guard(_take_all)
@@ -67,7 +67,7 @@ func chest_id() -> String:
 ## Mostra o que sobrou no baú [param chest] ([param entries]: itens e moedas).
 func show_loot(chest: ChestInfo, entries: Array[LootEntry]) -> void:
 	_chest_id = chest.id
-	set_title(("Baú do chefe (nv %d)" if chest.boss else "Baú (nv %d)") % chest.level)
+	set_title(I18n.t("chest.boss_title" if chest.boss else "chest.level_title", {"n": chest.level}))
 	for child: Node in _list.get_children():
 		child.queue_free()
 	for entry: LootEntry in entries:
@@ -84,15 +84,15 @@ func show_loot(chest: ChestInfo, entries: Array[LootEntry]) -> void:
 		UiFx.guard(button)
 		button.pressed.connect(take_requested.emit.bind(chest.id, entry.loot_id))
 		_list.add_child(button)
-	_hint.text = "Nada para você neste baú." if entries.is_empty() else "Toque para pegar."
+	_hint.text = I18n.t("chest.empty") if entries.is_empty() else I18n.t("chest.tap")
 	_take_all.visible = not entries.is_empty()
 
 
 func _entry_text(entry: LootEntry) -> String:
 	if entry.item == null:
-		return "  ● %d moedas" % entry.gold
+		return "  " + I18n.t("trade.gold", {"n": InventoryView.format_gold(entry.gold)})
 	var level: String = " +%d" % entry.item.level if entry.item.level > 0 else ""
-	return "  %s%s · %s" % [entry.item.name, level, entry.item.set_name]
+	return "  %s%s · %s" % [entry.item.name, level, I18n.set_name(entry.item.set_name)]
 
 
 ## Ícone reduzido para caber na linha (o original é pixel art grande).

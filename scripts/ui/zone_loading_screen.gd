@@ -25,7 +25,7 @@ const LAYER: int = 100
 const BACKGROUND: Color = Color8(20, 16, 14)
 
 ## Texto em cima do carregamento (mudar antes de pôr na árvore).
-var title: String = "Entrando no mundo…"
+var title: String = I18n.t("zone.entering_world")
 
 var _root: Control = null
 var _elapsed: float = 0.0

@@ -33,6 +33,8 @@ var reply: String = ""
 var staff_name: String = ""
 ## Só para a equipe: quem abriu, aparelho, plataforma e versão do pacote, mapa e posição (m).
 var player_name: String = ""
+## Nomes antigos de quem abriu ([JOGO-38], troca de nome); só a equipe recebe. Vazio = nunca trocou.
+var previous_names: Array[String] = []
 var device: String = ""
 var platform: String = ""
 var pack: int = 0
@@ -55,6 +57,11 @@ static func from_dict(data: Dictionary) -> TicketInfo:
 	ticket.reply = Protocol.read_string(data, "reply")
 	ticket.staff_name = Protocol.read_string(data, "staffName")
 	ticket.player_name = Protocol.read_string(data, "playerName")
+	var previous: Variant = data.get("previousNames")
+	if previous is Array:
+		for value: Variant in previous:
+			if value is String:
+				ticket.previous_names.append(value)
 	ticket.device = Protocol.read_string(data, "device")
 	ticket.platform = Protocol.read_string(data, "platform")
 	ticket.pack = Protocol.read_int(data, "pack")
@@ -74,22 +81,24 @@ static func list_from(data: Dictionary) -> Array[TicketInfo]:
 
 ## Nome do tipo para a tela ("Bug" / "Ideia").
 func kind_text() -> String:
-	return "Ideia" if kind == KIND_IDEA else "Bug"
+	return I18n.t("ticket.kind.idea") if kind == KIND_IDEA else I18n.t("ticket.kind.bug")
 
 
 ## Nome do estado para a tela.
 func status_text() -> String:
 	match status:
 		STATUS_IN_PROGRESS:
-			return "Em andamento"
+			return I18n.t("ticket.status.in_progress")
 		STATUS_CLOSED:
-			return "Respondido"
+			return I18n.t("ticket.status.closed")
 		_:
-			return "Aberto"
+			return I18n.t("ticket.status.open")
 
 
 ## Data e hora (fuso do aparelho) de [param ms] como "09/12 14:30".
 static func date_text(ms: float) -> String:
 	var bias_min: int = int(Time.get_time_zone_from_system().get("bias", 0))
 	var local: Dictionary = Time.get_datetime_dict_from_unix_time(int(ms / 1000.0) + bias_min * 60)
-	return "%02d/%02d %02d:%02d" % [int(local["day"]), int(local["month"]), int(local["hour"]), int(local["minute"])]
+	if I18n.language() == "pt":
+		return "%02d/%02d %02d:%02d" % [int(local["day"]), int(local["month"]), int(local["hour"]), int(local["minute"])]
+	return "%s %d %02d:%02d" % [I18n.t("date.month.%d" % int(local["month"])), int(local["day"]), int(local["hour"]), int(local["minute"])]

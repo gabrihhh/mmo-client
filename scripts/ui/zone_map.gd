@@ -84,7 +84,7 @@ func _ready() -> void:
 	_texture = ImageTexture.create_from_image(image)
 	_regions_texture = ImageTexture.create_from_image(build_regions_image(image.get_width()))
 	_reset_button = Button.new()
-	_reset_button.text = "Redefinir"
+	I18n.bind(_reset_button, "map.reset")
 	_reset_button.theme_type_variation = &"PixelButton"
 	_reset_button.add_theme_font_size_override("font_size", 24)
 	_reset_button.custom_minimum_size = Vector2(170.0, PixelMenuPanel.TOUCH_MIN_PX)
@@ -318,8 +318,8 @@ func _draw_regions() -> void:
 	for region: ZoneInfo.Region in ZoneInfo.regions():
 		var color: Color = REGION_COLORS[region_band(region.min_level)]
 		var at: Vector2 = world_to_map(region.label.x, region.label.y)
-		var lines: PackedStringArray = _wrap_name(region.name)
-		lines.append("nv %d-%d" % [region.min_level, region.max_level])
+		var lines: PackedStringArray = _wrap_name(I18n.map_name(ZoneCatalog.current_id(), region.name))
+		lines.append(I18n.t("zone.level_range", {"min": region.min_level, "max": region.max_level}))
 		# Bloco centrado no ponto do nome; a última linha (nível) na cor da faixa.
 		var top: Vector2 = at - Vector2(0.0, font_size * 1.05 * (lines.size() - 1) / 2.0)
 		for k: int in range(lines.size()):
@@ -477,21 +477,21 @@ func _draw_world_grid() -> void:
 		var fill: Color = Color(0.3, 0.3, 0.32) if not open else (Color(0.45, 0.62, 0.85) if max_level == 0 else REGION_COLORS[region_band(min_level)])
 		fill.a = 0.9
 		draw_rect(rect, fill)
-		var level_text: String = "" if max_level == 0 else ("%d-%d" % [min_level, max_level] if open else "em breve")
-		_draw_centered(font, rect.get_center() - Vector2(0.0, 4.0), String(cell["name"]), 15, Color(1.0, 1.0, 1.0))
+		var level_text: String = "" if max_level == 0 else ("%d-%d" % [min_level, max_level] if open else I18n.t("map.soon"))
+		_draw_centered(font, rect.get_center() - Vector2(0.0, 4.0), I18n.t("map_short.%s" % cell["name"]), 15, Color(1.0, 1.0, 1.0))
 		if not level_text.is_empty():
 			_draw_centered(font, rect.get_center() + Vector2(0.0, 16.0), level_text, 13, Color(0.95, 0.95, 0.9))
 		if grid == here:
 			draw_rect(rect, Color(1.0, 0.82, 0.3), false, 3.0)
-	_draw_centered(font, origin + Vector2(GRID_CELL_PX * 1.5, GRID_CELL_PX * 3.0 + 16.0), "você está aqui: dourado", 14, Color(1.0, 0.82, 0.3))
+	_draw_centered(font, origin + Vector2(GRID_CELL_PX * 1.5, GRID_CELL_PX * 3.0 + 16.0), I18n.t("map.you_are_here"), 14, Color(1.0, 0.82, 0.3))
 
 
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
-	var entries: Array[Array] = [["Você", COLOR_SELF], ["Monstros", COLOR_MONSTER], ["Chefe", COLOR_BOSS], ["Treino/NPCs", COLOR_NPC], ["Jogadores", COLOR_PLAYER]]
+	var entries: Array[Array] = [[I18n.t("map.legend_you"), COLOR_SELF], [I18n.t("map.legend_monsters"), COLOR_MONSTER], [I18n.t("map.legend_boss"), COLOR_BOSS], [I18n.t("map.legend_npcs"), COLOR_NPC], [I18n.t("map.legend_players"), COLOR_PLAYER]]
 	# "Grupo" só quando estou num grupo ([SOC-03]).
 	if Network.instance != null and Network.instance.group != null:
-		entries.append(["Grupo", COLOR_GROUP])
+		entries.append([I18n.t("map.legend_group"), COLOR_GROUP])
 	# Fonte de 24 px, diminuindo (até 16) se a legenda não couber na largura (celular em retrato).
 	var font_size: int = 24
 	var widths: Array[float] = []

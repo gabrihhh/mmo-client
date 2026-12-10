@@ -124,6 +124,12 @@ signal premium_received(state: PremiumState)
 signal premium_result(kind: String, id: String, name: String, diamonds: int)
 ## Loja premium: histórico de compras (mais nova primeiro).
 signal premium_history_received(entries: Array[PremiumState.HistoryEntry])
+## Loja premium: o preço mostrado mudou (oferta virou) e nada foi cobrado; [param price] é o atual ([JOGO-27]).
+signal premium_price_changed(product_id: String, price: int)
+## Trocou o nome ([JOGO-38]): [param new_username] já está em [member username] (também é o login).
+signal account_renamed(new_username: String, next_rename_in: int)
+## Erro da troca de nome (nome em uso, reservado, proibido, espera...): [param message] é a do servidor.
+signal rename_failed(code: String, message: String)
 ## Troca ([SOC-05]): alguém quer trocar comigo; responder com [method send_trade_answer] em até [param expires_in] s.
 signal trade_requested(from_id: String, from_name: String, expires_in: float)
 ## A MINHA troca aberta mudou (abriu, ofertas, confirmações, contagem).
@@ -194,6 +200,7 @@ signal password_reset_done
 const _AUTH_ERROR_CODES: Array[String] = [
 	"invalid_username", "invalid_email", "invalid_password", "username_taken", "email_taken",
 	"invalid_credentials", "invalid_session", "too_many_attempts", "version_mismatch", "invalid_reset_code",
+	"username_forbidden",
 ]
 
 ## Tela que baixa e carrega o pacote novo com o jogo aberto. ATENÇÃO: igual a LiveUpdater.SCENE.
@@ -869,16 +876,47 @@ func send_upgrade(uid: String, attribute: String, guaranteed: bool = false) -> v
 		_send(Protocol.MSG_UPGRADE, {"uid": uid, "attribute": attribute, "guaranteed": guaranteed})
 
 
+## Trocou o nome ([JOGO-38]): o nome novo vale no [member username], no meu boneco (o servidor também manda
+## player_joined aos outros) e no próximo login (o token salvo continua valendo).
+func _on_renamed(new_username: String, next_rename_in: int) -> void:
+	if new_username.is_empty():
+		return
+	username = new_username
+	var me: PlayerState = get_entity(player_id)
+	if me != null:
+		me.name = new_username
+	account_renamed.emit(new_username, next_rename_in)
+
+
 ## Loja premium ([JOGO-27]): pede saldo/catálogo (resposta em [signal premium_received]).
 func send_premium_open() -> void:
 	if _authenticated:
 		_send(Protocol.MSG_PREMIUM_OPEN, {})
 
 
-## Compra o produto [param product_id] com Diamantes (resposta: [signal premium_result] + [signal premium_received]).
-func send_premium_buy(product_id: String) -> void:
+## Compra o produto [param product_id] com Diamantes pelo preço [param expected_price] que a tela mostrou (resposta:
+## [signal premium_result] + [signal premium_received], ou [signal premium_price_changed] se mudou).
+func send_premium_buy(product_id: String, expected_price: int) -> void:
 	if _authenticated:
-		_send(Protocol.MSG_PREMIUM_BUY, {"productId": product_id})
+		_send(Protocol.MSG_PREMIUM_BUY, {"productId": product_id, "expectedPrice": expected_price})
+
+
+## Guarda-roupa ([JOGO-37]): escolhe [param cosmetic_id] ("" = Padrão/Nenhum) para [param kind] ("set", "weapon",
+## "aura", "trail") e, nas skins, o conjunto [param set_name]. Resposta: [signal premium_received].
+func send_wardrobe_set(kind: String, set_name: String, cosmetic_id: String) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_WARDROBE_SET, {
+			"kind": kind,
+			"set": null if set_name.is_empty() else set_name,
+			"cosmeticId": null if cosmetic_id.is_empty() else cosmetic_id,
+		})
+
+
+## Troca o nome para [param new_username] pagando [param expected_price] Diamantes (o preço mostrado). Resposta:
+## [signal account_renamed] ou [signal rename_failed] / [signal premium_price_changed] (nada cobrado).
+func send_premium_rename(new_username: String, expected_price: int) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_PREMIUM_RENAME, {"username": new_username, "expectedPrice": expected_price})
 
 
 ## Compra o pacote de Diamantes [param pack_id] (hoje só a compra de teste do servidor de dev).
@@ -1088,7 +1126,7 @@ func _open_socket() -> void:
 	var error: Error = _socket.connect_to_url(url)
 	if error != OK:
 		_socket = null
-		_fail_connection(error, "URL do servidor inválida: %s" % url)
+		_fail_connection(error, I18n.t("net.invalid_url", {"url": url}))
 		return
 	_was_open = false
 	set_process(true)
@@ -1273,9 +1311,10 @@ func _handle_message(text: String) -> void:
 		Protocol.MSG_MARKET_MINE_LIST:
 			market_mine_received.emit(MarketListing.list_from(data), Protocol.read_int(data, "maxListings", 10))
 		Protocol.MSG_MARKET_RESULT:
-			market_result.emit(Protocol.read_string(data, "action"), Protocol.read_string(data, "itemName"), Protocol.read_int(data, "price"), Protocol.read_int(data, "gold"))
+			market_result.emit(Protocol.read_string(data, "action"), _market_item_name(data), Protocol.read_int(data, "price"), Protocol.read_int(data, "gold"))
 		Protocol.MSG_MARKET_SOLD:
-			market_sold.emit(Protocol.read_string(data, "itemName"), Protocol.read_int(data, "price"), Protocol.read_string(data, "buyerName"))
+			var buyer: String = Protocol.read_string(data, "buyerName")
+			market_sold.emit(_market_item_name(data), Protocol.read_int(data, "price"), buyer if buyer != "" else I18n.t("market.someone"))
 		Protocol.MSG_TICKET_LIST:
 			tickets_received.emit(TicketInfo.list_from(data), Protocol.read_int(data, "open"), Protocol.read_int(data, "maxOpen", 3))
 		Protocol.MSG_TICKET_STAFF_LIST:
@@ -1332,14 +1371,14 @@ func _handle_message(text: String) -> void:
 		Protocol.MSG_GROUP_INVITED:
 			group_invited.emit(Protocol.read_string(data, "fromId"), Protocol.read_string(data, "fromName"), Protocol.read_float(data, "expiresIn", 30.0))
 		Protocol.MSG_GROUP_NOTICE:
-			group_notice.emit(Protocol.read_string(data, "code"), Protocol.read_string(data, "message"))
+			group_notice.emit(Protocol.read_string(data, "code"), ServerText.resolve(data))
 		Protocol.MSG_FRIENDS:
 			friends = FriendList.from_dict(data)
 			friends_changed.emit(friends)
 		Protocol.MSG_FRIEND_REQUESTED:
 			friend_requested.emit(Protocol.read_string(data, "fromId"), Protocol.read_string(data, "fromName"), Protocol.read_float(data, "expiresIn", 30.0))
 		Protocol.MSG_FRIEND_NOTICE:
-			friend_notice.emit(Protocol.read_string(data, "code"), Protocol.read_string(data, "message"))
+			friend_notice.emit(Protocol.read_string(data, "code"), ServerText.resolve(data))
 		Protocol.MSG_SOCIAL_SETTINGS:
 			_apply_social_settings(data)
 		Protocol.MSG_GUILD:
@@ -1350,7 +1389,7 @@ func _handle_message(text: String) -> void:
 					"[%s] %s" % [Protocol.read_string(data, "guildTag"), Protocol.read_string(data, "guildName")],
 					Protocol.read_float(data, "expiresIn", 30.0))
 		Protocol.MSG_GUILD_NOTICE:
-			guild_notice.emit(Protocol.read_string(data, "code"), Protocol.read_string(data, "message"))
+			guild_notice.emit(Protocol.read_string(data, "code"), ServerText.resolve(data))
 		Protocol.MSG_GUILD_LIST:
 			guild_list_received.emit(Protocol.read_string(data, "query"), GuildState.Summary.list_from(data))
 		Protocol.MSG_GUILD_INFO:
@@ -1361,9 +1400,21 @@ func _handle_message(text: String) -> void:
 			premium = PremiumState.from_dict(data)
 			premium_received.emit(premium)
 		Protocol.MSG_PREMIUM_RESULT:
-			premium_result.emit(Protocol.read_string(data, "kind"), Protocol.read_string(data, "id"), Protocol.read_string(data, "name"), Protocol.read_int(data, "diamonds"))
+			var result_kind: String = Protocol.read_string(data, "kind")
+			var result_id: String = Protocol.read_string(data, "id")
+			var result_name: String = Protocol.read_string(data, "name")
+			# Troca de nome: o name é o username novo (fica cru); pacote e produto pelo id.
+			if result_kind == "pack":
+				result_name = I18n.pack_name(result_id, result_name)
+			elif result_kind == "product":
+				result_name = I18n.product_name(result_id, result_name)
+			premium_result.emit(result_kind, result_id, result_name, Protocol.read_int(data, "diamonds"))
 		Protocol.MSG_PREMIUM_HISTORY_LIST:
 			premium_history_received.emit(PremiumState.HistoryEntry.list_from(data))
+		Protocol.MSG_PREMIUM_PRICE_CHANGED:
+			premium_price_changed.emit(Protocol.read_string(data, "productId"), Protocol.read_int(data, "price"))
+		Protocol.MSG_RENAME_RESULT:
+			_on_renamed(Protocol.read_string(data, "username"), Protocol.read_int(data, "nextRenameIn"))
 		Protocol.MSG_TRADE_REQUESTED:
 			trade_requested.emit(Protocol.read_string(data, "fromId"), Protocol.read_string(data, "fromName"), Protocol.read_float(data, "expiresIn", 30.0))
 		Protocol.MSG_TRADE_STATE:
@@ -1371,7 +1422,7 @@ func _handle_message(text: String) -> void:
 		Protocol.MSG_TRADE_DONE:
 			trade_done.emit(Protocol.read_string(data, "partnerName"))
 		Protocol.MSG_TRADE_NOTICE:
-			trade_notice.emit(Protocol.read_string(data, "code"), Protocol.read_string(data, "message"))
+			trade_notice.emit(Protocol.read_string(data, "code"), ServerText.resolve(data))
 		Protocol.MSG_PLAYER_GUILD:
 			var guild_player_id: String = Protocol.read_string(data, "id")
 			if _players.has(guild_player_id):
@@ -1399,7 +1450,7 @@ func _handle_message(text: String) -> void:
 			print("[rede] pacote novo publicado (versão %d): atualizando" % _update_version)
 			_socket.close(1000, "update")
 		Protocol.MSG_ERROR:
-			_handle_error(Protocol.read_string(data, "code"), Protocol.read_string(data, "message"))
+			_handle_error(Protocol.read_string(data, "code"), ServerText.resolve(data))
 		_:
 			push_warning("Network: tipo de mensagem desconhecido: %s" % type)
 
@@ -1427,6 +1478,10 @@ func _handle_error(code: String, message: String) -> void:
 		# versão nova, mostra a mensagem e "Tentar de novo" (sem laço de atualização).
 		_update_version = UPDATE_UNKNOWN
 		_socket.close(1000, "update")
+		return
+	# Já entrou: "nome em uso/inválido" é resposta da troca de nome ([JOGO-38]), não do login.
+	if _authenticated and code in Protocol.RENAME_ERRORS:
+		rename_failed.emit(code, message)
 		return
 	if code in _AUTH_ERROR_CODES:
 		if code == Protocol.ERR_INVALID_SESSION:
@@ -1535,7 +1590,7 @@ func _apply_snapshot(data: Dictionary) -> void:
 			# Jogador ou NPC humano (o atirador de teste troca de roupa, [JOGO-11]).
 			var who: PlayerState = get_entity(Protocol.read_string(event, "id"))
 			if who != null:
-				who.set_look(Protocol.read_dict(event, "look"), Protocol.read_dict(event, "levels"))
+				who.set_look(Protocol.read_dict(event, "look"), Protocol.read_dict(event, "levels"), Protocol.read_dict(event, "cosmetics"))
 			continue
 		combat_event.emit(event)
 
@@ -1651,18 +1706,18 @@ func _on_closed() -> void:
 		get_tree().change_scene_to_file(LIVE_UPDATER_SCENE)
 		return
 	if not was_open:
-		_fail_connection(code, "Não foi possível conectar ao servidor.")
+		_fail_connection(code, I18n.t("net.connect_failed"))
 		return
 	if code == Protocol.CLOSE_REPLACED:
-		last_error = "Sua conta entrou em outro aparelho."
+		last_error = I18n.t("net.replaced")
 		should_reconnect = false
 	elif code != 1000:
 		# Caiu sem pedir (servidor reiniciou, Wi-Fi): a tela de login reconecta sozinha.
 		should_reconnect = has_saved_session()
 	if code != Protocol.CLOSE_REPLACED and last_error.is_empty() and code != 1000:
 		var now: int = Time.get_ticks_msec()
-		last_error = "Conexão perdida (código %d). Último dado há %.1f s; pior quadro %d ms (há %.0f s)." % [
-			code, (now - _last_packet_ms) / 1000.0, _worst_frame_ms, (now - _worst_frame_at_ms) / 1000.0]
+		last_error = I18n.t("net.connection_lost", {"code": code, "last": I18nFormat.number((now - _last_packet_ms) / 1000.0, 1),
+			"frame": _worst_frame_ms, "ago": I18nFormat.number((now - _worst_frame_at_ms) / 1000.0)})
 		print("[rede] ", last_error)
 	left_zone.emit(code, reason)
 
@@ -1670,3 +1725,10 @@ func _on_closed() -> void:
 func _fail_connection(code: int, message: String) -> void:
 	last_error = message
 	connection_error.emit(code, message)
+
+
+## Nome do item de um aviso do Mercado no idioma atual (v54: `itemId` + `count`; o `itemName` do servidor é reserva).
+func _market_item_name(data: Dictionary) -> String:
+	var name: String = I18n.item_name(Protocol.read_string(data, "itemId"), Protocol.read_string(data, "itemName"))
+	var count: int = Protocol.read_int(data, "count", 1)
+	return I18n.t("market.item_count", {"item": name, "count": count}) if count > 1 else name

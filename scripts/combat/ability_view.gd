@@ -26,10 +26,19 @@ enum AimType {
 
 ## Id da habilidade (o servidor reconhece por ele).
 var id: String = ""
-## Nome curto na carta.
-var title: String = ""
-## Slot de origem, para a legenda da carta: "Arma", "Cabeça", "Peito", "Pés".
-var slot_label: String = ""
+## Nome curto na carta, no idioma atual (`ability.<id>.name`, [I18n]); o nome do servidor é a reserva.
+var title: String:
+	get:
+		return I18n.ability_name(id, _title)
+	set(value):
+		_title = value
+## Slot de origem (`hand`, `head`...). A legenda da carta é [member slot_label].
+var slot: String = ""
+## Legenda da carta no idioma atual: "Arma", "Cabeça", "Peito", "Pés".
+var slot_label: String:
+	get:
+		return slot_name(slot)
+var _title: String = ""
 var aim_type: AimType = AimType.SELF
 ## Alcance em metros (TARGET, DIRECTION, AREA).
 var range_m: float = 0.0
@@ -47,8 +56,13 @@ var dash_distance: float = 0.0
 var dash_seconds: float = 0.0
 var speed_multiplier: float = 0.0
 var speed_seconds: float = 0.0
-## Frase curta da ficha do item.
-var description: String = ""
+## Frase curta da ficha do item, no idioma atual (`ability.<id>.desc`).
+var description: String:
+	get:
+		return I18n.ability_desc(id, _description)
+	set(value):
+		_description = value
+var _description: String = ""
 ## Só exibição (ficha do item): dano por alvo, cura, escudo (absorve) e duração (s), velocidade do projétil (m/s).
 var damage: float = 0.0
 var heal: float = 0.0
@@ -69,10 +83,10 @@ var reduction_seconds: float = 0.0
 var taunt_seconds: float = 0.0
 
 
-func _init(ability_id: String, ability_title: String, slot: String, aim: AimType, range_meters: float = 0.0, radius_meters: float = 0.0, cooldown_seconds: float = 0.0) -> void:
+func _init(ability_id: String, ability_title: String, slot_id: String, aim: AimType, range_meters: float = 0.0, radius_meters: float = 0.0, cooldown_seconds: float = 0.0) -> void:
 	id = ability_id
 	title = ability_title
-	slot_label = slot
+	slot = slot_id
 	aim_type = aim
 	range_m = range_meters
 	radius_m = radius_meters
@@ -84,17 +98,17 @@ func needs_aim() -> bool:
 	return aim_type != AimType.SELF
 
 
-## Nome em português de cada slot (legenda da carta e do inventário).
-const SLOT_LABELS: Dictionary[String, String] = {"hand": "Arma", "head": "Cabeça", "chest": "Peito", "feet": "Pés"}
+## Nome do slot no idioma atual (legenda da carta e do inventário): `card_slot.<slot>`.
+static func slot_name(slot_id: String) -> String:
+	return I18n.t("card_slot.%s" % slot_id) if I18n.has("card_slot.%s" % slot_id) else slot_id
 
 
 ## Cria a partir do AbilityView do servidor ({ id, title, aim, range, radius }). [param slot] = "hand", "head"...
 static func from_dict(data: Dictionary, slot: String) -> AbilityView:
-	var label: String = SLOT_LABELS[slot] if SLOT_LABELS.has(slot) else slot
 	return AbilityView.new(
 		Protocol.read_string(data, "id"),
 		Protocol.read_string(data, "title"),
-		label,
+		slot,
 		_aim_from_string(Protocol.read_string(data, "aim")),
 		Protocol.read_float(data, "range"),
 		Protocol.read_float(data, "radius"),
@@ -128,14 +142,14 @@ func with_display(data: Dictionary) -> AbilityView:
 	return self
 
 
-## Nome da mira na ficha do item.
+## Chave do nome da mira na ficha do item ([I18n]).
 const AIM_LABELS: Dictionary[AimType, String] = {
-	AimType.TARGET: "No alvo",
-	AimType.DIRECTION: "Em linha",
-	AimType.AREA: "Área no chão",
-	AimType.AREA_SELF: "Ao seu redor",
-	AimType.SELF: "Em você",
-	AimType.ALLY: "Em um aliado",
+	AimType.TARGET: "aim.target",
+	AimType.DIRECTION: "aim.direction",
+	AimType.AREA: "aim.area",
+	AimType.AREA_SELF: "aim.area_self",
+	AimType.SELF: "aim.self",
+	AimType.ALLY: "aim.ally",
 }
 ## Tipo de cada número da ficha (cor da etiqueta, [ItemDetailPanel]).
 enum StatKind { DAMAGE, HEAL, SHIELD, MANA, TIME, OTHER }
@@ -146,49 +160,45 @@ enum StatKind { DAMAGE, HEAL, SHIELD, MANA, TIME, OTHER }
 func stats() -> Array[Array]:
 	var out: Array[Array] = []
 	if arc_rad > 0.0:
-		out.append(["Mira: leque de %s°%s" % [number(rad_to_deg(arc_rad)), " · 1 alvo" if max_targets == 1 else ""], StatKind.OTHER])
+		out.append([I18n.t("stat.aim_arc_one" if max_targets == 1 else "stat.aim_arc", {"n": number(rad_to_deg(arc_rad))}), StatKind.OTHER])
 	else:
-		out.append(["Mira: %s" % AIM_LABELS[aim_type], StatKind.OTHER])
+		out.append([I18n.t("stat.aim", {"aim": I18n.t(AIM_LABELS[aim_type])}), StatKind.OTHER])
 	if damage > 0.0:
-		out.append(["Dano %s" % number(damage), StatKind.DAMAGE])
+		out.append([I18n.t("stat.damage", {"n": number(damage)}), StatKind.DAMAGE])
 	if heal > 0.0:
-		out.append(["Cura +%s" % number(heal), StatKind.HEAL])
+		out.append([I18n.t("stat.heal", {"n": number(heal)}), StatKind.HEAL])
 	if shield > 0.0:
-		out.append(["Escudo %s · dura %s s" % [number(shield), number(shield_seconds)], StatKind.SHIELD])
+		out.append([I18n.t("stat.shield", {"n": number(shield), "s": number(shield_seconds)}), StatKind.SHIELD])
 	if damage_reduction > 0.0:
-		out.append(["Recebe −%s%% de dano · dura %s s" % [number(damage_reduction * 100.0), number(reduction_seconds)], StatKind.SHIELD])
+		out.append([I18n.t("stat.reduction", {"n": number(damage_reduction * 100.0), "s": number(reduction_seconds)}), StatKind.SHIELD])
 	if taunt_seconds > 0.0:
-		out.append(["Provoca os monstros em volta · dura %s s" % number(taunt_seconds), StatKind.OTHER])
+		out.append([I18n.t("stat.taunt", {"s": number(taunt_seconds)}), StatKind.OTHER])
 	if speed_multiplier > 0.0:
-		out.append(["Velocidade +%s%% · dura %s s" % [number((speed_multiplier - 1.0) * 100.0), number(speed_seconds)], StatKind.OTHER])
+		out.append([I18n.t("stat.speed", {"n": number((speed_multiplier - 1.0) * 100.0), "s": number(speed_seconds)}), StatKind.OTHER])
 	if dash_distance > 0.0 and aim_type == AimType.AREA:
 		# Teleporte até o ponto escolhido ([JOGO-07]): a distância é a do ponto, até o alcance.
-		out.append(["Teleporta até %s m (no ponto escolhido)" % number(range_m), StatKind.OTHER])
+		out.append([I18n.t("stat.teleport", {"n": number(range_m)}), StatKind.OTHER])
 	elif dash_distance > 0.0:
-		out.append(["Avança %s m em %s s" % [number(dash_distance), number(dash_seconds)], StatKind.OTHER])
+		out.append([I18n.t("stat.dash", {"n": number(dash_distance), "s": number(dash_seconds)}), StatKind.OTHER])
 	elif range_m > 0.0:
-		out.append(["Alcance %s m" % number(range_m), StatKind.OTHER])
+		out.append([I18n.t("stat.range", {"n": number(range_m)}), StatKind.OTHER])
 	if radius_m > 0.0 and not is_movement() and (aim_type == AimType.AREA or aim_type == AimType.AREA_SELF):
-		out.append(["Raio %s m" % number(radius_m), StatKind.OTHER])
+		out.append([I18n.t("stat.radius", {"n": number(radius_m)}), StatKind.OTHER])
 	if projectile_speed > 0.0:
-		out.append(["Projétil %s m/s (dá para desviar)" % number(projectile_speed), StatKind.OTHER])
+		out.append([I18n.t("stat.projectile", {"n": number(projectile_speed)}), StatKind.OTHER])
 	if is_basic_attack:
-		out.append(["Sai na hora · execução %s s" % number(cast_time_s), StatKind.TIME])
+		out.append([I18n.t("stat.instant_swing", {"s": number(cast_time_s)}), StatKind.TIME])
 	else:
-		out.append(["Lançamento %s s" % number(cast_time_s) if cast_time_s > 0.0 else "Instantânea", StatKind.TIME])
-		out.append(["Recarga %s s" % number(cooldown_s), StatKind.TIME])
+		out.append([I18n.t("stat.cast", {"s": number(cast_time_s)}) if cast_time_s > 0.0 else I18n.t("stat.instant"), StatKind.TIME])
+		out.append([I18n.t("stat.cooldown", {"s": number(cooldown_s)}), StatKind.TIME])
 	if mana_cost > 0.0:
-		out.append(["Mana %s" % number(mana_cost), StatKind.MANA])
+		out.append([I18n.t("stat.mana", {"n": number(mana_cost)}), StatKind.MANA])
 	return out
 
 
-## Número para a ficha: sem casas quando inteiro, senão até 2 casas com vírgula ("0,5", "1,25").
+## Número para a ficha: sem casas quando inteiro, senão até 2 casas no formato do idioma ("0,5" / "0.5").
 static func number(value: float) -> String:
-	if is_equal_approx(value, roundf(value)):
-		return str(roundi(value))
-	var text: String = "%.2f" % value
-	text = text.rstrip("0").rstrip(".")
-	return text.replace(".", ",")
+	return I18nFormat.number(value, 2)
 
 
 ## Passos de movimento que a Investida dura (pelo menos 1), com [param tick_rate] em Hz.

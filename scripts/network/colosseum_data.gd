@@ -13,8 +13,9 @@ const SETS: Array[String] = ["Mago", "Cavaleiro", "Atirador", "Assassino", "Cura
 const HEALER_SET: String = "Curandeiro"
 ## Slots da build, na ordem da tela.
 const SLOTS: Array[String] = ["hand", "head", "chest", "feet"]
-## Nome de cada slot na tela.
-const SLOT_NAMES: Dictionary[String, String] = {"hand": "Mão", "head": "Cabeça", "chest": "Peito", "feet": "Pés"}
+## Nome do slot na tela, no idioma atual (`slot.<slot>`).
+static func slot_name(slot: String) -> String:
+	return I18n.t("slot.%s" % slot) if I18n.has("slot.%s" % slot) else slot
 ## Fases da partida.
 const PHASE_PREP: String = "prep"
 const PHASE_ROUND: String = "round"

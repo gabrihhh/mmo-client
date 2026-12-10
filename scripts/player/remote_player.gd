@@ -98,6 +98,11 @@ func _ready() -> void:
 		model.bind_look(_state)
 	# Username exatamente como foi cadastrado (o id é interno). Monstro: sem nome ([JOGO-13]); chefe: com nome.
 	_name_label.text = display_name
+	I18n.player_text(_name_label)
+	# Idioma trocado: NPC muda de nome na hora; jogador refaz "[TAG][nv] nome" no próximo quadro (_process).
+	I18n.changed().connect(func() -> void:
+		_shown_level = -1
+		_name_label.text = display_name)
 	_name_label.visible = not is_monster() or (_state != null and _state.boss)
 	if _state != null:
 		_apply_scale(_state.scale)

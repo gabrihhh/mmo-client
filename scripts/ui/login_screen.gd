@@ -125,19 +125,19 @@ func _ready() -> void:
 		_schedule_reconnect()
 	# Sessão salva e não voltou por erro: entra direto.
 	elif network.has_saved_session() and network.last_error.is_empty():
-		_set_busy("Entrando...")
+		_set_busy(I18n.t("login.entering"))
 		network.resume_session()
 	elif not _dev_user.is_empty() and network.last_error.is_empty():
-		_set_busy("Entrando como %s (dev)..." % _dev_user)
+		_set_busy(I18n.t("login.entering_dev", {"name": _dev_user}))
 		network.login(_dev_user, DEV_PASSWORD)
 
 
 func _on_login_pressed() -> void:
 	var login_name: String = _login_field.text.strip_edges()
 	if login_name.is_empty() or _password_field.text.is_empty():
-		_show_error("Preencha usuário/e-mail e senha.")
+		_show_error(I18n.t("login.fill_fields"))
 		return
-	_set_busy("Entrando...")
+	_set_busy(I18n.t("login.entering"))
 	Network.instance.login(login_name, _password_field.text)
 
 
@@ -152,7 +152,7 @@ func _register_guest() -> void:
 	var guest_name: String = "Convidado_%d" % number
 	var password: String = "%x%x" % [randi(), randi()]
 	_pending_guest = {"username": guest_name, "password": password}
-	_set_busy("Criando convidado...")
+	_set_busy(I18n.t("login.creating_guest"))
 	Network.instance.register(guest_name, "%s@convidado.local" % guest_name.to_lower(), password)
 
 
@@ -168,11 +168,11 @@ func _on_register_pressed() -> void:
 	if problem.is_empty():
 		problem = Protocol.password_problem(_new_password_field.text)
 	if problem.is_empty() and _new_password_field.text != _confirm_field.text:
-		problem = "As senhas não conferem."
+		problem = I18n.t("login.passwords_differ")
 	if not problem.is_empty():
 		_show_error(problem)
 		return
-	_set_busy("Criando conta...")
+	_set_busy(I18n.t("login.creating_account"))
 	Network.instance.register(new_username, _email_field.text, _new_password_field.text)
 
 
@@ -180,39 +180,39 @@ func _on_register_pressed() -> void:
 func _on_forgot_pressed() -> void:
 	_reset_code_sent = false
 	_reset_login_field.text = _login_field.text.strip_edges()
-	_status_label.text = "Digite o usuário ou e-mail da conta: mandamos um código para o e-mail dela."
+	_status_label.text = I18n.t("login.reset_intro")
 	_show_form(FORM_RESET)
 
 
 ## Pede o código (ou de novo, pelo "Enviar de novo").
 func _on_reset_send_pressed() -> void:
 	if _reset_login_field.text.strip_edges().is_empty():
-		_show_error("Digite o usuário ou e-mail da conta.")
+		_show_error(I18n.t("login.reset_need_login"))
 		return
-	_set_busy("Enviando código...")
+	_set_busy(I18n.t("login.sending_code"))
 	Network.instance.request_password_reset(_reset_login_field.text)
 
 
 ## O servidor recebeu o pedido: mostra a 2ª etapa (código + senha nova). Não diz se a conta existe.
 func _on_reset_sent() -> void:
 	_reset_code_sent = true
-	_status_label.text = "Se a conta existe, mandamos um código para o e-mail dela (vale 15 minutos). Olhe também o spam."
+	_status_label.text = I18n.t("login.code_sent")
 	_show_form(FORM_RESET)
 	_reset_code_field.grab_focus()
 
 
 func _on_reset_confirm_pressed() -> void:
 	var code: String = _reset_code_field.text.strip_edges()
-	var problem: String = "" if code.length() == 6 and code.is_valid_int() else "O código tem 6 números."
+	var problem: String = "" if code.length() == 6 and code.is_valid_int() else I18n.t("login.code_six_digits")
 	if problem.is_empty():
 		problem = Protocol.password_problem(_reset_password_field.text)
 	if problem.is_empty() and _reset_password_field.text != _reset_confirm_field.text:
-		problem = "As senhas não conferem."
+		problem = I18n.t("login.passwords_differ")
 	if not problem.is_empty():
 		_show_error(problem)
 		return
 	_reset_new_password = _reset_password_field.text
-	_set_busy("Trocando a senha...")
+	_set_busy(I18n.t("login.changing_password"))
 	Network.instance.confirm_password_reset(_reset_login_field.text, code, _reset_new_password)
 
 
@@ -226,7 +226,7 @@ func _on_reset_done() -> void:
 	_reset_confirm_field.text = ""
 	_reset_code_sent = false
 	_form = FORM_LOGIN
-	_set_busy("Senha trocada! Entrando...")
+	_set_busy(I18n.t("login.password_changed"))
 	Network.instance.login(login_name, _reset_new_password)
 	_reset_new_password = ""
 
@@ -294,7 +294,7 @@ func _on_left_zone(_code: int, _reason: String) -> void:
 func _schedule_reconnect() -> void:
 	var wait: float = minf(RECONNECT_FIRST_SECONDS * pow(2.0, float(_reconnect_attempt)), RECONNECT_MAX_SECONDS)
 	_reconnect_attempt += 1
-	_set_busy("Conexão perdida — reconectando%s..." % ("" if _reconnect_attempt <= 1 else " (tentativa %d)" % _reconnect_attempt))
+	_set_busy((I18n.t("login.reconnecting") if _reconnect_attempt <= 1 else I18n.t("login.reconnecting_attempt", {"n": _reconnect_attempt})))
 	_reconnect_timer = get_tree().create_timer(wait)
 	_reconnect_timer.timeout.connect(_try_reconnect)
 

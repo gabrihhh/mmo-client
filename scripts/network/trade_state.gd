@@ -19,7 +19,12 @@ var confirm_in: float = 0.0
 ## Segundos que faltavam na contagem final quando chegou; −1 = sem contagem.
 var countdown: float = -1.0
 ## Por que não dá para confirmar agora (ex.: mochila sem espaço); vazio = nada.
-var problem: String = ""
+## Por que não dá para confirmar, no idioma atual (vem por chave, v54, [ServerText]); "" = nenhum.
+var problem: String:
+	get:
+		return ServerText.resolve(_problem) if not _problem.is_empty() else ""
+## O problema como veio do servidor (`{ key, params, message }`), traduzido na hora de mostrar.
+var _problem: Dictionary = {}
 
 
 ## Cria a partir do payload de [constant Protocol.MSG_TRADE_STATE].
@@ -40,7 +45,9 @@ static func from_dict(data: Dictionary) -> TradeState:
 	state.confirm_in = Protocol.read_float(data, "confirmIn")
 	var count: Variant = data.get("countdown")
 	state.countdown = float(count) if (count is float or count is int) else -1.0
-	state.problem = Protocol.read_string(data, "problem")
+	# v54: o problema vem por chave ([ServerText]); null = nenhum.
+	var problem: Variant = data.get("problem")
+	state._problem = problem if problem is Dictionary else {}
 	return state
 
 

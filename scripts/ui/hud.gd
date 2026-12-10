@@ -48,7 +48,12 @@ signal gather_requested(node_id: String)
 signal upgrade_requested(uid: String, attribute: String, guaranteed: bool)
 ## Loja premium ([JOGO-27]): abriu (pede saldo/catálogo), comprar produto, comprar pacote, pedir o histórico.
 signal premium_open_requested
-signal premium_buy_requested(product_id: String)
+## [param expected_price] = o preço que a Loja mostrou (o servidor recusa com price_changed se mudou).
+signal premium_buy_requested(product_id: String, expected_price: int)
+## Guarda-roupa ([JOGO-37]): escolheu [param cosmetic_id] ("" = Padrão/Nenhum) para [param kind] no conjunto [param set_name].
+signal wardrobe_set_requested(kind: String, set_name: String, cosmetic_id: String)
+## Trocar o nome ([JOGO-38]) para [param new_username] pelo preço [param expected_price] mostrado.
+signal premium_rename_requested(new_username: String, expected_price: int)
 signal premium_pack_requested(pack_id: String)
 signal premium_history_requested
 ## Baú de acampamento ([JOGO-19]): apertou "Abrir baú" perto do baú [param chest_id] / tocou num item dele.
@@ -153,21 +158,21 @@ const _TOAST_SIDE_PX: float = 24.0
 const XP_BACK_COLOR: Color = Color(0.35, 0.35, 0.38)
 const XP_FILL_COLOR: Color = Color(0.0, 0.9, 1.0)
 const LEVEL_BOX_COLOR: Color = Color(0.0, 0.0, 0.0)
-## Linhas da Configuração social ([SOC-04]): campo do protocolo → texto, na ordem da tela.
+## Linhas da Configuração social ([SOC-04]): campo do protocolo → chave do texto ([I18n]), na ordem da tela.
 const _SOCIAL_ROWS: Dictionary[String, String] = {
-	"friendRequests": "Solicitações de amizade",
-	"groupInvites": "Convites de grupo",
-	"guildInvites": "Convites de guilda",
-	"profile": "Perfil (quem vê seus Atributos)",
-	"tradeRequests": "Pedidos de troca",
+	"friendRequests": "settings.friend_requests",
+	"groupInvites": "settings.group_invites",
+	"guildInvites": "settings.guild_invites",
+	"profile": "settings.profile",
+	"tradeRequests": "settings.trade_requests",
 }
-## Botões de cada linha da Configuração social: valor → texto (Perfil tem três, [SOC-08]).
+## Botões de cada linha da Configuração social: valor → chave do texto (Perfil tem três, [SOC-08]).
 const _SOCIAL_OPTIONS: Dictionary[String, Dictionary] = {
-	"friendRequests": {Protocol.SOCIAL_ALWAYS: "Sempre", Protocol.SOCIAL_HIDE: "Ocultar"},
-	"groupInvites": {Protocol.SOCIAL_ALWAYS: "Sempre", Protocol.SOCIAL_HIDE: "Ocultar"},
-	"guildInvites": {Protocol.SOCIAL_ALWAYS: "Sempre", Protocol.SOCIAL_HIDE: "Ocultar"},
-	"profile": {Protocol.PROFILE_PUBLIC: "Público", Protocol.PROFILE_FRIENDS: "Amigos", Protocol.PROFILE_NOBODY: "Ninguém"},
-	"tradeRequests": {Protocol.SOCIAL_ALWAYS: "Sempre", Protocol.SOCIAL_HIDE: "Ocultar"},
+	"friendRequests": {Protocol.SOCIAL_ALWAYS: "settings.always", Protocol.SOCIAL_HIDE: "settings.hide"},
+	"groupInvites": {Protocol.SOCIAL_ALWAYS: "settings.always", Protocol.SOCIAL_HIDE: "settings.hide"},
+	"guildInvites": {Protocol.SOCIAL_ALWAYS: "settings.always", Protocol.SOCIAL_HIDE: "settings.hide"},
+	"profile": {Protocol.PROFILE_PUBLIC: "settings.public", Protocol.PROFILE_FRIENDS: "settings.friends", Protocol.PROFILE_NOBODY: "settings.nobody"},
+	"tradeRequests": {Protocol.SOCIAL_ALWAYS: "settings.always", Protocol.SOCIAL_HIDE: "settings.hide"},
 }
 
 @onready var _health_bar: ProgressBar = %HealthBar
@@ -201,6 +206,8 @@ var _top_base: Dictionary[Control, Vector2] = {}
 ## Medidor de desempenho ([PerfOverlay], [INFRA-12]) e os botões Mostrar/Ocultar dele na Configuração.
 var _perf_overlay: PerfOverlay = null
 var _perf_buttons: Dictionary[bool, Button] = {}
+## Botões da linha "Idioma" da Configuração ([CLI-16]): código do idioma → botão.
+var _language_buttons: Dictionary[String, Button] = {}
 ## Botões da Configuração de sensação do combate ([JOGO-30]): força do tremor → botão; reduzir clarões → botão.
 var _shake_buttons: Dictionary[float, Button] = {}
 ## Configuração em abas ([method _settings_rows]): nome da aba → lista das opções dela / botão da aba.
@@ -219,11 +226,11 @@ var _last_experience: Vector3 = Vector3(-1.0, -1.0, -1.0)
 ## Altura (px da tela de referência) da lista de opções da Configuração; o resto rola.
 const _SETTINGS_ROWS_HEIGHT: float = 500.0
 ## Abas da Configuração, nesta ordem (pedido do dono, 2026-12-08: antes era tudo numa lista só). Aba sem nenhuma opção
-## (Controles no celular) não aparece.
-const SETTINGS_TAB_VIDEO: String = "Vídeo"
-const SETTINGS_TAB_AUDIO: String = "Áudio"
-const SETTINGS_TAB_GAME: String = "Jogo"
-const SETTINGS_TAB_CONTROLS: String = "Controles"
+## (Controles no celular) não aparece. O id é o fim da chave do nome (`settings.tab.<id>`, [I18n]).
+const SETTINGS_TAB_VIDEO: String = "video"
+const SETTINGS_TAB_AUDIO: String = "audio"
+const SETTINGS_TAB_GAME: String = "game"
+const SETTINGS_TAB_CONTROLS: String = "controls"
 const _SETTINGS_TABS: Array[String] = [SETTINGS_TAB_VIDEO, SETTINGS_TAB_AUDIO, SETTINGS_TAB_GAME, SETTINGS_TAB_CONTROLS]
 var _flash_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
@@ -286,6 +293,11 @@ var _ranking_button: Button = null
 ## Menu → Loja premium ([JOGO-27]).
 var _premium_panel: PremiumShopPanel = null
 var _premium_button: Button = null
+## Loja → "Trocar o nome" ([JOGO-38]).
+var _rename_panel: RenamePanel = null
+## Inventário: abas "Mochila" / "Visual" ([JOGO-37]) e o Guarda-roupa (aba Visual).
+var _inventory_tabs: PixelTabBar = null
+var _wardrobe_view: WardrobeView = null
 ## Menu → Tickets ([SOC-10]); só no celular (no PC o botão não existe: suporte pela Steam).
 var _tickets_panel: TicketsPanel = null
 var _tickets_button: Button = null
@@ -455,8 +467,6 @@ func _apply_safe_margins() -> void:
 	for node: Control in _side_base:
 		node.offset_left = _side_base[node].x + sides.x
 		node.offset_right = _side_base[node].y - sides.y
-	if _blacksmith_button != null:
-		_place_blacksmith_button()
 	if _storage_button != null:
 		_place_storage_button()
 	if _market_button != null:
@@ -575,7 +585,7 @@ func set_combat(seconds: int) -> void:
 	var showing: bool = _combat_seconds > 0 and not _arena_mode
 	_combat_chip.visible = showing
 	if showing:
-		var text: String = "Em combate · %ds" % _combat_seconds
+		var text: String = I18n.t("hud.in_combat", {"n": _combat_seconds})
 		if _combat_chip.text != text:
 			_combat_chip.text = text
 
@@ -583,7 +593,7 @@ func set_combat(seconds: int) -> void:
 ## Telas que não abrem "Em combate" ([JOGO-33]): inventário (trocar de item) e serviços. A troca e o baú
 ## não estão aqui: o servidor já recusa o pedido (a tela só abre com a resposta dele).
 func _combat_blocked_panels() -> Array[PanelContainer]:
-	return [_inventory_panel, _item_detail, _blacksmith_panel, _storage_panel, _market_panel, _premium_panel, _alchemy_panel]
+	return [_inventory_panel, _item_detail, _blacksmith_panel, _storage_panel, _market_panel, _premium_panel, _alchemy_panel, _rename_panel]
 
 
 ## Moedas do personagem ([JOGO-15]), mostradas no Inventário.
@@ -605,7 +615,7 @@ func _show_item_detail(item: InventoryState.Item, equipped: bool) -> void:
 
 
 func _on_empty_slot_pressed(slot: String) -> void:
-	_inventory_view.show_notice("Nada vestido em %s: arraste um item da mochila para cá" % AbilityView.SLOT_LABELS[slot].to_lower())
+	_inventory_view.show_notice(I18n.t("inventory.empty_slot", {"slot": AbilityView.slot_name(slot).to_lower()}))
 
 
 ## "Vestir"/"Tirar" na ficha: pede ao servidor (a tela atualiza quando o inventário novo chegar).
@@ -627,7 +637,7 @@ func _on_item_split(item: InventoryState.Item, amount: int) -> void:
 func _on_item_to_card(item: InventoryState.Item, card: int) -> void:
 	consumable_set_requested.emit(card, item.item_id)
 	_open_panel(_inventory_panel)
-	show_toast("%s no consumível %d" % [item.name, card + 1])
+	show_toast(I18n.t("inventory.consumable_set", {"item": item.display_name(), "n": card + 1}))
 
 
 ## "Sim" em destruir: pede ao servidor e volta para o inventário (o item some quando o inventário novo chegar).
@@ -801,6 +811,7 @@ func _build_social_panels() -> void:
 	_build_colosseum_ui()
 	_build_tickets_ui()
 	_build_combat_chip()
+	_build_language_setting()
 	_build_social_settings()
 	_build_perf_setting()
 	_build_combat_feel_settings()
@@ -833,7 +844,8 @@ func _build_blacksmith_ui() -> void:
 	_blacksmith_panel.shop_open_requested.connect(shop_open_requested.emit)
 	_blacksmith_panel.shop_buy_requested.connect(shop_buy_requested.emit)
 	_blacksmith_panel.shop_sell_requested.connect(shop_sell_requested.emit)
-	_blacksmith_button = PixelMenuPanel.make_button("⚒ Ferreiro")
+	_blacksmith_button = PixelMenuPanel.make_button(I18n.t("hud.blacksmith"))
+	I18n.bind(_blacksmith_button, "hud.blacksmith")
 	_blacksmith_button.custom_minimum_size = Vector2(260.0, 84.0)
 	_blacksmith_button.visible = false
 	_blacksmith_button.pressed.connect(_open_panel.bind(_blacksmith_panel))
@@ -857,7 +869,7 @@ func set_blacksmith_near(near: bool) -> void:
 		_place_blacksmith_button()
 	if not near and _blacksmith_panel.visible:
 		_open_panel(null)
-		show_toast("Você se afastou do ferreiro")
+		show_toast(I18n.t("hud.left_blacksmith"))
 
 
 ## Mercado ([JOGO-25]): botão "Mercado" (moeda) no lugar do botão do Ferreiro (só perto da tenda,
@@ -872,7 +884,8 @@ func _build_market_ui() -> void:
 	_market_panel.sell_requested.connect(market_sell_requested.emit)
 	_market_panel.buy_requested.connect(market_buy_requested.emit)
 	_market_panel.cancel_requested.connect(market_cancel_requested.emit)
-	_market_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Mercado"), "icon_coin")
+	_market_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t("hud.market")), "icon_coin")
+	I18n.bind(_market_button, "hud.market")
 	_market_button.custom_minimum_size = Vector2(260.0, 84.0)
 	_market_button.visible = false
 	_market_button.pressed.connect(_open_panel.bind(_market_panel))
@@ -895,7 +908,7 @@ func set_market_near(near: bool) -> void:
 		_place_market_button()
 	if not near and _market_panel.visible:
 		_open_panel(null)
-		show_toast("Você se afastou do Mercador")
+		show_toast(I18n.t("hud.left_market"))
 
 
 ## Estações novas do lobby ([CRIA-09]): botões "Alquimia" (poção) e "Loja premium" (diamante) no lugar dos botões
@@ -903,12 +916,15 @@ func set_market_near(near: bool) -> void:
 ## Bancada ([AlchemyPanel], [JOGO-34]); a Loja premium abre a mesma loja do Menu.
 func _build_lobby_station_buttons() -> void:
 	_build_alchemy_ui()
-	_alchemy_button = _make_station_button("Alquimia", "icon_potion")
+	_alchemy_button = _make_station_button(I18n.t("hud.alchemy"), "icon_potion")
+	I18n.bind(_alchemy_button, "hud.alchemy")
 	_alchemy_button.pressed.connect(func() -> void: _open_panel(_alchemy_panel))
-	_premium_station_button = _make_station_button("Loja premium", "icon_diamond")
+	_premium_station_button = _make_station_button(I18n.t("hud.premium_shop"), "icon_diamond")
+	I18n.bind(_premium_station_button, "hud.premium_shop")
 	_premium_station_button.pressed.connect(_open_panel.bind(_premium_panel))
 	# Estande do Coliseu ([MUN-06]): abre a mesma janela do Menu (a tela do Coliseu é criada depois: busca na hora).
-	_colosseum_station_button = _make_station_button("Coliseu", "icon_colosseum")
+	_colosseum_station_button = _make_station_button(I18n.t("hud.colosseum"), "icon_colosseum")
+	I18n.bind(_colosseum_station_button, "hud.colosseum")
 	_colosseum_station_button.pressed.connect(func() -> void: _open_panel(_colosseum_panel))
 	_controls_frame.resized.connect(_place_lobby_station_buttons)
 	_place_lobby_station_buttons()
@@ -946,7 +962,7 @@ func set_alchemy_near(near: bool) -> void:
 		_place_lobby_station_buttons()
 	if not near and _alchemy_panel.visible:
 		_open_panel(null)
-		show_toast("Você se afastou da bancada")
+		show_toast(I18n.t("hud.left_alchemy"))
 
 
 # --- Alquimia ([JOGO-34]) ---
@@ -1011,8 +1027,8 @@ func _refresh_consumable_cards() -> void:
 		# Vazia: no celular "Poção / vazia"; no PC só a tecla (a carta apagada já diz que está vazia).
 		var desktop: bool = InputActions.is_desktop()
 		card.picture_only = true
-		card.text = "" if has or desktop else "Poção"
-		card.caption = "" if has or desktop else ("Coliseu" if _arena_mode else "vazia")
+		card.text = "" if has or desktop else I18n.t("hud.potion")
+		card.caption = "" if has or desktop else (I18n.t("hud.colosseum") if _arena_mode else I18n.t("hud.empty"))
 		card.badge = str(count) if has else ""
 		card.picture = ItemIcons.item(item_id) if has else null
 		# Menu aberto = fundo escurecido visível (não usa is_menu_open: roda antes de todas as telas existirem).
@@ -1023,7 +1039,7 @@ func _refresh_consumable_cards() -> void:
 
 func _on_consumable_tapped(card: int) -> void:
 	if _inventory == null or _inventory.consumable_ids[card].is_empty() or _inventory.consumable_counts[card] <= 0:
-		show_toast("Ponha uma poção aqui: Inventário → arraste a poção para o Consumível %d" % (card + 1))
+		show_toast(I18n.t("hud.put_potion", {"n": card + 1}))
 		return
 	if _consumable_cards[card].cooldown_remaining() > 0.0:
 		return
@@ -1052,7 +1068,7 @@ func show_craft_result(item_name: String, made: int) -> void:
 	elif _blacksmith_panel.visible:
 		_blacksmith_panel.show_craft_result(item_name, made)
 	else:
-		show_toast("+%d %s" % [made, item_name])
+		show_toast(I18n.t("hud.crafted", {"n": made, "item": item_name}))
 
 
 ## Perto de um ponto de coleta disponível ([param node_id]; "" = nenhum): mostra a mão de coletar. [param label]
@@ -1061,7 +1077,7 @@ func set_gather_near(node_id: String, label: String) -> void:
 	if node_id == _near_gather:
 		return
 	_near_gather = node_id
-	_gather_button.tooltip_text = "Coletar %s" % label if not label.is_empty() else "Coletar"
+	_gather_button.tooltip_text = I18n.t("hud.gather_item", {"item": label}) if not label.is_empty() else I18n.t("hud.gather")
 	_gather_button.visible = not node_id.is_empty()
 	_place_gather_button()
 
@@ -1073,13 +1089,13 @@ func show_gather(state: String, seconds: float, item_name: String, item_id: Stri
 			cast_bar.start(ItemIcons.item(item_id), seconds)
 		"done":
 			cast_bar.stop()
-			show_toast("+1 %s" % item_name)
+			show_toast(I18n.t("hud.gathered", {"item": I18n.item_name(item_id, item_name)}))
 		"full":
 			cast_bar.stop()
-			show_toast("Mochila cheia")
+			show_toast(I18n.t("hud.bag_full"))
 		"cancelled":
 			cast_bar.stop()
-			show_toast("Coleta cancelada")
+			show_toast(I18n.t("hud.gather_cancelled"))
 
 
 ## Perto (ou longe) da estação da Loja premium: mostra/esconde o botão (a loja aberta fica: ela também abre pelo Menu).
@@ -1104,7 +1120,7 @@ func show_market_result(action: String, item_name: String, price: int, gold: int
 
 ## Um item seu vendeu no Mercado (ao vivo ou ao entrar): aviso no topo.
 func show_market_sold(item_name: String, price: int, buyer_name: String) -> void:
-	show_toast("Mercado: %s vendeu por %s moedas para %s!" % [item_name, InventoryView.format_gold(price), buyer_name])
+	show_toast(I18n.t("market.sold_toast", {"item": item_name, "price": InventoryView.format_gold(price), "name": buyer_name}))
 
 
 ## Chat ([SOC-09]): botão do chat (só o sprite do balão de fala, sem moldura; não lidas numa bolinha vermelha) à direita, logo acima da moldura dos controles (o do Ferreiro/Armazém fica no meio),
@@ -1144,6 +1160,7 @@ func _build_chat_ui() -> void:
 	root.add_child(_chat_button)
 	root.move_child(_chat_button, _menu_dimmer.get_index())
 	_chat_feed = Label.new()
+	I18n.player_text(_chat_feed)
 	_chat_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chat_feed.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_chat_feed.add_theme_constant_override("outline_size", 8)
@@ -1227,7 +1244,8 @@ func _build_storage_ui() -> void:
 	_storage_panel.put_requested.connect(storage_put_requested.emit)
 	_storage_panel.take_requested.connect(storage_take_requested.emit)
 	_storage_panel.buy_tab_requested.connect(storage_buy_tab_requested.emit)
-	_storage_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Armazém"), "icon_chest")
+	_storage_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t("hud.storage")), "icon_chest")
+	I18n.bind(_storage_button, "hud.storage")
 	_storage_button.custom_minimum_size = Vector2(260.0, 84.0)
 	_storage_button.visible = false
 	_storage_button.pressed.connect(_open_panel.bind(_storage_panel))
@@ -1250,7 +1268,7 @@ func set_storage_near(near: bool) -> void:
 		_place_storage_button()
 	if not near and _storage_panel.visible:
 		_open_panel(null)
-		show_toast("Você se afastou do Armazém")
+		show_toast(I18n.t("hud.left_storage"))
 
 
 ## Baú ([JOGO-19]): botão "Abrir baú" no mesmo lugar do "Ferreiro" (os dois nunca aparecem juntos: o ferreiro fica
@@ -1263,7 +1281,8 @@ func _build_chest_ui() -> void:
 	_chest_panel.back_pressed.connect(_open_panel.bind(null))
 	_chest_panel.take_requested.connect(chest_take_requested.emit)
 	_chest_panel.take_all_requested.connect(chest_take_all_requested.emit)
-	_chest_button = PixelMenuPanel.make_button("Abrir baú")
+	_chest_button = PixelMenuPanel.make_button(I18n.t("hud.open_chest"))
+	I18n.bind(_chest_button, "hud.open_chest")
 	_chest_button.custom_minimum_size = Vector2(260.0, 84.0)
 	_chest_button.visible = false
 	_chest_button.pressed.connect(func() -> void: chest_open_requested.emit(_near_chest))
@@ -1354,7 +1373,7 @@ func _build_group_ui() -> void:
 	_group_button = players_button.duplicate() as Button
 	_group_button.name = "GroupButton"
 	_group_button.unique_name_in_owner = false
-	_group_button.text = "Grupo"
+	I18n.bind(_group_button, "hud.group")
 	_group_button.visible = false
 	players_button.add_sibling(_group_button)
 	_group_button.pressed.connect(_open_panel.bind(_group_panel))
@@ -1377,7 +1396,7 @@ func _build_friends_ui() -> void:
 	_friends_button = players_button.duplicate() as Button
 	_friends_button.name = "FriendsButton"
 	_friends_button.unique_name_in_owner = false
-	_friends_button.text = "Amigos"
+	I18n.bind(_friends_button, "hud.friends")
 	_friends_button.visible = true
 	_group_button.add_sibling(_friends_button)
 	_friends_button.pressed.connect(_open_panel.bind(_friends_panel))
@@ -1406,7 +1425,7 @@ func _build_guild_ui() -> void:
 	_guild_button = players_button.duplicate() as Button
 	_guild_button.name = "GuildButton"
 	_guild_button.unique_name_in_owner = false
-	_guild_button.text = "Guilda"
+	I18n.bind(_guild_button, "hud.guild")
 	# Ícone próprio (escudo azul com espada, [CLI-08]); duplicado de "Jogadores Próximos", vinha com o ícone deles.
 	PixelMenuPanel.set_icon(_guild_button, "icon_guild")
 	_guild_button.visible = true
@@ -1427,7 +1446,7 @@ func _build_ranking_ui() -> void:
 	_ranking_button = players_button.duplicate() as Button
 	_ranking_button.name = "RankingButton"
 	_ranking_button.unique_name_in_owner = false
-	_ranking_button.text = "Ranking"
+	I18n.bind(_ranking_button, "hud.ranking")
 	_ranking_button.visible = true
 	_guild_button.add_sibling(_ranking_button)
 	_ranking_button.pressed.connect(_open_panel.bind(_ranking_panel))
@@ -1441,16 +1460,79 @@ func _build_premium_ui() -> void:
 	_premium_panel.close_pressed.connect(_open_panel.bind(null))
 	_premium_panel.back_pressed.connect(_open_panel.bind(_menu_panel))
 	_premium_panel.open_requested.connect(premium_open_requested.emit)
-	_premium_panel.buy_requested.connect(func(product_id: String) -> void: premium_buy_requested.emit(product_id))
+	_premium_panel.buy_requested.connect(func(product_id: String, expected_price: int) -> void: premium_buy_requested.emit(product_id, expected_price))
+	_premium_panel.wardrobe_requested.connect(open_wardrobe)
+	_premium_panel.rename_requested.connect(_open_panel.bind(_rename_panel))
 	_premium_panel.pack_requested.connect(func(pack_id: String) -> void: premium_pack_requested.emit(pack_id))
 	_premium_panel.history_requested.connect(premium_history_requested.emit)
 	_premium_button = _ranking_button.duplicate() as Button
 	_premium_button.name = "PremiumButton"
-	_premium_button.text = "Loja"
+	I18n.bind(_premium_button, "hud.shop")
 	PixelMenuPanel.set_icon(_premium_button, "icon_diamond")
 	_ranking_button.add_sibling(_premium_button)
 	_premium_button.pressed.connect(_open_panel.bind(_premium_panel))
 	_refresh_menu_height()
+	# Trocar o nome ([JOGO-38]): "Voltar" volta para a Loja.
+	_rename_panel = RenamePanel.new()
+	_rename_panel.name = "RenamePanel"
+	$Root.add_child(_rename_panel)
+	_rename_panel.close_pressed.connect(_open_panel.bind(null))
+	_rename_panel.back_pressed.connect(_open_panel.bind(_premium_panel))
+	_rename_panel.rename_requested.connect(func(new_username: String, expected_price: int) -> void:
+		premium_rename_requested.emit(new_username, expected_price))
+	_build_wardrobe_ui()
+
+
+## Guarda-roupa ([JOGO-37]): abas "Mochila" / "Visual" no topo do Inventário; a Visual troca o conteúdo pelo
+## [WardrobeView]. Feito por código para não mexer na cena do Inventário.
+func _build_wardrobe_ui() -> void:
+	var column: Node = _inventory_view.get_parent()
+	_inventory_tabs = PixelTabBar.new()
+	_inventory_tabs.name = "InventoryTabs"
+	I18n.bind(_inventory_tabs.add_tab("bag", I18n.t("inventory.tab_bag")), "inventory.tab_bag")
+	I18n.bind(_inventory_tabs.add_tab("visual", I18n.t("inventory.tab_visual")), "inventory.tab_visual")
+	column.add_child(_inventory_tabs)
+	column.move_child(_inventory_tabs, _inventory_view.get_index())
+	_wardrobe_view = WardrobeView.new()
+	_wardrobe_view.name = "WardrobeView"
+	_wardrobe_view.visible = false
+	column.add_child(_wardrobe_view)
+	column.move_child(_wardrobe_view, _inventory_view.get_index() + 1)
+	_inventory_tabs.tab_selected.connect(_show_inventory_tab)
+	_inventory_tabs.select("bag")
+	_wardrobe_view.wardrobe_set_requested.connect(func(kind: String, set_name: String, cosmetic_id: String) -> void:
+		wardrobe_set_requested.emit(kind, set_name, cosmetic_id))
+	_wardrobe_view.shop_requested.connect(func(product_id: String) -> void:
+		_open_panel(_premium_panel)
+		_premium_panel.open_product(product_id))
+	_inventory_panel.visibility_changed.connect(func() -> void:
+		if not _inventory_panel.visible:
+			_show_inventory_tab("bag"))
+
+
+## Mostra a aba [param id] do Inventário ("bag" = mochila, "visual" = Guarda-roupa).
+func _show_inventory_tab(id: String) -> void:
+	_inventory_tabs.select(id)
+	_inventory_view.visible = id != "visual"
+	_wardrobe_view.visible = id == "visual"
+	if id == "visual":
+		_refresh_wardrobe()
+
+
+## Abre o Inventário na aba Visual (o "Usar" da Loja).
+func open_wardrobe() -> void:
+	_open_panel(_inventory_panel)
+	if _inventory_panel.visible:
+		_show_inventory_tab("visual")
+
+
+## Redesenha o Guarda-roupa com o estado da Loja e o jogador local.
+func _refresh_wardrobe() -> void:
+	if _wardrobe_view == null:
+		return
+	var network: Network = Network.instance
+	var me: PlayerState = null if network == null else network.get_player(network.player_id)
+	_wardrobe_view.show_state(null if network == null else network.premium, me)
 
 
 ## Tickets ([SOC-10]): painel do Menu → Tickets e o botão "Tickets" (logo depois de "Coliseu"). Só no celular: no PC
@@ -1473,7 +1555,7 @@ func _build_tickets_ui() -> void:
 		ticket_close_requested.emit(ticket_id, reply))
 	_tickets_button = _ranking_button.duplicate() as Button
 	_tickets_button.name = "TicketsButton"
-	_tickets_button.text = "Tickets"
+	I18n.bind(_tickets_button, "hud.tickets")
 	PixelMenuPanel.set_icon(_tickets_button, "icon_list")
 	_tickets_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tickets_button.pressed.connect(_open_panel.bind(_tickets_panel))
@@ -1511,18 +1593,18 @@ func show_staff_tickets(tickets: Array[TicketInfo]) -> void:
 func on_ticket_result(action: String, title: String) -> void:
 	match action:
 		"create":
-			show_toast("Ticket enviado! A equipe vai responder.")
+			show_toast(I18n.t("tickets.sent"))
 		"progress":
-			show_toast("\"%s\" em andamento." % title)
+			show_toast(I18n.t("tickets.in_progress_toast", {"title": title}))
 		"close":
-			show_toast("Resposta enviada: \"%s\" fechado." % title)
+			show_toast(I18n.t("tickets.closed_toast", {"title": title}))
 	if _tickets_panel != null:
 		_tickets_panel.on_result(action)
 
 
 ## A equipe respondeu um ticket meu: aviso no topo (ver a resposta em Menu → Tickets).
 func show_ticket_answered(title: String) -> void:
-	show_toast("Seu ticket \"%s\" foi respondido! Veja em Menu → Tickets." % title)
+	show_toast(I18n.t("tickets.answered_toast", {"title": title}))
 
 
 ## Coliseu ([JOGO-28]): painel do Menu → Coliseu e o botão "Coliseu" (logo depois de "Loja"); a janela "Partida
@@ -1538,13 +1620,13 @@ func _build_colosseum_ui() -> void:
 	_colosseum_panel.leave_requested.connect(colosseum_leave_requested.emit)
 	_colosseum_button = _ranking_button.duplicate() as Button
 	_colosseum_button.name = "ColosseumButton"
-	_colosseum_button.text = "Coliseu"
+	I18n.bind(_colosseum_button, "hud.colosseum")
 	PixelMenuPanel.set_icon(_colosseum_button, "icon_colosseum")
 	_premium_button.add_sibling(_colosseum_button)
 	_colosseum_button.pressed.connect(_open_panel.bind(_colosseum_panel))
 	_leave_match_button = _ranking_button.duplicate() as Button
 	_leave_match_button.name = "LeaveMatchButton"
-	_leave_match_button.text = "Sair da partida"
+	_leave_match_button.text = I18n.t("hud.leave_match")
 	PixelMenuPanel.set_icon(_leave_match_button, "icon_exit")
 	_leave_match_button.visible = false
 	_colosseum_button.add_sibling(_leave_match_button)
@@ -1571,7 +1653,7 @@ func _build_colosseum_ui() -> void:
 	_prep_panel.hide_pressed.connect(func() -> void:
 		_prep_hidden = true
 		_refresh_prep())
-	_prep_button = PixelMenuPanel.make_button("Escolhas")
+	_prep_button = PixelMenuPanel.make_button(I18n.t("hud.choices"))
 	_prep_button.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_prep_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prep_button.offset_top = 270.0
@@ -1612,7 +1694,7 @@ func _refresh_prep() -> void:
 	_prep_panel.visible = choosing and not _prep_hidden
 	_prep_button.visible = choosing and _prep_hidden
 	if _prep_button.visible and _arena_state != null:
-		_prep_button.text = "Escolhas (%d)" % _arena_state.choices_left
+		_prep_button.text = I18n.t("hud.choices_n", {"n": _arena_state.choices_left})
 
 
 ## Liga/desliga o modo arena do Coliseu ([JOGO-28]): na arena o inventário real, a Loja, o Grupo e o Coliseu somem
@@ -1627,7 +1709,7 @@ func set_arena_mode(on: bool) -> void:
 	_leave_match_button.visible = on
 	_leave_match_armed = false
 	_refresh_consumable_cards()
-	_leave_match_button.text = "Sair da partida"
+	_leave_match_button.text = I18n.t("hud.leave_match")
 	_arena_bar.visible = on
 	if on:
 		_colosseum_found.close()
@@ -1658,7 +1740,7 @@ func _refresh_queue_chip() -> void:
 	if not _queue_chip.visible:
 		return
 	var seconds: int = (Time.get_ticks_msec() - _queued_since_ms) / 1000
-	var text: String = "Fila do Coliseu %s · %d:%02d" % [_queued_mode, seconds / 60, seconds % 60]
+	var text: String = I18n.t("hud.colosseum_queue", {"mode": _queued_mode, "time": "%d:%02d" % [seconds / 60, seconds % 60]})
 	if _queue_chip.text != text:
 		_queue_chip.text = text
 
@@ -1676,9 +1758,9 @@ func show_colosseum_accept_status(accepted: int, total: int) -> void:
 ## Coliseu: a partida encontrada caiu.
 func show_colosseum_cancelled(reason: String, requeued: bool, ban_seconds: int) -> void:
 	_colosseum_found.close()
-	var text: String = "Alguém recusou: você voltou para a frente da fila." if requeued else "Você saiu da fila do Coliseu."
+	var text: String = I18n.t("colosseum.requeued") if requeued else I18n.t("colosseum.left_queue")
 	if reason == "you_refused" and ban_seconds > 0:
-		text = "Recusou 2 vezes seguidas: Coliseu bloqueado por %d min." % ceili(ban_seconds / 60.0)
+		text = I18n.t("colosseum.banned", {"n": ceili(ban_seconds / 60.0)})
 	show_toast(text)
 	_colosseum_panel.show_message(text, not requeued)
 
@@ -1725,7 +1807,7 @@ func _refresh_arena_bar() -> void:
 		return
 	var state: ColosseumData.MatchState = _arena_state
 	if state == null:
-		_arena_bar.text = "Coliseu"
+		_arena_bar.text = I18n.t("hud.colosseum")
 		return
 	var mine: int = state.score[state.team]
 	var theirs: int = state.score[1 - state.team]
@@ -1734,15 +1816,15 @@ func _refresh_arena_bar() -> void:
 	var text: String = ""
 	match state.phase:
 		ColosseumData.PHASE_PREP:
-			text = "Preparação · %s · escolhas: %d" % [clock, state.choices_left]
+			text = I18n.t("arena.prep", {"time": clock, "n": state.choices_left})
 		ColosseumData.PHASE_ROUND:
-			text = "Round %d · Você %d x %d · %s" % [state.round, mine, theirs, clock]
+			text = I18n.t("arena.round", {"round": state.round, "mine": mine, "theirs": theirs, "time": clock})
 		ColosseumData.PHASE_PAUSE:
-			text = "Fim do round %d · Você %d x %d · próximo em %d s" % [state.round, mine, theirs, seconds]
+			text = I18n.t("arena.pause", {"round": state.round, "mine": mine, "theirs": theirs, "n": seconds})
 		_:
-			text = "Fim da partida · Você %d x %d" % [mine, theirs]
+			text = I18n.t("arena.over", {"mine": mine, "theirs": theirs})
 	if _arena_dead and state.phase == ColosseumData.PHASE_ROUND:
-		text += "\nMorto — assistindo o time"
+		text += "\n" + I18n.t("arena.dead")
 	_arena_bar.text = text
 
 
@@ -1750,11 +1832,11 @@ func _refresh_arena_bar() -> void:
 func _on_leave_match_pressed() -> void:
 	if not _leave_match_armed:
 		_leave_match_armed = true
-		_leave_match_button.text = "Sair? Perde ranking (toque de novo)"
+		_leave_match_button.text = I18n.t("hud.leave_confirm")
 		get_tree().create_timer(4.0).timeout.connect(func() -> void:
 			_leave_match_armed = false
 			if _leave_match_button != null:
-				_leave_match_button.text = "Sair da partida")
+				_leave_match_button.text = I18n.t("hud.leave_match"))
 		return
 	_leave_match_armed = false
 	_open_panel(null)
@@ -1763,14 +1845,46 @@ func _on_leave_match_pressed() -> void:
 
 ## Loja premium: estado novo (saldo, efeitos, catálogo); o ferreiro mostra as pedras garantidas.
 func show_premium(state: PremiumState) -> void:
+	var network: Network = Network.instance
+	if network != null:
+		_premium_panel.set_player(network.get_player(network.player_id))
+		_rename_panel.show_state(state, network.username)
 	_premium_panel.show_state(state)
+	if _wardrobe_view != null and _wardrobe_view.visible:
+		_refresh_wardrobe()
 	_blacksmith_panel.set_upgrade_stones(state.upgrade_stones)
 
 
 ## Loja premium: compra feita (mensagem na Loja e aviso na tela).
 func show_premium_result(kind: String, _id: String, item_name: String, diamonds: int) -> void:
 	_premium_panel.show_result(kind, item_name, diamonds)
-	show_toast("+%s Diamantes" % InventoryView.format_gold(diamonds) if kind == "pack" else "Comprado: %s" % item_name)
+	if kind == "rename":
+		return
+	show_toast(I18n.t("shop.diamonds_added", {"n": InventoryView.format_gold(diamonds)}) if kind == "pack" else I18n.t("shop.bought", {"item": item_name}))
+
+
+## Loja premium: o preço mudou entre os toques (a oferta virou); quem estava comprando pede confirmação de novo.
+func show_premium_price_changed(product_id: String, price: int) -> void:
+	if product_id == "rename" and _rename_panel.visible:
+		_rename_panel.show_price_changed(price)
+	else:
+		_premium_panel.show_price_changed(product_id, price)
+
+
+## Outra recusa da Loja premium (já possui, convidado, compra em andamento): mensagem na Loja.
+func show_premium_error(message: String) -> void:
+	_premium_panel.show_error(message)
+
+
+## Trocou o nome ([JOGO-38]).
+func show_renamed(new_username: String, _next_in: int) -> void:
+	_rename_panel.show_done(new_username)
+	show_toast(I18n.t("rename.done_toast", {"name": new_username}))
+
+
+## Recusa da troca de nome: a mensagem do servidor na tela de trocar o nome.
+func show_rename_error(_code: String, message: String) -> void:
+	_rename_panel.show_error(message)
 
 
 ## Loja premium: histórico de compras chegou.
@@ -1865,17 +1979,17 @@ func _can_guild_invite(player_id: String) -> bool:
 func _on_guild_member_chosen(player_id: String, title: String) -> void:
 	var options: Array[PlayerActionsPanel.Option] = []
 	if Network.instance != null and Network.instance.get_player(player_id) != null:
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, "Atributos"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, I18n.t("actions.attributes")))
 	options.append_array(_friend_request_options(player_id))
 	if _guild != null:
 		if _guild.role_of(_own_id) == GuildState.ROLE_LEADER:
 			var role: String = _guild.role_of(player_id)
 			if role == GuildState.ROLE_MEMBER:
-				options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_PROMOTE, "Promover a oficial"))
+				options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_PROMOTE, I18n.t("actions.promote")))
 			elif role == GuildState.ROLE_OFFICER:
-				options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_DEMOTE, "Rebaixar a membro"))
+				options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_DEMOTE, I18n.t("actions.demote")))
 		if _guild.can_kick(_own_id, player_id):
-			options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_KICK, "Expulsar da guilda"))
+			options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_KICK, I18n.t("actions.guild_kick")))
 	_actions_origin = _guild_panel
 	_actions_panel.show_options(player_id, title, options)
 	_open_panel(_actions_panel)
@@ -1896,6 +2010,43 @@ func _build_social_settings() -> void:
 	_refresh_social_buttons()
 
 
+## Configuração → Jogo → "Idioma" ([CLI-16]): Português / English, salvo só neste aparelho. Troca na hora: as telas
+## abertas e a HUD mudam juntas ([method _on_language_changed]).
+func _build_language_setting() -> void:
+	var buttons: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "settings.language")
+	for language_code: String in LocaleInfo.LANGUAGES:
+		# O nome de cada idioma fica sempre na própria língua (quem não entende a atual acha a sua).
+		var button: Button = PixelMenuPanel.make_button(I18n.t("settings.language.%s" % language_code))
+		button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(I18n.set_language.bind(language_code))
+		buttons.add_child(button)
+		_language_buttons[language_code] = button
+	_refresh_language_buttons()
+	I18n.changed().connect(_on_language_changed)
+
+
+func _refresh_language_buttons() -> void:
+	for language_code: String in _language_buttons:
+		PixelMenuPanel.mark_tab(_language_buttons[language_code], I18n.language() == language_code)
+
+
+## Idioma trocado: refaz o que a HUD montou em código (textos com valores, botões de escolha, cartas).
+func _on_language_changed() -> void:
+	_refresh_language_buttons()
+	_refresh_social_buttons()
+	_refresh_perf_buttons()
+	_refresh_combat_feel_buttons()
+	_refresh_consumable_cards()
+	if _window_buttons.size() > 0:
+		_refresh_window_buttons()
+	if _leave_match_button != null and not _leave_match_armed:
+		_leave_match_button.text = I18n.t("hud.leave_match")
+	if _prep_button != null:
+		_prep_button.text = I18n.t("hud.choices")
+		_refresh_prep()
+
+
 ## Medidor de desempenho ([INFRA-12]): linha pequena logo acima da moldura de baixo (ping, rede, FPS) e, na Configuração, "Medidor de
 ## desempenho" Mostrar/Ocultar (salvo só neste aparelho, [LocalSettings]).
 func _build_perf_setting() -> void:
@@ -1909,7 +2060,7 @@ func _build_perf_setting() -> void:
 	_perf_overlay.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	$Root.add_child(_perf_overlay)
 	_perf_overlay.visible = LocalSettings.show_perf()
-	var buttons: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "Medidor de desempenho")
+	var buttons: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "settings.perf")
 	for value: bool in [true, false]:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1928,7 +2079,7 @@ func _on_perf_option(enabled: bool) -> void:
 func _refresh_perf_buttons() -> void:
 	for value: bool in _perf_buttons.keys():
 		var selected: bool = _perf_overlay.visible == value
-		var text: String = "Mostrar" if value else "Ocultar"
+		var text: String = I18n.t("settings.show") if value else I18n.t("settings.hide")
 		var button: Button = _perf_buttons[value]
 		button.text = text
 		PixelMenuPanel.mark_tab(button, selected)
@@ -1937,14 +2088,14 @@ func _refresh_perf_buttons() -> void:
 ## Sensação do combate ([JOGO-30]), salvo só neste aparelho ([LocalSettings]): "Tremor de tela" Normal/Fraco/Desligado
 ## e "Reduzir clarões" Sim/Não (o clarão de golpe vira uma tinta fraca). Acima do "Voltar".
 func _build_combat_feel_settings() -> void:
-	var shake_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Tremor de tela")
+	var shake_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.shake")
 	for level: float in LocalSettings.SHAKE_LEVELS:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_shake_option.bind(level))
 		shake_row.add_child(button)
 		_shake_buttons[level] = button
-	var flash_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Reduzir clarões")
+	var flash_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.reduce_flash")
 	for value: bool in [true, false]:
 		var button: Button = PixelMenuPanel.make_button("")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1958,7 +2109,9 @@ func _build_combat_feel_settings() -> void:
 ## ([method _settings_rows]).
 func _add_setting_row(tab: String, title: String) -> HBoxContainer:
 	var rows: VBoxContainer = _settings_rows(tab)
-	rows.add_child(PixelMenuPanel.make_label(title))
+	var title_label: Label = PixelMenuPanel.make_label(I18n.t(title))
+	I18n.bind(title_label, title)
+	rows.add_child(title_label)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	rows.add_child(buttons)
@@ -1987,7 +2140,8 @@ func _settings_rows(tab: String) -> VBoxContainer:
 		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(holder)
 		for tab_name: String in _SETTINGS_TABS:
-			_settings_tab_buttons[tab_name] = _settings_tab_bar.add_tab(tab_name, tab_name)
+			_settings_tab_buttons[tab_name] = _settings_tab_bar.add_tab(tab_name, I18n.t("settings.tab.%s" % tab_name))
+			I18n.bind(_settings_tab_buttons[tab_name], "settings.tab.%s" % tab_name)
 			var box: VBoxContainer = VBoxContainer.new()
 			box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			box.add_theme_constant_override("separation", 20)
@@ -2015,9 +2169,11 @@ func _select_settings_tab(tab: String) -> void:
 ## Configuração → Áudio: "Volume geral" 100% / 60% / 30% / Mudo, salvo só neste aparelho ([LocalSettings]).
 ## O jogo ainda não tem sons: a escolha já fica guardada e vale quando eles chegarem.
 func _build_audio_settings() -> void:
-	var row: HBoxContainer = _add_setting_row(SETTINGS_TAB_AUDIO, "Volume geral")
+	var row: HBoxContainer = _add_setting_row(SETTINGS_TAB_AUDIO, "settings.volume")
 	for level: float in LocalSettings.VOLUME_LEVELS:
-		var button: Button = PixelMenuPanel.make_button("Mudo" if level <= 0.0 else "%d%%" % roundi(level * 100.0))
+		var button: Button = PixelMenuPanel.make_button(I18n.t("settings.mute") if level <= 0.0 else "%d%%" % roundi(level * 100.0))
+		if level <= 0.0:
+			I18n.bind(button, "settings.mute")
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void:
 			LocalSettings.set_volume(level)
@@ -2047,12 +2203,12 @@ func _refresh_combat_feel_buttons() -> void:
 	var strength: float = LocalSettings.shake_strength()
 	for level: float in _shake_buttons.keys():
 		var button: Button = _shake_buttons[level]
-		button.text = "Normal" if level >= 1.0 else ("Fraco" if level > 0.0 else "Desligado")
+		button.text = I18n.t("settings.shake_normal") if level >= 1.0 else (I18n.t("settings.shake_weak") if level > 0.0 else I18n.t("settings.off"))
 		PixelMenuPanel.mark_tab(button, is_equal_approx(strength, level))
 	var reduced: bool = LocalSettings.reduce_flash()
 	for value: bool in _flash_buttons.keys():
 		var flash_button: Button = _flash_buttons[value]
-		flash_button.text = "Sim" if value else "Não"
+		flash_button.text = I18n.t("common.yes") if value else I18n.t("common.no")
 		PixelMenuPanel.mark_tab(flash_button, reduced == value)
 
 
@@ -2080,7 +2236,7 @@ func _refresh_social_buttons() -> void:
 		var parts: PackedStringArray = key.split("|")
 		var selected: bool = _social.get(parts[0], "") == parts[1]
 		var options: Dictionary = _SOCIAL_OPTIONS[parts[0]]
-		var text: String = str(options[parts[1]])
+		var text: String = I18n.t(str(options[parts[1]]))
 		var button: Button = _social_buttons[key]
 		button.text = text
 		PixelMenuPanel.mark_tab(button, selected)
@@ -2126,10 +2282,10 @@ func _on_friend_chosen(player_id: String, title: String) -> void:
 	var options: Array[PlayerActionsPanel.Option] = []
 	var here: bool = Network.instance != null and Network.instance.get_player(player_id) != null
 	if here:
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, "Atributos"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, I18n.t("actions.attributes")))
 		if _can_invite(player_id):
-			options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_INVITE, "Convidar para o grupo"))
-	options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_FRIEND_REMOVE, "Remover amigo"))
+			options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_INVITE, I18n.t("actions.group_invite")))
+	options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_FRIEND_REMOVE, I18n.t("actions.friend_remove")))
 	_actions_origin = _friends_panel
 	_actions_panel.show_options(player_id, title, options)
 	_open_panel(_actions_panel)
@@ -2139,7 +2295,7 @@ func _on_friend_chosen(player_id: String, title: String) -> void:
 func _friend_request_options(player_id: String) -> Array[PlayerActionsPanel.Option]:
 	var options: Array[PlayerActionsPanel.Option] = []
 	if not _friends.has(player_id):
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_FRIEND, "Solicitar amizade"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_FRIEND, I18n.t("actions.friend_request")))
 	return options
 
 
@@ -2181,11 +2337,11 @@ func _can_invite(player_id: String) -> bool:
 ## Expulsar.
 func _on_group_member_chosen(player_id: String, title: String) -> void:
 	var options: Array[PlayerActionsPanel.Option] = [
-		PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, "Atributos"),
+		PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, I18n.t("actions.attributes")),
 	]
 	options.append_array(_friend_request_options(player_id))
 	if _group != null and _group.leader_id == _own_id:
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_KICK, "Expulsar do grupo"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_KICK, I18n.t("actions.group_kick")))
 	_actions_origin = _group_panel
 	_actions_panel.show_options(player_id, title, options)
 	_open_panel(_actions_panel)
@@ -2199,18 +2355,18 @@ func _on_leave_group_pressed() -> void:
 ## ou líder com vaga) e ele não é do meu grupo ([SOC-03]); "Solicitar amizade" só se ainda não é amigo ([SOC-04]).
 func _on_nearby_player_chosen(player_id: String, title: String) -> void:
 	var options: Array[PlayerActionsPanel.Option] = [
-		PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, "Atributos"),
+		PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_ATTRIBUTES, I18n.t("actions.attributes")),
 	]
 	options.append_array(_friend_request_options(player_id))
 	if _can_invite(player_id):
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_INVITE, "Convidar para o grupo"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GROUP_INVITE, I18n.t("actions.group_invite")))
 	if _can_guild_invite(player_id):
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_INVITE, "Convidar para a guilda"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_GUILD_INVITE, I18n.t("actions.guild_invite")))
 	# Troca ([SOC-05]): só a até 10 m (o servidor confere de novo); longe aparece apagada com o motivo.
 	if player_id != _own_id:
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_MESSAGE, "Mandar mensagem"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_MESSAGE, I18n.t("actions.message")))
 		var near: bool = _distance_to(player_id) <= Protocol.TRADE_RANGE
-		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_TRADE, "Trocar", near, "" if near else "chegue perto"))
+		options.append(PlayerActionsPanel.Option.new(PlayerActionsPanel.OPTION_TRADE, I18n.t("actions.trade"), near, "" if near else I18n.t("actions.come_closer")))
 	_actions_origin = _nearby_panel
 	_actions_panel.show_options(player_id, title, options)
 	_open_panel(_actions_panel)
@@ -2238,14 +2394,14 @@ func _on_player_option(option_id: String) -> void:
 			# A resposta ("X aceitou/recusou") chega depois como aviso.
 			# Continua nas opções da MESMA pessoa (voltar para a lista parecia perguntar "qual pessoa?").
 			group_invite_requested.emit(target)
-			show_toast("Convite enviado.")
+			show_toast(I18n.t("actions.invite_sent"))
 		PlayerActionsPanel.OPTION_GROUP_KICK:
 			group_kick_requested.emit(target)
 			_open_panel(_group_panel)
 		PlayerActionsPanel.OPTION_FRIEND:
 			# A resposta ("X aceitou/recusou") chega depois como aviso.
 			friend_request_requested.emit(target)
-			show_toast("Pedido de amizade enviado.")
+			show_toast(I18n.t("actions.friend_request_sent"))
 		PlayerActionsPanel.OPTION_MESSAGE:
 			# Privado do chat ([SOC-09]) com o nome dele já preenchido.
 			var state: PlayerState = Network.instance.get_player(target)
@@ -2255,10 +2411,10 @@ func _on_player_option(option_id: String) -> void:
 		PlayerActionsPanel.OPTION_TRADE:
 			# Aceitou: a janela da troca abre sozinha (trade_state); recusou/expirou: aviso.
 			trade_request_requested.emit(target)
-			show_toast("Pedido de troca enviado.")
+			show_toast(I18n.t("actions.trade_request_sent"))
 		PlayerActionsPanel.OPTION_GUILD_INVITE:
 			guild_invite_requested.emit(target)
-			show_toast("Convite para a guilda enviado.")
+			show_toast(I18n.t("actions.guild_invite_sent"))
 		PlayerActionsPanel.OPTION_GUILD_KICK:
 			guild_kick_requested.emit(target)
 			_open_panel(_guild_panel)
@@ -2281,13 +2437,15 @@ func _build_back_button() -> void:
 	get_tree().quit_on_go_back = false
 	_quit_panel = PixelMenuPanel.new()
 	_quit_panel.name = "QuitPanel"
-	_quit_panel.set_title("Sair do jogo?")
+	_quit_panel.set_title_key("hud.quit_title")
 	_quit_panel.close_pressed.connect(_open_panel.bind(null))
 	_quit_panel.back_button.visible = false
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
-	var yes: Button = PixelMenuPanel.make_button("Sim")
-	var no: Button = PixelMenuPanel.make_button("Não")
+	var yes: Button = PixelMenuPanel.make_button(I18n.t("common.yes"))
+	var no: Button = PixelMenuPanel.make_button(I18n.t("common.no"))
+	I18n.bind(yes, "common.yes")
+	I18n.bind(no, "common.no")
 	for button: Button in [yes, no]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
@@ -2494,7 +2652,7 @@ func _build_desktop_settings() -> void:
 	_key_bindings_panel.bindings_changed.connect(refresh_key_hints)
 	if not InputActions.is_desktop():
 		return
-	var window_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "Tela")
+	var window_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.window")
 	for mode: int in [WindowSettings.Mode.FULLSCREEN, WindowSettings.Mode.WINDOWED, WindowSettings.Mode.BORDERLESS]:
 		var button: Button = PixelMenuPanel.make_button(WindowSettings.title(mode as WindowSettings.Mode))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2504,8 +2662,8 @@ func _build_desktop_settings() -> void:
 		window_row.add_child(button)
 		_window_buttons[mode] = button
 	_refresh_window_buttons()
-	var keys_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_CONTROLS, "Teclas")
-	var keys_button: Button = PixelMenuPanel.make_button("Trocar teclas")
+	var keys_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_CONTROLS, "settings.keys")
+	var keys_button: Button = PixelMenuPanel.make_button(I18n.t("settings.change_keys"))
 	keys_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys_button.pressed.connect(_open_panel.bind(_key_bindings_panel))
 	keys_row.add_child(keys_button)
@@ -2545,7 +2703,7 @@ func is_any_panel_open() -> bool:
 ## Todos os painéis do menu (um aberto por vez). Os que só existem numa plataforma (Tickets só no celular, [SOC-10])
 ## entram só quando existem.
 func _all_panels() -> Array[PanelContainer]:
-	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
+	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _rename_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
 	if _tickets_panel != null:
 		panels.append(_tickets_panel)
 	return panels
@@ -2567,7 +2725,7 @@ func _open_panel(panel: PanelContainer) -> void:
 	if _combat_seconds > 0 and panel != null and not panel.visible:
 		var blocked: Array[PanelContainer] = _combat_blocked_panels()
 		if blocked.has(panel) and not blocked.any(func(open: PanelContainer) -> bool: return open.visible):
-			show_toast("Você está em combate.")
+			show_toast(I18n.t("hud.in_combat_blocked"))
 			return
 	# Fechar a janela de uma troca em andamento (X, Cancelar, tocar fora, morrer) cancela a troca ([SOC-05]).
 	if _trade_panel != null and _trade_panel.visible and panel != _trade_panel and _trade_panel.is_active():

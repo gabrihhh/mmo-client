@@ -36,8 +36,8 @@ const HEIGHT_PX: float = 1100.0
 const OFFLINE_COLOR: Color = Color(1, 1, 1, 0.55)
 const KEY_COLOR: Color = Color(1, 1, 1, 0.7)
 const VALUE_COLOR: Color = Color(1, 0.85, 0.6)
-const LEAVE_TEXT: String = "Sair da guilda"
-const LEAVE_CONFIRM_TEXT: String = "Toque de novo para sair (1 h sem outra)"
+const LEAVE_TEXT: String = "guild.leave"
+const LEAVE_CONFIRM_TEXT: String = "guild.leave_confirm"
 
 ## Telas.
 enum Screen { CHOICE, CREATE, BROWSE, INFO, GUILD, REQUESTS, EDIT }
@@ -61,7 +61,11 @@ var _results: VBoxContainer = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Guilda")
+	set_title(I18n.t("guild.title"))
+	# Idioma trocado: refaz a tela, menos os formulários (não perde o que já foi digitado).
+	I18n.changed().connect(func() -> void:
+		if _screen not in [Screen.CREATE, Screen.EDIT, Screen.BROWSE]:
+			_render())
 	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	body.add_child(scroll)
 	_content = VBoxContainer.new()
@@ -96,13 +100,13 @@ func show_list(query: String, guilds: Array[GuildState.Summary]) -> void:
 		return
 	for child: Node in _results.get_children():
 		child.queue_free()
-	var hint: String = "Guildas que aceitam gente (toque para ver):" if query.is_empty() else "Resultado da busca:"
+	var hint: String = I18n.t("guild.list_hint") if query.is_empty() else I18n.t("guild.search_result")
 	_results.add_child(_wrap(PixelMenuPanel.make_label(hint, KEY_COLOR)))
 	if guilds.is_empty():
-		var empty: String = "Nenhuma guilda com vaga agora. Que tal criar a sua?" if query.is_empty() else "Nenhuma guilda com esse nome ou tag."
+		var empty: String = I18n.t("guild.none_open") if query.is_empty() else I18n.t("guild.none_found")
 		_results.add_child(_wrap(PixelMenuPanel.make_label(empty, KEY_COLOR)))
 	for item: GuildState.Summary in guilds:
-		var full: String = " (cheia)" if item.members >= GuildState.MAX_MEMBERS else ""
+		var full: String = " " + I18n.t("guild.full_tag") if item.members >= GuildState.MAX_MEMBERS else ""
 		var button: Button = PixelMenuPanel.make_button("[%s] %s · %d/%d%s" % [item.tag, item.name, item.members, GuildState.MAX_MEMBERS, full], true)
 		button.mouse_filter = Control.MOUSE_FILTER_PASS
 		button.pressed.connect(_open_info.bind(item.id))
@@ -115,19 +119,19 @@ func show_info(info: GuildState.Info) -> void:
 		return
 	_clear()
 	set_title("[%s] %s" % [info.tag, info.name])
-	_add_label(info.description if not info.description.is_empty() else "Sem descrição.")
-	_add_row("Líder", info.leader_name)
-	_add_row("Membros", "%d/%d" % [info.members, GuildState.MAX_MEMBERS])
-	_add_row("Criada em", _date_text(info.created_at))
-	_add_row("XP de monstros", InventoryView.format_gold(floori(info.monster_xp)))
-	_add_row("Jogadores mortos", InventoryView.format_gold(info.kills))
+	I18n.player_text(_add_label(info.description if not info.description.is_empty() else I18n.t("guild.no_description")))
+	_add_row(I18n.t("guild.role.leader"), info.leader_name)
+	_add_row(I18n.t("guild.members"), "%d/%d" % [info.members, GuildState.MAX_MEMBERS])
+	_add_row(I18n.t("guild.created_at"), _date_text(info.created_at))
+	_add_row(I18n.t("guild.monster_xp"), InventoryView.format_gold(floori(info.monster_xp)))
+	_add_row(I18n.t("guild.kills"), InventoryView.format_gold(info.kills))
 	var full: bool = info.members >= GuildState.MAX_MEMBERS
-	var send: Button = _add_button("Solicitação enviada" if info.requested else ("Guilda cheia" if full else "Enviar solicitação"), Callable())
+	var send: Button = _add_button(I18n.t("guild.request_sent") if info.requested else (I18n.t("guild.full") if full else I18n.t("guild.send_request")), Callable())
 	send.disabled = info.requested or full
 	send.pressed.connect(func() -> void:
 		# Recusa (ex.: espera de 1 h) chega como aviso; o botão fica desligado até abrir a ficha de novo.
 		send.disabled = true
-		send.text = "Solicitação enviada"
+		send.text = I18n.t("guild.request_sent")
 		join_requested.emit(info.id))
 
 
@@ -174,12 +178,12 @@ func _render_choice() -> void:
 		_screen = Screen.GUILD
 		_render_guild()
 		return
-	set_title("Guilda")
-	_add_label("Você não está numa guilda.", KEY_COLOR)
-	_add_button("Criar guilda", func() -> void:
+	set_title(I18n.t("guild.title"))
+	_add_label(I18n.t("guild.not_in_guild"), KEY_COLOR)
+	_add_button(I18n.t("guild.create"), func() -> void:
 		_screen = Screen.CREATE
 		_render())
-	_add_button("Procurar guilda", func() -> void:
+	_add_button(I18n.t("guild.browse"), func() -> void:
 		_query = ""
 		_screen = Screen.BROWSE
 		_render()
@@ -188,11 +192,11 @@ func _render_choice() -> void:
 
 ## Procurar guilda: campo de busca + "Buscar" e, embaixo, a lista (esqueleto de carregamento até chegar).
 func _render_browse() -> void:
-	set_title("Procurar guilda")
-	_search_field = _make_field("Nome ou tag da guilda", 20)
+	set_title(I18n.t("guild.browse"))
+	_search_field = _make_field(I18n.t("guild.search_placeholder"), 20)
 	_search_field.text = _query
 	_search_field.text_submitted.connect(func(_text: String) -> void: _search())
-	_add_button("Buscar", _search)
+	_add_button(I18n.t("guild.search"), _search)
 	_results = VBoxContainer.new()
 	_results.add_theme_constant_override("separation", 12)
 	_content.add_child(_results)
@@ -215,18 +219,18 @@ static func _wrap(label: Label) -> Label:
 
 
 func _render_create() -> void:
-	set_title("Criar guilda")
-	_add_label("Nome da guilda (3 a 20)")
-	_name_field = _make_field("Ex.: Ordem da Luz", 20)
-	_add_label("Tag (3 letras ou números)")
-	_tag_field = _make_field("Ex.: ODL", 3)
-	_add_label("Descrição breve (até %d)" % GuildState.DESCRIPTION_MAX)
-	_description_field = _make_field("Ex.: Caçamos zumbis toda noite", GuildState.DESCRIPTION_MAX)
+	set_title(I18n.t("guild.create"))
+	_add_label(I18n.t("guild.name_label"))
+	_name_field = _make_field(I18n.t("guild.name_example"), 20)
+	_add_label(I18n.t("guild.tag_label"))
+	_tag_field = _make_field(I18n.t("guild.tag_example"), 3)
+	_add_label(I18n.t("guild.description_label", {"max": GuildState.DESCRIPTION_MAX}))
+	_description_field = _make_field(I18n.t("guild.description_example"), GuildState.DESCRIPTION_MAX)
 	# Erro de preenchimento aparece aqui, na hora, sem esperar o servidor.
 	var error: Label = _add_label("", Color(1, 0.55, 0.5))
 	error.visible = false
 	var create: Button = PixelMenuPanel.set_icon(
-		_add_button("Criar guilda · %s moedas" % InventoryView.format_gold(Protocol.GUILD_CREATE_COST), Callable()), "icon_coin", 40)
+		_add_button(I18n.t("guild.create_for", {"n": InventoryView.format_gold(Protocol.GUILD_CREATE_COST)}), Callable()), "icon_coin", 40)
 	# Custa moedas: dois toques rápidos não podem virar dois pedidos.
 	UiFx.guard(create, 1.0)
 	create.pressed.connect(func() -> void:
@@ -241,29 +245,29 @@ func _render_guild() -> void:
 	if _guild == null:
 		return
 	set_title(_guild.title())
-	_add_label(_guild.description if not _guild.description.is_empty() else "Sem descrição.", KEY_COLOR)
-	_add_label("%d de %d membros" % [_guild.members.size(), GuildState.MAX_MEMBERS], KEY_COLOR)
+	I18n.player_text(_add_label(_guild.description if not _guild.description.is_empty() else I18n.t("guild.no_description"), KEY_COLOR))
+	_add_label(I18n.t("guild.member_count", {"n": _guild.members.size(), "max": GuildState.MAX_MEMBERS}), KEY_COLOR)
 	if _can_manage():
-		var requests: Button = PixelMenuPanel.set_icon(_add_button("Solicitações (%d)" % _guild.requests.size(), func() -> void:
+		var requests: Button = PixelMenuPanel.set_icon(_add_button(I18n.t("guild.requests_n", {"n": _guild.requests.size()}), func() -> void:
 			_screen = Screen.REQUESTS
 			_render()), "icon_list", 40)
 		# Tem pedido esperando: botão em dourado (chama a atenção de quem pode aceitar).
 		if not _guild.requests.is_empty():
 			requests.add_theme_color_override("font_color", VALUE_COLOR)
 	if _guild.role_of(_own_id) == GuildState.ROLE_LEADER:
-		_add_button("Editar descrição", func() -> void:
+		_add_button(I18n.t("guild.edit_description"), func() -> void:
 			_screen = Screen.EDIT
 			_render())
 	var online: int = 0
 	for member: GuildState.Member in _guild.members:
 		if member.online:
 			online += 1
-	_content.add_child(PixelMenuPanel.make_section("Membros · %d online" % online))
+	_content.add_child(PixelMenuPanel.make_section(I18n.t("guild.members_online", {"n": online})))
 	for member: GuildState.Member in _guild.members:
 		var level: String = "" if member.level < 0 else "[%s] " % LevelText.short(member.level)
-		var role: String = GuildState.ROLE_LABELS.get(member.role, member.role)
+		var role: String = GuildState.role_label(member.role)
 		var me: bool = member.id == _own_id
-		var text: String = "%s · %s%s · %s" % [role, level, member.name, "você" if me else ("online" if member.online else "offline")]
+		var text: String = "%s · %s%s · %s" % [role, level, member.name, I18n.t("guild.you") if me else (I18n.t("guild.online") if member.online else I18n.t("guild.offline"))]
 		var button: Button = _add_button(text, member_chosen.emit.bind(member.id, "%s%s" % [level, member.name]), true)
 		PixelMenuPanel.set_presence(button, member.online or me)
 		button.add_theme_constant_override("h_separation", 16)
@@ -271,23 +275,23 @@ func _render_guild() -> void:
 			button.add_theme_color_override("font_color", OFFLINE_COLOR)
 		button.disabled = me
 	_content.add_child(PixelMenuPanel.make_divider())
-	var leave: Button = PixelMenuPanel.set_icon(_add_button(LEAVE_TEXT, Callable()), "icon_exit", 40)
+	var leave: Button = PixelMenuPanel.set_icon(_add_button(I18n.t(LEAVE_TEXT), Callable()), "icon_exit", 40)
 	leave.add_theme_color_override("font_color", Color(1, 0.6, 0.55))
 	UiFx.guard(leave)
 	leave.pressed.connect(func() -> void:
 		if not _leave_armed:
 			_leave_armed = true
-			leave.text = LEAVE_CONFIRM_TEXT
+			leave.text = I18n.t(LEAVE_CONFIRM_TEXT)
 			return
 		_leave_armed = false
-		leave.text = LEAVE_TEXT
+		leave.text = I18n.t(LEAVE_TEXT)
 		leave_pressed.emit())
 
 
 func _render_requests() -> void:
-	set_title("Solicitações")
+	set_title(I18n.t("guild.requests"))
 	if _guild == null or _guild.requests.is_empty():
-		_content.add_child(PixelMenuPanel.make_empty_state("Nenhum pedido esperando.", "icon_list"))
+		_content.add_child(PixelMenuPanel.make_empty_state(I18n.t("guild.no_requests"), "icon_list"))
 		return
 	var now: float = Time.get_unix_time_from_system()
 	for request: GuildState.Request in _guild.requests:
@@ -296,7 +300,7 @@ func _render_requests() -> void:
 		row.add_theme_constant_override("separation", 12)
 		_content.add_child(row)
 		for accept: bool in [true, false]:
-			var button: Button = PixelMenuPanel.make_button("Aceitar" if accept else "Recusar")
+			var button: Button = PixelMenuPanel.make_button(I18n.t("common.accept") if accept else I18n.t("common.decline"))
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.mouse_filter = Control.MOUSE_FILTER_PASS
 			button.add_theme_color_override("font_color", Color(0.6, 1, 0.6) if accept else Color(1, 0.65, 0.6))
@@ -309,11 +313,11 @@ func _render_requests() -> void:
 
 
 func _render_edit() -> void:
-	set_title("Editar descrição")
-	_add_label("Descrição breve (até %d)" % GuildState.DESCRIPTION_MAX)
-	_description_field = _make_field("Ex.: Caçamos zumbis toda noite", GuildState.DESCRIPTION_MAX)
+	set_title(I18n.t("guild.edit_description"))
+	_add_label(I18n.t("guild.description_label", {"max": GuildState.DESCRIPTION_MAX}))
+	_description_field = _make_field(I18n.t("guild.description_example"), GuildState.DESCRIPTION_MAX)
 	_description_field.text = _guild.description if _guild != null else ""
-	_add_button("Salvar", func() -> void:
+	_add_button(I18n.t("common.save"), func() -> void:
 		description_saved.emit(_description_field.text)
 		_screen = Screen.GUILD
 		_render())
@@ -333,18 +337,17 @@ func _can_manage() -> bool:
 
 ## "17/11/2026" de um instante em ms desde 1970.
 static func _date_text(ms: float) -> String:
-	var date: Dictionary = Time.get_date_dict_from_unix_time(int(ms / 1000.0))
-	return "%02d/%02d/%d" % [int(date["day"]), int(date["month"]), int(date["year"])]
+	return I18nFormat.date(ms)
 
 
 ## "há 5 min" / "há 3 h" / "há 2 d".
 static func _ago(seconds: float) -> String:
 	var minutes: int = maxi(0, int(seconds / 60.0))
 	if minutes < 60:
-		return "há %d min" % maxi(1, minutes)
+		return I18n.t("time.ago_minutes", {"n": maxi(1, minutes)})
 	if minutes < 60 * 24:
-		return "há %d h" % (minutes / 60)
-	return "há %d d" % (minutes / (60 * 24))
+		return I18n.t("time.ago_hours", {"n": minutes / 60})
+	return I18n.t("time.ago_days", {"n": minutes / (60 * 24)})
 
 
 func _clear() -> void:
@@ -400,21 +403,21 @@ func _add_loader(layout: SkeletonLoader.Layout, rows: int, parent: Container, on
 static func validate_create(guild_name: String, tag: String) -> String:
 	var clean_name: String = guild_name.strip_edges()
 	if clean_name.length() < 3 or clean_name.length() > 20:
-		return "O nome precisa ter de 3 a 20 letras."
+		return I18n.t("guild.name_length")
 	if _name_pattern == null:
 		_name_pattern = RegEx.create_from_string("^[\\p{L}\\p{N} ]+$")
 	if _name_pattern.search(clean_name) == null:
-		return "O nome só aceita letras, números e espaços."
+		return I18n.t("guild.name_chars")
 	var clean_tag: String = tag.strip_edges()
 	if clean_tag.length() != 3:
-		return "A tag precisa ter exatamente 3 letras ou números."
+		return I18n.t("guild.tag_length")
 	for i: int in range(clean_tag.length()):
 		var code: int = clean_tag.unicode_at(i)
 		var is_digit: bool = code >= 48 and code <= 57
 		var is_upper: bool = code >= 65 and code <= 90
 		var is_lower: bool = code >= 97 and code <= 122
 		if not (is_digit or is_upper or is_lower):
-			return "A tag só aceita letras (sem acento) e números."
+			return I18n.t("guild.tag_chars")
 	return ""
 
 

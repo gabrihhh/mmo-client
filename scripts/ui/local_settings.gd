@@ -14,6 +14,9 @@ const _KEY_VOLUME: String = "volume"
 const _SECTION_WINDOW: String = "window"
 const _KEY_WINDOW_MODE: String = "mode"
 const _SECTION_KEYS: String = "keys"
+## Idioma escolhido em Configuração → Jogo → Idioma ([CLI-16]); sem = o do aparelho.
+const _SECTION_I18N: String = "i18n"
+const _KEY_LANGUAGE: String = "language"
 
 ## Forças de tremor oferecidas na Configuração (0 = desligado, 0,5 = fraco, 1 = normal).
 const SHAKE_LEVELS: Array[float] = [1.0, 0.5, 0.0]
@@ -132,4 +135,17 @@ static func set_bound_key(action: StringName, key: Key) -> void:
 static func clear_bound_keys() -> void:
 	if _loaded().has_section(_SECTION_KEYS):
 		_loaded().erase_section(_SECTION_KEYS)
+	_save()
+
+
+## Idioma escolhido neste aparelho (`pt`, `en`), ou "" se nunca escolheu (vale o do aparelho, [I18n]).
+## ATENÇÃO: o [LiveUpdater] lê a mesma seção/chave direto do arquivo (não pode usar esta classe).
+static func language() -> String:
+	var value: Variant = _loaded().get_value(_SECTION_I18N, _KEY_LANGUAGE, "")
+	return value if value is String else ""
+
+
+## Grava o idioma escolhido.
+static func set_language(language_code: String) -> void:
+	_loaded().set_value(_SECTION_I18N, _KEY_LANGUAGE, language_code)
 	_save()

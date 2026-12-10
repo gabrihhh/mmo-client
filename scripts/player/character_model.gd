@@ -21,6 +21,10 @@ const ANIMATIONS_PATH: String = "res://assets/placeholders/character_animations.
 
 var _animator: CharacterAnimator = null
 var _equipment: EquipmentView = null
+## Aura e rastro da Loja premium ([JOGO-37], [CosmeticEffects]).
+var _cosmetics: CosmeticEffects = null
+## Estado pedido por [method bind_look] antes de o modelo entrar na árvore (ligado no [method _ready]).
+var _pending_look: PlayerState = null
 ## Brilho de lançamento na mão (um só por personagem, reaproveitado).
 var _glow: MeshInstance3D = null
 var _glow_material: StandardMaterial3D = null
@@ -59,6 +63,12 @@ func _ready() -> void:
 	_equipment.body_id = body_id
 	_equipment.setup(skeleton)
 	_equipment.animator = _animator
+	_cosmetics = CosmeticEffects.new()
+	_cosmetics.name = "Cosmetics"
+	add_child(_cosmetics)
+	if _pending_look != null:
+		bind_look(_pending_look)
+		_pending_look = null
 	# Cor por vértice, fosco ([VoxelMaterial]); as peças vestidas recebem o mesmo ([EquipmentView]).
 	VoxelMaterial.apply(skeleton)
 	_setup_screen_sleep()
@@ -115,9 +125,15 @@ func is_awake() -> bool:
 	return _awake
 
 
-## Passa a mostrar o que [param state] veste ([member PlayerState.look]).
+## Passa a mostrar o que [param state] veste ([member PlayerState.look]) e o visual cosmético dele (skins, aura e
+## rastro, [member PlayerState.cosmetics]).
 func bind_look(state: PlayerState) -> void:
+	if _equipment == null:
+		# Ainda fora da árvore (prévia montada antes de aparecer): liga quando ficar pronto.
+		_pending_look = state
+		return
 	_equipment.bind(state)
+	_cosmetics.bind(state)
 
 
 ## Velocidade de movimento como fração da normal (0 = parado, 1 = correndo).

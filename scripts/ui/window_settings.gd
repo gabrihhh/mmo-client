@@ -19,10 +19,10 @@ const SCREEN_FRACTION: float = 0.9
 static func title(mode: Mode) -> String:
 	match mode:
 		Mode.WINDOWED:
-			return "Janela"
+			return I18n.t("settings.windowed")
 		Mode.BORDERLESS:
-			return "Sem borda"
-	return "Tela cheia"
+			return I18n.t("settings.borderless")
+	return I18n.t("settings.fullscreen")
 
 
 ## Modo atual (o escolhido ou o padrão, tela cheia).

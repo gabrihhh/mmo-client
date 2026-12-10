@@ -24,7 +24,7 @@ signal split_requested(item: InventoryState.Item, amount: int)
 signal consumable_card_requested(item: InventoryState.Item, card: int)
 
 ## Rótulo do tipo de empilhável na ficha ([JOGO-34]).
-const KIND_LABELS: Dictionary[String, String] = {"material": "Material", "potion": "Poção"}
+const KIND_LABELS: Dictionary[String, String] = {"material": "detail.kind_material", "potion": "detail.kind_potion"}
 
 ## Cor da etiqueta de cada tipo de número.
 const STAT_COLORS: Dictionary[AbilityView.StatKind, Color] = {
@@ -37,9 +37,9 @@ const STAT_COLORS: Dictionary[AbilityView.StatKind, Color] = {
 }
 ## Perfil do conjunto na ficha ([JOGO-09]): chave → rótulo.
 ## ATENÇÃO: chaves de SetProfile em mmo-server/src/items/catalog.ts.
-const PROFILE_LABELS: Dictionary[String, String] = {"damage": "Dano", "health": "Vida", "healing": "Cura", "cooldown": "Recarga"}
+const PROFILE_LABELS: Dictionary[String, String] = {"damage": "attr.damage", "health": "attr.health", "healing": "attr.healing", "cooldown": "attr.cooldown"}
 ## Nível → texto ("zero" aparece como traço).
-const TIER_LABELS: Dictionary[String, String] = {"zero": "—", "low": "baixo", "medium": "médio", "high": "alto"}
+const TIER_LABELS: Dictionary[String, String] = {"zero": "detail.tier_zero", "low": "detail.tier_low", "medium": "detail.tier_medium", "high": "detail.tier_high"}
 ## Nível → cor da etiqueta (mais forte = mais quente).
 const TIER_COLORS: Dictionary[String, Color] = {
 	"zero": Color(0.3, 0.3, 0.3),
@@ -51,6 +51,8 @@ const TIER_COLORS: Dictionary[String, Color] = {
 const ABILITY_ICON_PX: float = 84.0
 
 var _item: InventoryState.Item = null
+## O vestido no mesmo slot (aviso "troca com"), para refazer a ficha na troca de idioma.
+var _replaces: InventoryState.Item = null
 var _equipped: bool = false
 var _content: VBoxContainer = null
 ## Linha de baixo (botões ou a pergunta de destruir), trocada sem refazer a ficha.
@@ -59,6 +61,9 @@ var _footer: VBoxContainer = null
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	I18n.changed().connect(func() -> void:
+		if _item != null:
+			show_item(_item, _equipped, _replaces))
 
 
 ## Mostra o item [param item]. [param equipped] true = está vestido (botão "Tirar"); [param replaces] = o que
@@ -66,6 +71,7 @@ func _ready() -> void:
 func show_item(item: InventoryState.Item, equipped: bool, replaces: InventoryState.Item = null) -> void:
 	_item = item
 	_equipped = equipped
+	_replaces = replaces
 	if _content != null:
 		_content.queue_free()
 	_content = VBoxContainer.new()
@@ -84,12 +90,12 @@ func show_item(item: InventoryState.Item, equipped: bool, replaces: InventorySta
 	scroll.add_child(list)
 	_content.add_child(scroll)
 	if item.basic_attack != null:
-		list.add_child(_ability_block(item.basic_attack, "Ataque simples"))
+		list.add_child(_ability_block(item.basic_attack, I18n.t("detail.basic_attack")))
 	for i: int in range(item.abilities.size()):
-		list.add_child(_ability_block(item.abilities[i], "Carta %d" % (i + 1) if item.slot == "hand" else "Carta"))
+		list.add_child(_ability_block(item.abilities[i], I18n.t("detail.card_n", {"n": i + 1}) if item.slot == "hand" else I18n.t("detail.card")))
 
 	if not equipped and replaces != null:
-		_content.add_child(_label("Vestir troca com: %s" % replaces.name, 20, Color(1, 0.9, 0.7, 0.8)))
+		_content.add_child(_label(I18n.t("detail.replaces", {"item": replaces.name}), 20, Color(1, 0.9, 0.7, 0.8)))
 	_footer = VBoxContainer.new()
 	_footer.add_theme_constant_override("separation", 12)
 	_content.add_child(_footer)
@@ -103,7 +109,7 @@ func _show_buttons() -> void:
 		var cards: HBoxContainer = HBoxContainer.new()
 		cards.add_theme_constant_override("separation", 16)
 		for card: int in range(2):
-			var to_card: Button = _button("Consumível %d" % (card + 1))
+			var to_card: Button = _button(I18n.t("keys.consumable_%d" % (card + 1)))
 			to_card.pressed.connect(func() -> void: consumable_card_requested.emit(_item, card))
 			cards.add_child(to_card)
 		_footer.add_child(cards)
@@ -113,16 +119,16 @@ func _show_buttons() -> void:
 	if _item.is_stackable():
 		# Pilha: "Dividir" ao meio (só com 2+ unidades); não se veste.
 		if _item.count > 1:
-			action = _button("Dividir")
+			action = _button(I18n.t("detail.split"))
 			action.pressed.connect(func() -> void: split_requested.emit(_item, _item.count / 2))
 	else:
-		action = _button("Tirar" if _equipped else "Vestir")
+		action = _button(I18n.t("detail.unequip") if _equipped else I18n.t("detail.equip"))
 		action.pressed.connect(func() -> void: action_pressed.emit(_item, _equipped))
-	var destroy: Button = _button("Destruir")
+	var destroy: Button = _button(I18n.t("detail.destroy"))
 	destroy.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
 	destroy.add_theme_color_override("font_hover_color", Color(1, 0.55, 0.5))
 	destroy.pressed.connect(_ask_destroy)
-	var back: Button = _button("Voltar")
+	var back: Button = _button(I18n.t("common.back"))
 	back.pressed.connect(back_pressed.emit)
 	if action != null:
 		buttons.add_child(action)
@@ -134,22 +140,22 @@ func _show_buttons() -> void:
 ## Troca os botões pela pergunta "Você deseja destruir X?" com Sim / Não ([JOGO-24]).
 func _ask_destroy() -> void:
 	_clear_footer()
-	var question: Label = _label("Você deseja destruir %s?" % _item.display_name(), 26, Color(1, 0.75, 0.7))
+	var question: Label = _label(I18n.t("detail.destroy_confirm", {"item": _item.display_name()}), 26, Color(1, 0.75, 0.7))
 	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer.add_child(question)
 	if _item.level > 0:
-		var warning: Label = _label("O nível +%d e os atributos serão perdidos." % _item.level, 20, Color(1, 1, 1, 0.7))
+		var warning: Label = _label(I18n.t("detail.destroy_warning", {"level": _item.level}), 20, Color(1, 1, 1, 0.7))
 		warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_footer.add_child(warning)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
-	var yes: Button = _button("Sim")
+	var yes: Button = _button(I18n.t("common.yes"))
 	yes.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
 	# Aparece onde estava o "Destruir": o 2º toque de um toque duplo não pode destruir o item para sempre.
 	UiFx.hold_off(yes)
 	UiFx.guard(yes)
 	yes.pressed.connect(func() -> void: destroy_confirmed.emit(_item))
-	var no: Button = _button("Não")
+	var no: Button = _button(I18n.t("common.no"))
 	no.pressed.connect(_show_buttons)
 	buttons.add_child(yes)
 	buttons.add_child(no)
@@ -179,9 +185,9 @@ func _header(item: InventoryState.Item) -> Control:
 	if not ItemRarity.is_common(item.rarity):
 		texts.add_child(_label(ItemRarity.title(item.rarity), 24, ItemRarity.color(item.rarity)))
 	if item.is_stackable():
-		texts.add_child(_label("%s · %d de %d" % [KIND_LABELS.get(item.kind, "Item"), item.count, item.max_stack], 22, Color(0.85, 0.95, 0.75)))
+		texts.add_child(_label(I18n.t("detail.stack", {"kind": I18n.t(KIND_LABELS.get(item.kind, "common.item")), "n": item.count, "max": item.max_stack}), 22, Color(0.85, 0.95, 0.75)))
 	else:
-		texts.add_child(_label("%s · %s" % [item.set_name, AbilityView.SLOT_LABELS.get(item.slot, item.slot)], 22, ItemIcons.set_color(item.set_name).lightened(0.25)))
+		texts.add_child(_label("%s · %s" % [I18n.set_name(item.set_name), AbilityView.slot_name(item.slot)], 22, ItemIcons.set_color(item.set_name).lightened(0.25)))
 	texts.add_child(_label(item.description, 19, Color(1, 1, 1, 0.75)))
 	# Perfil do conjunto (baixo/médio/alto) e vida extra da peça ([JOGO-09]).
 	var chips: HFlowContainer = HFlowContainer.new()
@@ -190,9 +196,9 @@ func _header(item: InventoryState.Item) -> Control:
 	for key: String in PROFILE_LABELS:
 		if item.profile.has(key):
 			var tier: String = item.profile[key]
-			chips.add_child(_chip("%s: %s" % [PROFILE_LABELS[key], TIER_LABELS.get(tier, tier)], TIER_COLORS.get(tier, STAT_COLORS[AbilityView.StatKind.OTHER])))
+			chips.add_child(_chip("%s: %s" % [I18n.t(PROFILE_LABELS[key]), I18n.t(TIER_LABELS.get(tier, "detail.tier_zero"))], TIER_COLORS.get(tier, STAT_COLORS[AbilityView.StatKind.OTHER])))
 	if item.bonus_hp > 0.0:
-		chips.add_child(_chip("+%s de vida" % AbilityView.number(item.bonus_hp), STAT_COLORS[AbilityView.StatKind.HEAL]))
+		chips.add_child(_chip(I18n.t("detail.bonus_hp", {"n": AbilityView.number(item.bonus_hp)}), STAT_COLORS[AbilityView.StatKind.HEAL]))
 	# Atributos de melhoria do ferreiro ([JOGO-16]): "Dano 5 · +5% de dano".
 	for id: String in ItemAttributes.IDS:
 		if item.attrs.has(id):

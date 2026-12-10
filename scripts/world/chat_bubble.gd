@@ -95,6 +95,8 @@ func _ready() -> void:
 	_panel.add_theme_stylebox_override("panel", style)
 
 	_label = Label.new()
+	# Texto de jogador: nunca traduzido ([I18n.player_text]).
+	I18n.player_text(_label)
 	_label.text = _text
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

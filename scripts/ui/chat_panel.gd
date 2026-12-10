@@ -22,7 +22,7 @@ signal close_pressed
 
 ## Canais na ordem das abas ("all" = Tudo). ATENÇÃO: canais = CHAT_CHANNELS em mmo-server/src/social/chat.ts.
 const TABS: Array[String] = ["all", "zone", "group", "guild", "private", "global"]
-const TAB_TITLES: Dictionary[String, String] = {"all": "Tudo", "zone": "Geral", "group": "Grupo", "guild": "Guilda", "private": "Privado", "global": "Global"}
+const TAB_TITLES: Dictionary[String, String] = {"all": "chat.tab.all", "zone": "chat.tab.zone", "group": "chat.tab.group", "guild": "chat.tab.guild", "private": "chat.tab.private", "global": "chat.tab.global"}
 ## Ícone pixel art de cada aba (`assets/ui/pixel/`, de `tools/ui/make_pixel_ui.gd`).
 const TAB_ICONS: Dictionary[String, String] = {"all": "icon_chat", "zone": "icon_zone", "group": "icon_group", "guild": "icon_guild", "private": "icon_private", "global": "icon_global"}
 ## Cor de cada canal (Geral branco, Grupo verde, Guilda azul, Privado rosa, Global dourado).
@@ -63,6 +63,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	I18n.changed().connect(func() -> void: _set_tab(_tab))
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	add_child(column)
@@ -76,7 +77,8 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("v_separation", 6)
 	top.add_child(tabs)
 	for tab: String in TABS:
-		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(TAB_TITLES[tab]), TAB_ICONS[tab], 32)
+		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t(TAB_TITLES[tab])), TAB_ICONS[tab], 32)
+		I18n.bind(button, TAB_TITLES[tab])
 		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		# No HFlowContainer: largura do texto + folga (antes sobrava só o ícone com o texto escondido).
@@ -97,7 +99,7 @@ func _ready() -> void:
 
 	_to_field = LineEdit.new()
 	_to_field.theme_type_variation = &"PixelLineEdit"
-	_to_field.placeholder_text = "Para: nome do jogador"
+	_to_field.placeholder_text = "chat.to_placeholder"
 	_to_field.max_length = 16
 	_to_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(_to_field)
@@ -107,18 +109,21 @@ func _ready() -> void:
 	column.add_child(input)
 	_text_field = LineEdit.new()
 	_text_field.theme_type_variation = &"PixelLineEdit"
-	_text_field.placeholder_text = "Mensagem…"
+	_text_field.placeholder_text = "chat.message_placeholder"
 	_text_field.max_length = MAX_LENGTH
 	_text_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_text_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text_field.text_submitted.connect(func(_text: String) -> void: _send())
 	input.add_child(_text_field)
-	var send: Button = PixelMenuPanel.make_button("Enviar")
+	var send: Button = PixelMenuPanel.make_button(I18n.t("tickets.send"))
+	I18n.bind(send, "tickets.send")
 	send.custom_minimum_size = Vector2(160.0, PixelMenuPanel.TOUCH_MIN_PX)
 	send.pressed.connect(_send)
 	input.add_child(send)
 
 	_log = RichTextLabel.new()
+	# Texto de jogadores: nunca traduzido ([I18n.player_text]).
+	I18n.player_text(_log)
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -152,23 +157,23 @@ func show_refused(channel: String, reason: String, seconds: int) -> void:
 static func refused_text(_channel: String, reason: String, seconds: int) -> String:
 	match reason:
 		"spam":
-			return "Muitas mensagens. Aguarde %d s." % seconds
+			return I18n.t("chat.spam", {"n": seconds})
 		"repeat":
-			return "Mensagem repetida. Aguarde %d s ou escreva outra." % seconds
+			return I18n.t("chat.repeat", {"n": seconds})
 		"cooldown":
-			return "Global: uma mensagem a cada 10 min. Faltam %d min %02d s." % [seconds / 60, seconds % 60]
+			return I18n.t("chat.global_cooldown", {"m": seconds / 60, "s": "%02d" % (seconds % 60)})
 		"not_in_group":
-			return "Você não está num grupo."
+			return I18n.t("chat.not_in_group")
 		"not_in_guild":
-			return "Você não está numa guilda."
+			return I18n.t("guild.not_in_guild")
 		"player_not_found":
-			return "Jogador não encontrado (está online?)."
-	return "Mensagem vazia ou longa demais (até %d letras)." % MAX_LENGTH
+			return I18n.t("chat.player_not_found")
+	return I18n.t("chat.invalid", {"max": MAX_LENGTH})
 
 
 ## Linha de uma mensagem curta, sem o nome do canal (o resumo em cima do joystick com o painel fechado).
 static func short_line(message: ChatMessage) -> String:
-	var who: String = ("para %s" % message.to) if message.channel == "private" and message.from_id == Network.instance.player_id else message.from
+	var who: String = I18n.t("chat.to", {"name": message.to}) if message.channel == "private" and message.from_id == Network.instance.player_id else message.from
 	return "%s: %s" % [who, message.text]
 
 
@@ -190,7 +195,7 @@ func _set_tab(tab: String) -> void:
 	for key: String in _tab_buttons.keys():
 		PixelMenuPanel.mark_tab(_tab_buttons[key], key == tab)
 	_to_field.visible = tab == "private"
-	_text_field.placeholder_text = "Mensagem no %s…" % TAB_TITLES["zone" if tab == "all" else tab]
+	_text_field.placeholder_text = I18n.t("chat.message_in", {"channel": I18n.t(TAB_TITLES["zone" if tab == "all" else tab])})
 	_render_log()
 
 
@@ -211,7 +216,7 @@ func _send() -> void:
 	var channel: String = "zone" if _tab == "all" else _tab
 	var to: String = _to_field.text.strip_edges() if channel == "private" else ""
 	if channel == "private" and to.is_empty():
-		_notice.text = "Escreva para quem é a mensagem."
+		_notice.text = I18n.t("chat.need_to")
 		return
 	_notice.text = ""
 	send_requested.emit(channel, text, to)
@@ -224,11 +229,11 @@ func _line(message: ChatMessage) -> String:
 	var mine: bool = message.from_id == Network.instance.player_id
 	var who: String = ""
 	if message.channel == "private" and mine:
-		who = "para [url=%s]%s[/url]" % [_escape(message.to), _escape(message.to)]
+		who = I18n.t("chat.to", {"name": "[url=%s]%s[/url]" % [_escape(message.to), _escape(message.to)]})
 	else:
 		var tag: String = ("[lb]%s[rb]" % _escape(message.guild_tag)) if not message.guild_tag.is_empty() else ""
 		who = "%s[lb]%s[rb] [url=%s]%s[/url]" % [tag, LevelText.short(message.level), _escape(message.from), _escape(message.from)]
-	return "[color=#%s][lb]%s[rb] %s: %s[/color]" % [color.to_html(false), TAB_TITLES.get(message.channel, ""), who, _escape(message.text)]
+	return "[color=#%s][lb]%s[rb] %s: %s[/color]" % [color.to_html(false), I18n.t(TAB_TITLES.get(message.channel, "chat.tab.zone")), who, _escape(message.text)]
 
 
 func _on_name_clicked(meta: Variant) -> void:

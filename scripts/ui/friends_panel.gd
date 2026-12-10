@@ -18,7 +18,14 @@ var _count_label: Label = null
 var _list: VBoxContainer = null
 
 
+## Última lista mostrada (para refazer na troca de idioma).
+var _last_list: FriendList = null
+
+
 func _init() -> void:
+	I18n.changed().connect(func() -> void:
+		if _last_list != null:
+			show_friends(_last_list))
 	super(HEIGHT_PX)
 	set_title("Amigos")
 	_count_label = PixelMenuPanel.make_label("", PixelMenuPanel.MUTED_COLOR)
@@ -26,7 +33,8 @@ func _init() -> void:
 	_count_label.visible = false
 	body.add_child(_count_label)
 	_empty_label = PixelMenuPanel.make_empty_state(
-		"Você ainda não tem amigos.\nPeça amizade em Jogadores Próximos.", "icon_players")
+		I18n.t("friends.empty"), "icon_players")
+	I18n.bind(_empty_label.get_child(_empty_label.get_child_count() - 1), "friends.empty")
 	body.add_child(_empty_label)
 	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	# Começa vazia: só o aviso de lista vazia aparece (centralizado).
@@ -40,12 +48,13 @@ func _init() -> void:
 
 ## Mostra [param list] (na ordem do servidor).
 func show_friends(list: FriendList) -> void:
+	_last_list = list
 	for child: Node in _list.get_children():
 		child.queue_free()
 	var online: int = 0
 	for friend: FriendList.Friend in list.friends:
 		var button: Button = PixelMenuPanel.make_button(
-			"%s · %s" % [friend.name, "online" if friend.online else "offline"], true)
+			"%s · %s" % [friend.name, I18n.t("guild.online") if friend.online else I18n.t("guild.offline")], true)
 		# Quadradinho verde/cinza na frente: dá para ver quem está online sem ler.
 		PixelMenuPanel.set_presence(button, friend.online)
 		button.add_theme_constant_override("h_separation", 16)
@@ -60,4 +69,4 @@ func show_friends(list: FriendList) -> void:
 	_empty_label.visible = list.friends.is_empty()
 	(_list.get_parent() as Control).visible = not _empty_label.visible
 	_count_label.visible = not list.friends.is_empty()
-	_count_label.text = "%d online de %d" % [online, list.friends.size()]
+	_count_label.text = I18n.t("friends.online_count", {"n": online, "max": list.friends.size()})

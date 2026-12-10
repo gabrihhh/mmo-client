@@ -71,7 +71,7 @@ anchor_right = 1.0
 offset_top = 70.0
 offset_bottom = 130.0
 grow_horizontal = 2
-text = "Escolha seu personagem"
+text = "select.title"
 label_settings = SubResource("Title_settings")
 horizontal_alignment = 1
 
@@ -89,7 +89,7 @@ theme_override_colors/font_color = Color(1, 1, 1, 0.9)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.5)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 24
-text = "Toque no personagem para escolher"
+text = "select.hint"
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -112,14 +112,14 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 34
-text = "Mulher"
+text = "select.female"
 
 [node name="MaleButton" type="Button" parent="UI/Root/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 34
-text = "Homem"
+text = "select.male"
 
 [node name="StatusLabel" type="Label" parent="UI/Root"]
 unique_name_in_owner = true
@@ -159,7 +159,7 @@ theme_override_constants/separation = 24
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
-text = "Jogar com ...?"
+text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -168,11 +168,11 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
-text = "Confirmar"
+text = "common.confirm"
 
 [node name="CancelButton" type="Button" parent="UI/Root/ConfirmPanel/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 theme_override_font_sizes/font_size = 34
-text = "Voltar"
+text = "common.back"

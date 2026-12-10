@@ -70,7 +70,7 @@ func _ready() -> void:
 ## Mostra o que [param inventory] tem vestido nos quadros.
 func show_inventory(inventory: InventoryState) -> void:
 	for slot: String in _slots:
-		_slots[slot].show_item(inventory.item_in(slot), AbilityView.SLOT_LABELS[slot])
+		_slots[slot].show_item(inventory.item_in(slot), AbilityView.slot_name(slot))
 
 
 ## Boneco 3D de [param state] (o jogador local: corpo e o que veste). Troca o modelo se o corpo mudou.
@@ -232,7 +232,7 @@ func _draw() -> void:
 	var font: Font = get_theme_default_font()
 	for slot: String in _slots:
 		var view: ItemSlot = _slots[slot]
-		var text: String = AbilityView.SLOT_LABELS[slot]
+		var text: String = AbilityView.slot_name(slot)
 		var at: Vector2 = Vector2(view.position.x, view.position.y + SLOT_SIZE + SLOT_CAPTION_FONT + 1.0)
 		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, SLOT_CAPTION_FONT, Color(1, 0.92, 0.8, 0.7))
 

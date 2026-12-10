@@ -20,7 +20,7 @@ const GOLD_COLOR: Color = Color(1.0, 0.84, 0.3)
 const WARN_COLOR: Color = Color(1.0, 0.55, 0.45)
 const OK_COLOR: Color = Color(0.5, 1.0, 0.5)
 ## Papéis na tela.
-const _ROLE_TEXT: Dictionary[String, String] = {"dps": "DPS", "healer": "Healer"}
+const _ROLE_TEXT: Dictionary[String, String] = {"dps": "colosseum.role_dps", "healer": "colosseum.role_healer"}
 
 var _info: ColosseumData.Info = null
 var _mode: String = "1x1"
@@ -37,7 +37,7 @@ var _loader: SkeletonLoader = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Coliseu")
+	set_title_key("hud.colosseum")
 	# Conteúdo numa lista rolável: com os botões no tamanho mínimo de toque (88 px, [CLI-08]) não cabia na tela 9:16.
 	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
 	body.add_child(scroll)
@@ -60,7 +60,9 @@ func _init() -> void:
 		modes.add_child(button)
 		_mode_buttons[mode] = button
 	content.add_child(modes)
-	content.add_child(PixelMenuPanel.make_label("Build (toque para trocar o conjunto):", DIM_COLOR))
+	var build_hint: Label = PixelMenuPanel.make_label("", DIM_COLOR)
+	I18n.bind(build_hint, "colosseum.build_hint")
+	content.add_child(build_hint)
 	for slot: String in ColosseumData.SLOTS:
 		var button: Button = PixelMenuPanel.make_button("", true)
 		button.pressed.connect(_next_set.bind(slot))
@@ -69,7 +71,7 @@ func _init() -> void:
 	_role = PixelMenuPanel.make_label("", GOLD_COLOR)
 	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_role)
-	_queue_button = PixelMenuPanel.make_button("Entrar na fila")
+	_queue_button = PixelMenuPanel.make_button(I18n.t("colosseum.join"))
 	# Entrar/sair da fila vai ao servidor: toque duplo entraria e sairia na hora.
 	UiFx.guard(_queue_button)
 	_queue_button.pressed.connect(_on_queue_pressed)
@@ -77,7 +79,10 @@ func _init() -> void:
 	_message = PixelMenuPanel.make_label("", OK_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_message)
-	content.add_child(PixelMenuPanel.make_label("Entre na fila nas pedras da praça. Na arena todos ficam no nível 20 com os itens +0 da build; nada dos seus itens é usado nem perdido.", DIM_COLOR))
+	var rules: Label = PixelMenuPanel.make_label("", DIM_COLOR)
+	I18n.bind(rules, "colosseum.rules")
+	content.add_child(rules)
+	I18n.changed().connect(_refresh)
 	_refresh()
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -127,7 +132,7 @@ func _on_queue_pressed() -> void:
 		leave_requested.emit()
 		return
 	if _mode == "1x1" and _role_id() == "healer":
-		show_message("O 1x1 não aceita Curandeiro na mão.")
+		show_message(I18n.t("colosseum.no_healer_1x1"))
 		return
 	var build: Dictionary[String, String] = _build.duplicate()
 	queue_requested.emit(_mode, build)
@@ -139,26 +144,26 @@ func _refresh() -> void:
 		var waiting: int = 0 if _info == null else _info.waiting.get(mode, 0)
 		var rating: int = 0 if _info == null else _info.rating.get(mode, 0)
 		PixelMenuPanel.mark_tab(_mode_buttons[mode], mode == _mode)
-		_mode_buttons[mode].tooltip_text = "Ranking %d · %d na fila" % [rating, waiting]
+		_mode_buttons[mode].tooltip_text = I18n.t("colosseum.mode_tooltip", {"rating": rating, "n": waiting})
 		_mode_buttons[mode].disabled = queued and mode != _mode
 	for slot: String in _slot_buttons:
-		_slot_buttons[slot].text = "%s: %s" % [ColosseumData.SLOT_NAMES[slot], _build[slot]]
+		_slot_buttons[slot].text = "%s: %s" % [ColosseumData.slot_name(slot), I18n.set_name(_build[slot])]
 		_slot_buttons[slot].disabled = queued
 	var role: String = _role_id()
-	_role.text = "Papel: %s" % _ROLE_TEXT[role]
+	_role.text = I18n.t("colosseum.role", {"role": I18n.t(_ROLE_TEXT.get(role, "colosseum.role_dps"))})
 	if _mode == "1x1" and role == "healer":
-		_role.text += " (o 1x1 não aceita healer)"
-	_queue_button.text = "Sair da fila" if queued else "Entrar na fila"
+		_role.text += " " + I18n.t("colosseum.no_healer_tag")
+	_queue_button.text = I18n.t("colosseum.leave_queue") if queued else I18n.t("colosseum.join")
 	_loader.visible = _info == null
 	_status.visible = _info != null
 	if _info == null:
 		_loader.restart()
 		return
 	var lines: Array[String] = []
-	lines.append("Ranking %s: %d  ·  Pontos de Coliseu: %d" % [_mode, _info.rating.get(_mode, 0), _info.points])
-	lines.append("Na fila do %s: %d  ·  Partidas premiadas hoje: %d/%d" % [_mode, _info.waiting.get(_mode, 0), _info.rewards_today, _info.rewards_limit])
+	lines.append(I18n.t("colosseum.rating_line", {"mode": _mode, "rating": _info.rating.get(_mode, 0), "points": _info.points}))
+	lines.append(I18n.t("colosseum.queue_line", {"mode": _mode, "n": _info.waiting.get(_mode, 0), "today": _info.rewards_today, "max": _info.rewards_limit}))
 	if queued:
-		lines.append("Procurando partida %s…" % _info.queued)
+		lines.append(I18n.t("colosseum.searching", {"mode": _info.queued}))
 	if _info.ban_seconds > 0:
-		lines.append("Coliseu bloqueado por mais %d min." % ceili(_info.ban_seconds / 60.0))
+		lines.append(I18n.t("colosseum.blocked", {"n": ceili(_info.ban_seconds / 60.0)}))
 	_status.text = "\n".join(lines)

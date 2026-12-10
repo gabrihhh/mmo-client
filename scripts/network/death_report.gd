@@ -36,7 +36,11 @@ func picked() -> Piece:
 ## Lê do dicionário do `death_report`.
 static func from_dict(data: Dictionary) -> DeathReport:
 	var report: DeathReport = DeathReport.new()
+	# NPC/monstro: o nome no idioma atual pelo tipo (v54, killerKind); jogador: o nome dele.
+	var killer_kind: String = Protocol.read_string(data, "killerKind")
 	report.killer = Protocol.read_string(data, "killer")
+	if not killer_kind.is_empty():
+		report.killer = I18n.npc_name(killer_kind, report.killer)
 	report.gold_lost = Protocol.read_int(data, "goldLost")
 	report.xp_lost = Protocol.read_float(data, "xpLost")
 	report.levels_lost = Protocol.read_int(data, "levelsLost")

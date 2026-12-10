@@ -60,6 +60,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	I18n.changed().connect(_refresh)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
@@ -67,7 +68,8 @@ func _ready() -> void:
 	var header: Control = Control.new()
 	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
-	var title: Label = _label("Armazém", 44, Color.WHITE)
+	var title: Label = _label(I18n.t("hud.storage"), 44, Color.WHITE)
+	I18n.bind(title, "hud.storage")
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -85,14 +87,14 @@ func _ready() -> void:
 	coin.custom_minimum_size = Vector2(36.0, 36.0)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_row.add_child(coin)
-	_gold_label = _label("0 moedas", 28, GOLD_COLOR)
+	_gold_label = _label(I18n.t("common.coins", {"n": 0}), 28, GOLD_COLOR)
 	# Sem quebra de linha e ocupando a linha: com quebra, a HBox espreme o texto e ele sai uma letra por linha.
 	_gold_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gold_row.add_child(_gold_label)
 	column.add_child(gold_row)
 
-	_storage_label = _label("Armazém", 24, Color.WHITE)
+	_storage_label = _label(I18n.t("hud.storage"), 24, Color.WHITE)
 	column.add_child(_storage_label)
 	_tab_bar = PixelTabBar.new()
 	_tab_bar.tab_selected.connect(func(id: String) -> void: _open_tab(int(id)))
@@ -100,7 +102,7 @@ func _ready() -> void:
 	_storage_grid = _grid()
 	column.add_child(_storage_grid)
 
-	_bag_label = _label("Mochila", 24, Color.WHITE)
+	_bag_label = _label(I18n.t("inventory.tab_bag"), 24, Color.WHITE)
 	column.add_child(_bag_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
@@ -114,7 +116,8 @@ func _ready() -> void:
 	_message = _label("", 24, HINT_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_message)
-	var back: Button = PixelMenuPanel.make_button("Voltar")
+	var back: Button = PixelMenuPanel.make_button(I18n.t("common.back"))
+	I18n.bind(back, "common.back")
 	back.custom_minimum_size = Vector2(0.0, 88.0)
 	back.pressed.connect(close_pressed.emit)
 	column.add_child(back)
@@ -147,7 +150,7 @@ func show_notice(text: String) -> void:
 
 
 func _refresh() -> void:
-	_gold_label.text = "%s moedas" % InventoryView.format_gold(_gold)
+	_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(_gold)})
 	var storage: Array[InventoryState.Item] = []
 	var capacity: int = TAB_SIZE
 	var tab_cost: int = 0
@@ -161,8 +164,8 @@ func _refresh() -> void:
 		bag_capacity = _inventory.bag_capacity
 	var tabs: int = ceili(float(capacity) / TAB_SIZE)
 	_tab = clampi(_tab, 0, tabs - 1)
-	_storage_label.text = "Armazém %d/%d · toque para tirar" % [storage.size(), capacity]
-	_bag_label.text = "Mochila %d/%d · toque para guardar" % [bag.size(), bag_capacity]
+	_storage_label.text = I18n.t("storage.count", {"n": storage.size(), "max": capacity})
+	_bag_label.text = I18n.t("storage.bag_count", {"n": bag.size(), "max": bag_capacity})
 
 	_tab_bar.clear_tabs()
 	if _buy_button != null:
@@ -173,7 +176,7 @@ func _refresh() -> void:
 		tab.custom_minimum_size = Vector2(PixelMenuPanel.TOUCH_MIN_PX, PixelMenuPanel.TOUCH_MIN_PX)
 		tab.size_flags_horizontal = Control.SIZE_FILL
 	_tab_bar.select(str(_tab))
-	var buy: Button = PixelMenuPanel.make_button(("Confirmar: %s moedas?" if _confirm_buy else "+ Aba · %s") % InventoryView.format_gold(tab_cost))
+	var buy: Button = PixelMenuPanel.make_button(I18n.t("storage.confirm_tab" if _confirm_buy else "storage.buy_tab", {"n": InventoryView.format_gold(tab_cost)}))
 	buy.custom_minimum_size = Vector2(0.0, 64.0)
 	buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buy.disabled = _gold < tab_cost
@@ -187,9 +190,9 @@ func _refresh() -> void:
 	_fill(_storage_grid, storage.slice(_tab * TAB_SIZE, (_tab + 1) * TAB_SIZE), TAB_SIZE, take_requested)
 	_fill(_bag_grid, bag, bag.size(), put_requested)
 	if _confirm_buy:
-		_show_message("Toque de novo para comprar mais 20 espaços.", GOLD_COLOR)
+		_show_message(I18n.t("storage.tap_again"), GOLD_COLOR)
 	elif _gold < tab_cost:
-		_show_message("Aba nova: %s moedas." % InventoryView.format_gold(tab_cost), HINT_COLOR)
+		_show_message(I18n.t("storage.tab_cost", {"n": InventoryView.format_gold(tab_cost)}), HINT_COLOR)
 	else:
 		_show_message("", HINT_COLOR)
 
@@ -222,7 +225,7 @@ func _on_buy_pressed() -> void:
 	if _confirm_buy:
 		_confirm_buy = false
 		buy_tab_requested.emit()
-		_show_message("Comprando…", HINT_COLOR)
+		_show_message(I18n.t("shop.buying"), HINT_COLOR)
 		return
 	_confirm_buy = true
 	_refresh()

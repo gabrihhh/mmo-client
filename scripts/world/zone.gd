@@ -189,6 +189,12 @@ func _ready() -> void:
 	Network.instance.premium_received.connect(_hud.show_premium)
 	Network.instance.premium_result.connect(_hud.show_premium_result)
 	Network.instance.premium_history_received.connect(_hud.show_premium_history)
+	# Remake da Loja ([JOGO-27], [JOGO-37], [JOGO-38]): preço que mudou, Guarda-roupa e trocar o nome.
+	Network.instance.premium_price_changed.connect(_hud.show_premium_price_changed)
+	_hud.wardrobe_set_requested.connect(Network.instance.send_wardrobe_set)
+	_hud.premium_rename_requested.connect(Network.instance.send_premium_rename)
+	Network.instance.account_renamed.connect(_hud.show_renamed)
+	Network.instance.rename_failed.connect(_hud.show_rename_error)
 	if Network.instance.premium != null:
 		_hud.show_premium(Network.instance.premium)
 	# Troca ([SOC-05]): pedir/responder/oferta/confirmar/cancelar vão ao servidor; pedido, estado e fim voltam para a HUD.
@@ -339,7 +345,7 @@ func _on_player_added(player_id: String, state: PlayerState) -> void:
 
 ## Troca feita ([SOC-05]).
 func _on_trade_done(partner_name: String) -> void:
-	_hud.end_trade("Troca com %s feita!" % partner_name)
+	_hud.end_trade(I18n.t("trade.done", {"name": partner_name}))
 
 
 ## Troca acabou sem acontecer ([SOC-05]).
@@ -427,7 +433,7 @@ func _on_zone_changed(_player_id: String) -> void:
 	if not is_inside_tree():
 		return
 	var cover: ZoneLoadingScreen = ZoneLoadingScreen.new()
-	cover.title = "Viajando…"
+	cover.title = I18n.t("zone.traveling")
 	add_child(cover)
 	print("[zona] trocando de cena: %s" % Network.instance.zone_scene())
 	get_tree().change_scene_to_file.call_deferred(Network.instance.zone_scene())
@@ -488,11 +494,11 @@ func _process(delta: float) -> void:
 		_loading_screen = null
 		# Mundo na tela: diz onde você está (lobby ou qual mapa, [MUN-06]) e avisa se o mapa é acima do nível ([MUN-07]:
 		# só avisa, não bloqueia).
-		var arrival: String = ZoneCatalog.path("arrival") if not Network.instance.is_arena() else ""
+		var arrival: String = ZoneCatalog.arrival_text() if not Network.instance.is_arena() else ""
 		if not arrival.is_empty():
 			var min_level: int = ZoneCatalog.integer("min_level")
 			if Network.instance.level < min_level:
-				arrival += "\nNível recomendado %d-%d" % [min_level, ZoneCatalog.integer("max_level")]
+				arrival += "\n" + I18n.t("zone.recommended", {"min": min_level, "max": ZoneCatalog.integer("max_level")})
 			_hud.show_toast(arrival)
 		return
 	if _loading_screen.is_covering():
@@ -563,7 +569,7 @@ func _on_combat_event(event: Dictionary) -> void:
 					FloatingText.spawn(self, above, "-%d" % amount, color)
 			# Parte do golpe que o escudo segurou, em azul claro.
 			if absorbed > 0:
-				FloatingText.spawn(self, above + Vector3.UP * 0.4, "-%d escudo" % absorbed, Color(0.55, 0.8, 1.0))
+				FloatingText.spawn(self, above + Vector3.UP * 0.4, I18n.t("combat.shield_absorbed", {"n": absorbed}), Color(0.55, 0.8, 1.0))
 		"heal":
 			var healed: Node3D = get_entity_node(Protocol.read_string(event, "target"))
 			var heal_amount: int = roundi(Protocol.read_float(event, "amount"))
@@ -576,13 +582,13 @@ func _on_combat_event(event: Dictionary) -> void:
 			# Golpe terminou com o alvo fora do alcance ([JOGO-05]).
 			var missed: Node3D = get_entity_node(Protocol.read_string(event, "target"))
 			if missed != null and Protocol.read_string(event, "source") == me:
-				FloatingText.spawn(self, missed.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT, "Errou", Color(0.85, 0.85, 0.85))
+				FloatingText.spawn(self, missed.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT, I18n.t("combat.miss"), Color(0.85, 0.85, 0.85))
 		"death":
 			var dead_id: String = Protocol.read_string(event, "id")
 			if Protocol.read_string(event, "killer") == me and dead_id != me:
 				_shake_camera(CombatFeedback.TRAUMA_MY_KILL)
 				var victim: RemotePlayer = get_target_node(dead_id)
-				_hud.show_toast("Você derrotou %s" % (victim.display_name if victim != null else dead_id))
+				_hud.show_toast(I18n.t("combat.defeated", {"name": victim.display_name if victim != null else dead_id}))
 		"monster_alert":
 			# Monstro notou alguém ([JOGO-32]): "!" amarelo em cima; ele ataca em 0,4 s.
 			var alerted: RemotePlayer = get_target_node(Protocol.read_string(event, "id"))
@@ -592,16 +598,16 @@ func _on_combat_event(event: Dictionary) -> void:
 			# Chefe com raiva abaixo da metade da vida ([JOGO-32]): mais rápido e com o golpe especial mais cedo.
 			var raging: RemotePlayer = get_target_node(Protocol.read_string(event, "id"))
 			if raging != null and raging.visible:
-				FloatingText.spawn(self, raging.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT * raging.body_scale() + 0.8), "Fúria!", Color(1.0, 0.25, 0.15), true)
+				FloatingText.spawn(self, raging.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT * raging.body_scale() + 0.8), I18n.t("combat.rage"), Color(1.0, 0.25, 0.15), true)
 		"level_up":
 			# Todos veem quem subiu ([JOGO-12]); quem subiu também ganha o aviso no topo.
 			var leveled_id: String = Protocol.read_string(event, "id")
 			var new_level: int = Protocol.read_int(event, "level")
 			var leveled: Node3D = get_entity_node(leveled_id)
 			if leveled != null:
-				FloatingText.spawn(self, leveled.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5), "Nível %d!" % new_level, Color(0.0, 0.9, 1.0), true)
+				FloatingText.spawn(self, leveled.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5), I18n.t("combat.level_up_float", {"n": new_level}), Color(0.0, 0.9, 1.0), true)
 			if leveled_id == me:
-				_hud.show_toast("Você subiu para o nível %d!" % new_level)
+				_hud.show_toast(I18n.t("combat.level_up", {"n": new_level}))
 
 
 ## Sensação do golpe ([JOGO-30], regras em [CombatFeedback]): clarão e recuo em quem apanhou (qualquer luta à vista);
@@ -827,6 +833,8 @@ func _on_server_error(code: String, message: String) -> void:
 		_hud.show_attributes_error(message)
 	elif code == Protocol.ERR_NOT_ENOUGH_DIAMONDS:
 		_hud.show_premium_not_enough()
+	elif code in [Protocol.ERR_ALREADY_OWNED, Protocol.ERR_PREMIUM_GUEST, Protocol.ERR_PURCHASE_PENDING]:
+		_hud.show_premium_error(message)
 	elif code.begins_with("colosseum_"):
 		_hud.show_colosseum_error(message)
 	if _local_player != null:
@@ -857,13 +865,13 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 	# XP subiu no mesmo nível (matou um monstro): "+20 XP" em ciano acima de você. Subir de nível tem o aviso próprio.
 	if _last_level == network.level and network.xp > _last_xp + 0.05 and _local_player != null:
 		FloatingText.spawn(self, _local_player.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5),
-			"+%s XP" % _format_xp(network.xp - _last_xp), Color(0.0, 0.9, 1.0))
+			I18n.t("combat.xp_gain", {"n": _format_xp(network.xp - _last_xp)}), Color(0.0, 0.9, 1.0))
 	_last_level = network.level
 	_last_xp = network.xp
 	# Moedas subiram (matou um monstro): "+10 moedas" dourado, um pouco acima do "+XP" ([JOGO-15]).
 	if _last_gold >= 0 and network.gold > _last_gold and _local_player != null:
 		FloatingText.spawn(self, _local_player.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 1.0),
-			"+%d moedas" % (network.gold - _last_gold), Color(1.0, 0.82, 0.25))
+			I18n.t("combat.gold_gain", {"n": network.gold - _last_gold}), Color(1.0, 0.82, 0.25))
 	_last_gold = network.gold
 	_hud.set_gold(network.gold)
 	_hud.set_combat(network.combat_seconds)
@@ -892,7 +900,7 @@ func _check_region(own: PlayerState) -> void:
 		return
 	var region: ZoneInfo.Region = ZoneInfo.region_at(own.x, own.z)
 	var safe: bool = PvpRules.in_safe_zone(own.x, own.z)
-	var key: String = region.name if region != null else ("praça" if safe else "")
+	var key: String = region.name if region != null else ("square" if safe else "")
 	if key == _last_region:
 		return
 	var first: bool = _last_region == "?"
@@ -900,9 +908,9 @@ func _check_region(own: PlayerState) -> void:
 	if first:
 		return
 	if region != null:
-		_hud.show_toast("Entrando em %s · PvP liberado (até %d níveis de diferença)" % [region.title(), PvpRules.MAX_LEVEL_GAP])
+		_hud.show_toast(I18n.t("zone.entering_pvp", {"zone": region.title(), "n": PvpRules.MAX_LEVEL_GAP}))
 	elif safe:
-		_hud.show_toast("Praça: área segura (sem PvP)")
+		_hud.show_toast(I18n.t("zone.safe_square"))
 
 
 ## Pontos de coleta no mundo ([JOGO-34]).
@@ -912,7 +920,7 @@ var _gather_nodes: GatherNodes = null
 ## Botão de coletar (a mão) quando há um ponto disponível perto (vivo).
 func _update_gather_button(own: PlayerState) -> void:
 	var node: GatherNode = null if own.dead or _gather_nodes == null else _gather_nodes.nearest_available(own.x, own.z)
-	_hud.set_gather_near("" if node == null else node.id, "" if node == null else GatherNodes.NAMES.get(node.item_id, ""))
+	_hud.set_gather_near("" if node == null else node.id, "" if node == null else I18n.item_name(node.item_id, GatherNodes.NAMES.get(node.item_id, "")))
 
 
 ## Evento da coleta: barrinha/aviso na HUD; terminou, o ponto some na hora.
@@ -921,7 +929,7 @@ func _on_gather_event(node_id: String, state: String, seconds: float, _respawn_i
 	for node: GatherNode in Network.instance.gather_nodes:
 		if node.id == node_id:
 			item_id = node.item_id
-	_hud.show_gather(state, seconds, GatherNodes.NAMES.get(item_id, "item"), item_id)
+	_hud.show_gather(state, seconds, I18n.item_name(item_id, GatherNodes.NAMES.get(item_id, "")), item_id)
 
 
 ## A lista dos pontos de coleta mudou (alguém coletou, ou um voltou em outro lugar): redesenha.
@@ -993,7 +1001,7 @@ static func _near_service(network: Network, own: PlayerState, service: String) -
 ## XP com no máximo 1 casa, sem ",0" ("20", "20.2").
 static func _format_xp(value: float) -> String:
 	var rounded: float = snappedf(value, 0.1)
-	return str(roundi(rounded)) if is_equal_approx(rounded, roundf(rounded)) else "%.1f" % rounded
+	return str(roundi(rounded)) if is_equal_approx(rounded, roundf(rounded)) else I18nFormat.number(rounded, 1)
 
 
 func _on_left_zone(_code: int, _reason: String) -> void:
@@ -1041,4 +1049,4 @@ func _center_camera_on_play_area() -> void:
 
 func _update_online_status() -> void:
 	var online: int = _remote_players.size() + (1 if _local_player != null else 0)
-	_hud.set_status("%s · Online: %d" % [Network.instance.username, online])
+	_hud.set_status(I18n.t("hud.status_online", {"name": Network.instance.username, "n": online}))

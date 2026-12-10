@@ -67,7 +67,10 @@ var _confirm_button: Button = null
 
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Troca")
+	set_title(I18n.t("trade.title"))
+	I18n.changed().connect(func() -> void:
+		if _state != null:
+			show_state(_state))
 	back_button.visible = false
 	close_pressed.connect(cancel_pressed.emit)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -81,14 +84,16 @@ func _init() -> void:
 	column.add_theme_constant_override("separation", 14)
 	scroll.add_child(column)
 
-	column.add_child(PixelMenuPanel.make_label("Você oferece (toque para tirar)", GOLD_COLOR))
+	var offer_title: Label = PixelMenuPanel.make_label(I18n.t("trade.you_offer"), GOLD_COLOR)
+	I18n.bind(offer_title, "trade.you_offer")
+	column.add_child(offer_title)
 	_my_grid = _make_grid()
 	column.add_child(_my_grid)
-	_add_button = PixelMenuPanel.make_button("+ Adicionar item")
+	_add_button = PixelMenuPanel.make_button(I18n.t("trade.add_item"))
 	_add_button.mouse_filter = Control.MOUSE_FILTER_PASS
 	_add_button.pressed.connect(_toggle_picker)
 	column.add_child(_add_button)
-	_picker_label = PixelMenuPanel.make_label("Sua mochila (toque para oferecer)", Color(1, 1, 1, 0.7))
+	_picker_label = PixelMenuPanel.make_label(I18n.t("trade.your_bag"), Color(1, 1, 1, 0.7))
 	_picker_label.visible = false
 	column.add_child(_picker_label)
 	_picker = _make_grid()
@@ -129,13 +134,13 @@ func _init() -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	body.add_child(buttons)
-	_confirm_button = PixelMenuPanel.make_button("Confirmar")
+	_confirm_button = PixelMenuPanel.make_button(I18n.t("common.confirm"))
 	_confirm_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Confirmar a troca vai ao servidor: toque duplo não manda duas confirmações.
 	UiFx.guard(_confirm_button)
 	_confirm_button.pressed.connect(confirm_pressed.emit)
 	buttons.add_child(_confirm_button)
-	var cancel: Button = PixelMenuPanel.make_button("Cancelar")
+	var cancel: Button = PixelMenuPanel.make_button(I18n.t("common.cancel"))
 	cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel.pressed.connect(cancel_pressed.emit)
 	buttons.add_child(cancel)
@@ -156,15 +161,15 @@ func show_state(state: TradeState) -> void:
 	_countdown_left = state.countdown
 	if opened:
 		_set_picker_visible(false)
-	set_title("Troca com %s" % state.partner_name)
-	_their_title.text = "%s oferece" % state.partner_name
+	set_title(I18n.t("trade.with", {"name": state.partner_name}))
+	_their_title.text = I18n.t("trade.they_offer", {"name": state.partner_name})
 	_fill_grid(_my_grid, state.my_items, true)
 	_fill_grid(_their_grid, state.their_items, false)
 	var names: PackedStringArray = []
 	for item: InventoryState.Item in state.their_items:
 		names.append(item.display_name())
-	_their_names.text = ", ".join(names) if not names.is_empty() else "Nenhum item."
-	_their_gold.text = "● %d moedas" % state.their_gold
+	_their_names.text = ", ".join(names) if not names.is_empty() else I18n.t("trade.no_items")
+	_their_gold.text = I18n.t("trade.gold", {"n": InventoryView.format_gold(state.their_gold)})
 	_refresh_picker()
 	_refresh_status()
 
@@ -246,7 +251,7 @@ func _refresh_picker() -> void:
 		slot.show_item(item)
 		slot.pressed.connect(_add_item.bind(item.uid))
 		_picker.add_child(slot)
-	_picker_label.text = "Sua mochila (toque para oferecer)" if not free.is_empty() else "Nada mais na mochila."
+	_picker_label.text = I18n.t("trade.your_bag") if not free.is_empty() else I18n.t("trade.bag_empty")
 
 
 func _toggle_picker() -> void:
@@ -256,7 +261,7 @@ func _toggle_picker() -> void:
 func _set_picker_visible(shown: bool) -> void:
 	_picker.visible = shown
 	_picker_label.visible = shown
-	_add_button.text = "Fechar mochila" if shown else "+ Adicionar item"
+	_add_button.text = I18n.t("trade.close_bag") if shown else I18n.t("trade.add_item")
 	_refresh_picker()
 
 
@@ -286,26 +291,26 @@ func _change_gold(step: int) -> void:
 ## Texto das moedas, a linha de situação e o botão "Confirmar".
 func _refresh_status() -> void:
 	if _gold_label != null:
-		_gold_label.text = "%d de %d" % [_gold, _gold_total]
+		_gold_label.text = I18n.t("trade.gold_of", {"n": _gold, "max": _gold_total})
 	if _state == null or _status == null:
 		return
 	var lines: PackedStringArray = []
 	var color: Color = Color(1, 1, 1)
 	if _countdown_left >= 0.0:
-		lines.append("Trocando em %d…" % maxi(1, ceili(_countdown_left)))
+		lines.append(I18n.t("trade.countdown", {"n": maxi(1, ceili(_countdown_left))}))
 		color = OK_COLOR
 	else:
 		if not _state.problem.is_empty():
 			lines.append(_state.problem)
 			color = PROBLEM_COLOR
 		if _state.their_confirmed:
-			lines.append("%s confirmou ✓" % _state.partner_name)
+			lines.append(I18n.t("trade.they_confirmed", {"name": _state.partner_name}))
 		if _state.my_confirmed:
-			lines.append("Você confirmou ✓ — esperando %s" % _state.partner_name)
+			lines.append(I18n.t("trade.you_confirmed", {"name": _state.partner_name}))
 		if lines.is_empty():
-			lines.append("Confira as duas ofertas e confirme.")
+			lines.append(I18n.t("trade.check_offers"))
 	_status.text = "\n".join(lines)
 	_status.add_theme_color_override("font_color", color)
 	var waiting: int = ceili(_confirm_left)
 	_confirm_button.disabled = _state.my_confirmed or waiting > 0 or not _state.problem.is_empty() or _countdown_left >= 0.0
-	_confirm_button.text = "Confirmar (%d)" % waiting if waiting > 0 else ("Confirmado ✓" if _state.my_confirmed else "Confirmar")
+	_confirm_button.text = I18n.t("trade.confirm_wait", {"n": waiting}) if waiting > 0 else (I18n.t("trade.confirmed") if _state.my_confirmed else I18n.t("common.confirm"))

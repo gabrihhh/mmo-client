@@ -45,7 +45,7 @@ const DESKTOP_COLUMN_GAP: int = 28
 ## Altura (px) da vitrine do boneco.
 const DOLL_HEIGHT_PX: float = 500.0
 ## Dica que fica na linha de aviso quando não há aviso.
-const HINT: String = "Segure um item e arraste para vestir ou organizar"
+const HINT: String = "inventory.hint"
 ## Quanto tempo (s) um aviso fica no lugar da dica.
 const NOTICE_SECONDS: float = 3.0
 ## Rolagem automática ao arrastar perto da borda da mochila: faixa (px) e velocidade (px/s).
@@ -78,6 +78,10 @@ var _ghost: TextureRect = null
 
 
 func _ready() -> void:
+	I18n.changed().connect(func() -> void:
+		_set_hint(I18n.t(HINT), false)
+		if _inventory != null:
+			show_inventory(_inventory))
 	add_theme_constant_override("separation", 12)
 	# Celular: tudo uma coisa embaixo da outra. PC: coluna do personagem (left) e coluna da mochila (right).
 	var left: BoxContainer = self
@@ -112,7 +116,7 @@ func _ready() -> void:
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_set_hint(HINT, false)
+	_set_hint(I18n.t(HINT), false)
 	right.add_child(_hint_label)
 
 	_bag_scroll = ScrollContainer.new()
@@ -169,7 +173,7 @@ func _build_status_row() -> Control:
 	_bag_label = Label.new()
 	_bag_label.add_theme_font_size_override("font_size", 24)
 	_bag_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
-	_bag_label.text = "Mochila"
+	_bag_label.text = I18n.t("inventory.tab_bag")
 	row.add_child(_bag_label)
 	return panel
 
@@ -184,7 +188,7 @@ func _build_consumable_row() -> Control:
 		var column: VBoxContainer = VBoxContainer.new()
 		column.add_theme_constant_override("separation", 4)
 		var title: Label = Label.new()
-		title.text = "Consumível %d" % (i + 1)
+		I18n.bind(title, "keys.consumable_%d" % (i + 1))
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		title.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
@@ -192,7 +196,7 @@ func _build_consumable_row() -> Control:
 		var view: ItemSlot = ItemSlot.new()
 		view.custom_minimum_size = Vector2(CONSUMABLE_SLOT_PX, CONSUMABLE_SLOT_PX)
 		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		view.show_item(null, "Poção")
+		view.show_item(null, I18n.t("hud.potion"))
 		view.pressed.connect(_on_consumable_pressed.bind(i))
 		view.drag_started.connect(_on_drag_started.bind(-1, "", i))
 		view.drag_moved.connect(_on_drag_moved)
@@ -236,7 +240,7 @@ func _on_consumable_pressed(card: int) -> void:
 	if stack != null:
 		item_pressed.emit(stack, false)
 	else:
-		show_notice("Arraste uma poção da mochila para o Consumível %d" % (card + 1))
+		show_notice(I18n.t("inventory.drag_potion", {"n": card + 1}))
 
 
 ## Mostra [param inventory]: quadros vestidos, boneco 3D (do jogador local) e a grade da mochila (vagas livres vazias
@@ -251,9 +255,9 @@ func show_inventory(inventory: InventoryState) -> void:
 	_bag_slots.clear()
 	for i: int in range(_consumable_slots.size()):
 		var potion: InventoryState.Item = _consumable_item(i)
-		_consumable_slots[i].show_item(potion, "Poção")
+		_consumable_slots[i].show_item(potion, I18n.t("hud.potion"))
 		_consumable_slots[i].draggable = potion != null
-	_bag_label.text = "Mochila %d/%d" % [inventory.bag.size(), inventory.bag_capacity]
+	_bag_label.text = I18n.t("inventory.bag_count", {"n": inventory.bag.size(), "max": inventory.bag_capacity})
 	for i: int in range(maxi(inventory.bag_capacity, inventory.bag.size())):
 		var view: ItemSlot = ItemSlot.new()
 		view.custom_minimum_size = Vector2(BAG_SLOT_PX, BAG_SLOT_PX)
@@ -315,7 +319,7 @@ func _process(delta: float) -> void:
 	if _notice_left > 0.0:
 		_notice_left -= delta
 		if _notice_left <= 0.0:
-			_set_hint(HINT, false)
+			_set_hint(I18n.t(HINT), false)
 	if _drag_item == null or _drag_point == Vector2.INF:
 		return
 	# Rolagem automática perto das bordas da mochila.
@@ -413,22 +417,22 @@ func _target_at(point: Vector2) -> Dictionary:
 
 ## "ok" = pode soltar ali; "" = soltar ali não faz nada (sem aviso); outro texto = não pode (o aviso).
 func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, target: Dictionary) -> String:
-	var slot_name: String = String(AbilityView.SLOT_LABELS.get(item.slot, item.slot)).to_lower()
+	var slot_name: String = AbilityView.slot_name(item.slot).to_lower()
 	# Consumível ([JOGO-34]): só poção da mochila entra; tirar de um consumível = soltar na mochila ou no outro.
 	if _drag_from_consumable >= 0:
 		return "ok" if target.has("bag") or target.has("consumable") else ""
 	if target.has("consumable"):
 		if from_bag < 0:
 			return ""
-		return "ok" if item.kind == "potion" else "Só poção vai no consumível"
+		return "ok" if item.kind == "potion" else I18n.t("inventory.only_potion")
 	if item.is_stackable() and (target.has("slot") or target.has("doll")):
-		return "%s não se veste" % item.name
+		return I18n.t("inventory.not_wearable", {"item": item.name})
 	if target.has("slot"):
 		var slot: String = target["slot"]
 		if from_bag < 0:
 			return ""
 		if slot != item.slot:
-			return "%s vai no quadro de %s" % [item.name, slot_name]
+			return I18n.t("inventory.wrong_slot", {"item": item.name, "slot": slot_name})
 		return "ok"
 	if target.has("doll"):
 		return "ok" if from_bag >= 0 else ""
@@ -439,7 +443,7 @@ func _verdict(item: InventoryState.Item, from_bag: int, from_slot: String, targe
 	if index < _inventory.bag.size() and _inventory.bag[index].slot == from_slot:
 		return "ok"
 	if _inventory.bag.size() >= _inventory.bag_capacity:
-		return "Mochila cheia"
+		return I18n.t("hud.bag_full")
 	return "ok"
 
 

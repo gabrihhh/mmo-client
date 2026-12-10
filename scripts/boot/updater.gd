@@ -18,7 +18,7 @@ extends Control
 ## atualização e usa esses arquivos (a não ser com `-- --update`). No APK eles não existem.
 
 ## Versão deste instalador. O manifesto pode exigir uma mínima (minLauncherVersion).
-const LAUNCHER_VERSION: int = 2
+const LAUNCHER_VERSION: int = 3
 ## Rota do manifesto no servidor (mmo-server/src/http/updates.ts); %s = plataforma (ver [method _platform]).
 const MANIFEST_PATH: String = "/updates/%s/manifest.json"
 ## Primeira cena do jogo, dentro do pacote. ATENÇÃO: igual a GameBoot.SCENE (scripts/boot/game_boot.gd).
@@ -53,6 +53,56 @@ var _http: HTTPRequest = null
 var _downloading: bool = false
 ## Manifesto em processamento (já validado).
 var _manifest: Dictionary = {}
+
+## Textos desta tela por idioma ([CLI-16]). Tabela própria: este script vai no APK e não pode usar classes do jogo.
+## ATENÇÃO: mesmos textos em scripts/boot/live_updater.gd.
+const _TEXTS: Dictionary[String, Dictionary] = {
+	"pt": {
+		"checking": "Procurando atualizações...",
+		"no_connection": "Sem conexão com o servidor. Verifique a internet.\n(erro %d/%d)",
+		"bad_response": "Resposta inválida do servidor de atualização.",
+		"new_installer": "Há um instalador novo. Baixe e instale o APK mais recente para continuar.",
+		"searching_lan": "Procurando o servidor nesta rede...",
+		"no_connection_lan": "Sem conexão com o servidor. Verifique a internet.\n(rede local: %s)",
+		"not_found": "Servidor não encontrado: nem pela internet (Tailscale) nem nesta rede Wi-Fi.",
+		"downloading": "Baixando atualização (versão %d)...",
+		"download_error": "Não foi possível baixar a atualização (%s).",
+		"download_failed": "O download da atualização falhou. Tente de novo.",
+		"corrupted": "A atualização chegou corrompida. Tente de novo.",
+		"loading": "Carregando...",
+		"open_failed": "Não foi possível abrir a atualização. Tente de novo.",
+		"retry": "Tentar de novo",
+	},
+	"en": {
+		"checking": "Checking for updates...",
+		"no_connection": "No connection to the server. Check your internet.\n(error %d/%d)",
+		"bad_response": "Invalid response from the update server.",
+		"new_installer": "There is a new installer. Download and install the latest APK to continue.",
+		"searching_lan": "Looking for the server on this network...",
+		"no_connection_lan": "No connection to the server. Check your internet.\n(local network: %s)",
+		"not_found": "Server not found: neither over the internet (Tailscale) nor on this Wi-Fi network.",
+		"downloading": "Downloading update (version %d)...",
+		"download_error": "Could not download the update (%s).",
+		"download_failed": "The update download failed. Try again.",
+		"corrupted": "The update arrived corrupted. Try again.",
+		"loading": "Loading...",
+		"open_failed": "Could not open the update. Try again.",
+		"retry": "Try again",
+	},
+}
+## Onde o idioma escolhido fica guardado. ATENÇÃO: igual a LocalSettings (scripts/ui/local_settings.gd).
+const _SETTINGS_PATH: String = "user://settings.cfg"
+
+
+## Texto [param key] no idioma escolhido no jogo (ou o do aparelho: português se `pt*`, senão inglês).
+static func _t(key: String) -> String:
+	var config: ConfigFile = ConfigFile.new()
+	var language: String = ""
+	if config.load(_SETTINGS_PATH) == OK:
+		language = str(config.get_value("i18n", "language", ""))
+	if not _TEXTS.has(language):
+		language = "pt" if OS.get_locale_language() == "pt" else "en"
+	return str(_TEXTS[language].get(key, key))
 ## Endereço HTTP do servidor em uso (do gravado ou do achado na rede local).
 var _base_url: String = ""
 ## true enquanto testa o endereço gravado (falhou → procura na rede local).
@@ -64,6 +114,7 @@ var _resend_left: float = 0.0
 
 
 func _ready() -> void:
+	_retry_button.text = _t("retry")
 	_retry_button.pressed.connect(_start)
 	_http = HTTPRequest.new()
 	add_child(_http)
@@ -88,7 +139,7 @@ func _process(delta: float) -> void:
 func _start() -> void:
 	_retry_button.visible = false
 	_progress_bar.visible = false
-	_set_status("Procurando atualizações...")
+	_set_status(_t("checking"))
 	_base_url = _configured_http_base()
 	_probing_configured = true
 	_request_manifest(PROBE_TIMEOUT_S)
@@ -113,15 +164,15 @@ func _on_manifest_received(result: int, code: int, _headers: PackedStringArray, 
 			_probing_configured = false
 			_start_discovery()
 			return
-		_fail("Sem conexão com o servidor. Verifique a internet.\n(erro %d/%d)" % [result, code])
+		_fail(_t("no_connection") % [result, code])
 		return
 	var manifest: Dictionary = _parse_manifest(body.get_string_from_utf8())
 	if manifest.is_empty():
-		_fail("Resposta inválida do servidor de atualização.")
+		_fail(_t("bad_response"))
 		return
 	var min_launcher: int = manifest["minLauncherVersion"]
 	if min_launcher > LAUNCHER_VERSION:
-		_set_status("Há um instalador novo. Baixe e instale o APK mais recente para continuar.")
+		_set_status(_t("new_installer"))
 		return
 	_manifest = manifest
 
@@ -136,7 +187,7 @@ func _on_manifest_received(result: int, code: int, _headers: PackedStringArray, 
 
 ## Pergunta na rede local (broadcast UDP) se há um servidor do jogo ([INFRA-10]).
 func _start_discovery() -> void:
-	_set_status("Procurando o servidor nesta rede...")
+	_set_status(_t("searching_lan"))
 	_udp = PacketPeerUDP.new()
 	_udp.set_broadcast_enabled(true)
 	var error: Error = _udp.bind(0)
@@ -144,7 +195,7 @@ func _start_discovery() -> void:
 		error = _udp.set_dest_address("255.255.255.255", DISCOVERY_PORT)
 	if error != OK:
 		_stop_discovery()
-		_fail("Sem conexão com o servidor. Verifique a internet.\n(rede local: %s)" % error_string(error))
+		_fail(_t("no_connection_lan") % error_string(error))
 		return
 	_discovery_left = DISCOVERY_SECONDS
 	_resend_left = 0.0
@@ -165,13 +216,13 @@ func _poll_discovery(delta: float) -> void:
 			print("Updater: servidor achado na rede local em %s:%d" % [host, port])
 			ProjectSettings.set_setting(DISCOVERED_URL_SETTING, "ws://%s:%d" % [host, port])
 			_base_url = "http://%s:%d" % [host, port]
-			_set_status("Procurando atualizações...")
+			_set_status(_t("checking"))
 			_request_manifest(MANIFEST_TIMEOUT_S)
 			return
 	_discovery_left -= delta
 	if _discovery_left <= 0.0:
 		_stop_discovery()
-		_fail("Servidor não encontrado: nem pela internet (Tailscale) nem nesta rede Wi-Fi.")
+		_fail(_t("not_found"))
 
 
 func _stop_discovery() -> void:
@@ -198,7 +249,7 @@ func _download_pack() -> void:
 	var version: int = _manifest["version"]
 	var url: String = _manifest["url"]
 	DirAccess.make_dir_recursive_absolute(UPDATE_DIR)
-	_set_status("Baixando atualização (versão %d)..." % version)
+	_set_status(_t("downloading") % version)
 	_progress_bar.value = 0.0
 	_progress_bar.visible = true
 	_http.timeout = 0.0
@@ -209,7 +260,7 @@ func _download_pack() -> void:
 	var error: Error = _http.request(full_url)
 	if error != OK:
 		_downloading = false
-		_fail("Não foi possível baixar a atualização (%s)." % error_string(error))
+		_fail(_t("download_error") % error_string(error))
 
 
 func _on_pack_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
@@ -219,12 +270,12 @@ func _on_pack_downloaded(result: int, code: int, _headers: PackedStringArray, _b
 	var part: String = _part_path(version)
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		DirAccess.remove_absolute(part)
-		_fail("O download da atualização falhou. Tente de novo.")
+		_fail(_t("download_failed"))
 		return
 	var expected_sha: String = _manifest["sha256"]
 	if FileAccess.get_sha256(part) != expected_sha:
 		DirAccess.remove_absolute(part)
-		_fail("A atualização chegou corrompida. Tente de novo.")
+		_fail(_t("corrupted"))
 		return
 
 	# Só agora troca: até aqui o pacote antigo continua intacto.
@@ -238,10 +289,10 @@ func _on_pack_downloaded(result: int, code: int, _headers: PackedStringArray, _b
 
 func _load_and_open(path: String) -> void:
 	_progress_bar.visible = false
-	_set_status("Carregando...")
+	_set_status(_t("loading"))
 	if not ProjectSettings.load_resource_pack(path):
 		DirAccess.remove_absolute(path)
-		_fail("Não foi possível abrir a atualização. Tente de novo.")
+		_fail(_t("open_failed"))
 		return
 	_open_game()
 

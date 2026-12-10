@@ -8,10 +8,6 @@ extends RefCounted
 
 ## Ids, da mais comum para a mais rara.
 const IDS: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
-## Nome de cada uma na tela.
-const NAMES: Dictionary[String, String] = {
-	"common": "Comum", "uncommon": "Incomum", "rare": "Raro", "epic": "Épico", "legendary": "Lendário",
-}
 ## Cor de cada uma (verde, azul, roxo, laranja: o padrão dos RPGs, fácil de reconhecer).
 const COLORS: Dictionary[String, Color] = {
 	"common": Color(0.92, 0.9, 0.86),
@@ -34,7 +30,7 @@ static func color(rarity: String) -> Color:
 
 ## Nome da raridade [param rarity] ("Raro").
 static func title(rarity: String) -> String:
-	return NAMES[normalize(rarity)]
+	return I18n.t("rarity.%s" % normalize(rarity))
 
 
 ## true se é comum (sem destaque).

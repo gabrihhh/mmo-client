@@ -15,8 +15,8 @@ signal leave_pressed
 const HEIGHT_PX: float = 980.0
 
 ## Texto do botão de sair e o do segundo toque (confirmação).
-const LEAVE_TEXT: String = "Sair do grupo"
-const LEAVE_CONFIRM_TEXT: String = "Toque de novo para sair"
+const LEAVE_TEXT: String = "group.leave"
+const LEAVE_CONFIRM_TEXT: String = "group.leave_confirm"
 
 var _list: VBoxContainer = null
 var _count_label: Label = null
@@ -25,9 +25,17 @@ var _leave: Button = null
 var _leave_armed: bool = false
 
 
+## Último grupo mostrado (para refazer a lista na troca de idioma).
+var _last_group: GroupState = null
+var _last_own_id: String = ""
+
+
 func _init() -> void:
 	super(HEIGHT_PX)
-	set_title("Grupo")
+	set_title_key("hud.group")
+	I18n.changed().connect(func() -> void:
+		_leave.text = I18n.t(LEAVE_TEXT)
+		show_group(_last_group, _last_own_id))
 	_count_label = PixelMenuPanel.make_label("", Color(1, 1, 1, 0.7))
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_count_label)
@@ -35,7 +43,7 @@ func _init() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 12)
 	body.add_child(_list)
-	_leave = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(LEAVE_TEXT), "icon_exit", 40)
+	_leave = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t(LEAVE_TEXT)), "icon_exit", 40)
 	# Ação que não se desfaz sozinha (precisa de convite novo): texto avermelhado, trava contra toque duplo e
 	# confirmação com um segundo toque (antes saía no primeiro, fácil de tocar sem querer).
 	_leave.add_theme_color_override("font_color", Color(1, 0.6, 0.55))
@@ -49,7 +57,7 @@ func _init() -> void:
 func _on_leave() -> void:
 	if not _leave_armed:
 		_leave_armed = true
-		_leave.text = LEAVE_CONFIRM_TEXT
+		_leave.text = I18n.t(LEAVE_CONFIRM_TEXT)
 		return
 	_disarm()
 	leave_pressed.emit()
@@ -58,23 +66,25 @@ func _on_leave() -> void:
 ## Volta o "Sair do grupo" ao normal (fechou/abriu o painel ou já saiu).
 func _disarm() -> void:
 	_leave_armed = false
-	_leave.text = LEAVE_TEXT
+	_leave.text = I18n.t(LEAVE_TEXT)
 
 
 ## Mostra [param group] ([param own_id] = meu id, para marcar "(você)" e não abrir opções sobre mim).
 func show_group(group: GroupState, own_id: String) -> void:
+	_last_group = group
+	_last_own_id = own_id
 	for child: Node in _list.get_children():
 		child.queue_free()
 	if group == null:
-		_count_label.text = "Você não está em um grupo."
+		_count_label.text = I18n.t("chat.not_in_group")
 		return
-	_count_label.text = "%d de %d jogadores" % [group.members.size(), GroupState.MAX_MEMBERS]
+	_count_label.text = I18n.t("group.count", {"n": group.members.size(), "max": GroupState.MAX_MEMBERS})
 	for member: GroupState.Member in group.members:
 		var marks: PackedStringArray = PackedStringArray()
 		if member.id == group.leader_id:
-			marks.append("líder")
+			marks.append(I18n.t("group.leader_mark"))
 		if member.id == own_id:
-			marks.append("você")
+			marks.append(I18n.t("guild.you"))
 		var label: String = member.title() if marks.is_empty() else "%s (%s)" % [member.title(), ", ".join(marks)]
 		var button: Button = PixelMenuPanel.make_button(label, true)
 		if member.id == group.leader_id:

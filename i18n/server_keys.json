@@ -1,0 +1,1346 @@
+{
+ "messages": {
+  "srv.accounts_unavailable": {
+   "params": [],
+   "pt": "falha ao acessar as contas"
+  },
+  "srv.already_authenticated": {
+   "params": [],
+   "pt": "já autenticado"
+  },
+  "srv.auth.email_taken": {
+   "params": [],
+   "pt": "Esse e-mail já está cadastrado."
+  },
+  "srv.auth.invalid_credentials": {
+   "params": [],
+   "pt": "Usuário/e-mail ou senha incorretos."
+  },
+  "srv.auth.invalid_email": {
+   "params": [],
+   "pt": "E-mail inválido."
+  },
+  "srv.auth.invalid_password": {
+   "params": [],
+   "pt": "A senha deve ter de 8 a 72 caracteres."
+  },
+  "srv.auth.invalid_reset_code": {
+   "params": [],
+   "pt": "Código inválido ou vencido. Confira o e-mail ou peça um novo."
+  },
+  "srv.auth.invalid_session": {
+   "params": [],
+   "pt": "Sua sessão expirou. Entre novamente."
+  },
+  "srv.auth.invalid_username": {
+   "params": [],
+   "pt": "Username deve ter de 3 a 16 caracteres: letras, números ou _."
+  },
+  "srv.auth.username_forbidden": {
+   "params": [],
+   "pt": "Esse nome não é permitido. Escolha outro."
+  },
+  "srv.auth.username_taken": {
+   "params": [],
+   "pt": "Esse username já está em uso."
+  },
+  "srv.auth_in_progress": {
+   "params": [],
+   "pt": "autenticação em andamento"
+  },
+  "srv.bad_message": {
+   "params": [],
+   "pt": "mensagem inválida"
+  },
+  "srv.bag_full": {
+   "params": [],
+   "pt": "Mochila cheia."
+  },
+  "srv.body.already_chosen": {
+   "params": [],
+   "pt": "O personagem já foi escolhido."
+  },
+  "srv.body.not_chosen": {
+   "params": [],
+   "pt": "Escolha seu personagem antes de entrar."
+  },
+  "srv.cast.already_casting": {
+   "params": [],
+   "pt": "Já está lançando uma habilidade."
+  },
+  "srv.cast.attack_busy": {
+   "params": [],
+   "pt": "O golpe anterior ainda não acabou."
+  },
+  "srv.cast.cant_act": {
+   "params": [],
+   "pt": "Você não pode agir agora."
+  },
+  "srv.cast.cooldown": {
+   "params": [
+    "ability",
+    "seconds"
+   ],
+   "pt": "{ability} recarrega em {seconds} s."
+  },
+  "srv.cast.finish_ability": {
+   "params": [],
+   "pt": "Termine a habilidade antes de atacar."
+  },
+  "srv.cast.no_mana": {
+   "params": [],
+   "pt": "Mana insuficiente."
+  },
+  "srv.cast.not_equipped": {
+   "params": [],
+   "pt": "Essa habilidade não está vestida."
+  },
+  "srv.cast.out_of_range": {
+   "params": [],
+   "pt": "Fora de alcance."
+  },
+  "srv.cast.pick_ally": {
+   "params": [],
+   "pt": "Escolha um aliado."
+  },
+  "srv.cast.pick_target": {
+   "params": [],
+   "pt": "Escolha um alvo."
+  },
+  "srv.cast.unavailable": {
+   "params": [
+    "ability"
+   ],
+   "pt": "{ability}: disponível em breve."
+  },
+  "srv.cast.wait_round": {
+   "params": [],
+   "pt": "Espere o round começar."
+  },
+  "srv.chest.bag_full": {
+   "params": [],
+   "pt": "Mochila cheia: libere espaço e pegue de novo."
+  },
+  "srv.chest.closed": {
+   "params": [],
+   "pt": "O baú está fechado: derrote o acampamento."
+  },
+  "srv.chest.loot_gone": {
+   "params": [],
+   "pt": "Isso não está mais no baú."
+  },
+  "srv.chest.not_found": {
+   "params": [],
+   "pt": "Esse baú não existe."
+  },
+  "srv.chest.too_far": {
+   "params": [],
+   "pt": "Chegue perto do baú."
+  },
+  "srv.colosseum.already_queued": {
+   "params": [],
+   "pt": "Você já está numa fila ou partida."
+  },
+  "srv.colosseum.banned": {
+   "params": [
+    "minutes"
+   ],
+   "pt": "Coliseu bloqueado por mais {minutes} min."
+  },
+  "srv.colosseum.guest": {
+   "params": [],
+   "pt": "Crie uma conta para jogar o Coliseu."
+  },
+  "srv.colosseum.healer_not_allowed": {
+   "params": [],
+   "pt": "O 1x1 não aceita Curandeiro na mão."
+  },
+  "srv.colosseum.invalid_attribute": {
+   "params": [],
+   "pt": "Esse atributo não é do conjunto dessa peça."
+  },
+  "srv.colosseum.left_square": {
+   "params": [],
+   "pt": "Você saiu da praça e saiu da fila do Coliseu."
+  },
+  "srv.colosseum.no_choices": {
+   "params": [],
+   "pt": "Você já usou as 20 escolhas."
+  },
+  "srv.colosseum.not_in_match": {
+   "params": [],
+   "pt": "Você não está numa partida."
+  },
+  "srv.colosseum.not_in_prep": {
+   "params": [],
+   "pt": "As escolhas são só na preparação."
+  },
+  "srv.colosseum.not_in_square": {
+   "params": [],
+   "pt": "Entre na fila do Coliseu nas pedras da praça."
+  },
+  "srv.colosseum.not_pending": {
+   "params": [],
+   "pt": "Nenhuma partida esperando resposta."
+  },
+  "srv.craft.not_enough_materials": {
+   "params": [],
+   "pt": "Faltam materiais."
+  },
+  "srv.craft.recipe_not_found": {
+   "params": [],
+   "pt": "Receita desconhecida."
+  },
+  "srv.craft.too_far": {
+   "params": [],
+   "pt": "Chegue perto da estação."
+  },
+  "srv.craft.wrong_station": {
+   "params": [],
+   "pt": "Essa receita é feita em outra estação."
+  },
+  "srv.exit.full": {
+   "params": [],
+   "pt": "Esse mapa está lotado. Tente de novo daqui a pouco."
+  },
+  "srv.exit.soon": {
+   "params": [
+    "map"
+   ],
+   "pt": "Em breve: {map}."
+  },
+  "srv.exit.soon_levels": {
+   "params": [
+    "map",
+    "min",
+    "max"
+   ],
+   "pt": "Em breve: {map} (nv {min}-{max})."
+  },
+  "srv.exit.wait": {
+   "params": [
+    "n"
+   ],
+   "pt": "Você atacou há pouco: espere {n} s para passar."
+  },
+  "srv.friend.accepted": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} aceitou o pedido de amizade."
+  },
+  "srv.friend.added": {
+   "params": [
+    "name"
+   ],
+   "pt": "Agora você e {name} são amigos."
+  },
+  "srv.friend.already": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já é seu amigo."
+  },
+  "srv.friend.list_full": {
+   "params": [
+    "max"
+   ],
+   "pt": "Sua lista de amigos está cheia (máximo {max})."
+  },
+  "srv.friend.list_full_other": {
+   "params": [
+    "max"
+   ],
+   "pt": "A lista de amigos está cheia (máximo {max})."
+  },
+  "srv.friend.no_answer": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} não respondeu ao pedido de amizade."
+  },
+  "srv.friend.not_friends": {
+   "params": [],
+   "pt": "Esse jogador não é seu amigo."
+  },
+  "srv.friend.pending": {
+   "params": [
+    "name"
+   ],
+   "pt": "Você já pediu a amizade de {name}. Aguarde a resposta."
+  },
+  "srv.friend.rejected": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} recusou o pedido de amizade."
+  },
+  "srv.friend.removed": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} foi removido dos seus amigos."
+  },
+  "srv.friend.request_expired": {
+   "params": [],
+   "pt": "O pedido de amizade expirou."
+  },
+  "srv.friend.requester_gone": {
+   "params": [],
+   "pt": "Quem pediu não está mais online."
+  },
+  "srv.friend.self": {
+   "params": [],
+   "pt": "Você não pode pedir amizade a si mesmo."
+  },
+  "srv.fuse.material_equipped": {
+   "params": [],
+   "pt": "Tire o item antes de fundir."
+  },
+  "srv.fuse.not_same_item": {
+   "params": [],
+   "pt": "Só dá para fundir itens iguais."
+  },
+  "srv.gather.empty": {
+   "params": [],
+   "pt": "Não há nada para coletar aqui."
+  },
+  "srv.gather.too_far": {
+   "params": [],
+   "pt": "Chegue mais perto para coletar."
+  },
+  "srv.group.accepted": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} aceitou o convite."
+  },
+  "srv.group.already_in_group": {
+   "params": [],
+   "pt": "Você já está em um grupo."
+  },
+  "srv.group.already_member": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já está no seu grupo."
+  },
+  "srv.group.full": {
+   "params": [],
+   "pt": "O grupo está cheio."
+  },
+  "srv.group.full_max": {
+   "params": [
+    "max"
+   ],
+   "pt": "O grupo está cheio (máximo {max})."
+  },
+  "srv.group.in_group": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já está em um grupo."
+  },
+  "srv.group.invite_expired": {
+   "params": [],
+   "pt": "O convite expirou."
+  },
+  "srv.group.invite_invalid": {
+   "params": [],
+   "pt": "O convite não vale mais."
+  },
+  "srv.group.invite_self": {
+   "params": [],
+   "pt": "Você não pode convidar a si mesmo."
+  },
+  "srv.group.inviter_gone": {
+   "params": [],
+   "pt": "Quem convidou não está mais por perto."
+  },
+  "srv.group.joined": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} entrou no grupo."
+  },
+  "srv.group.joined_self": {
+   "params": [
+    "name"
+   ],
+   "pt": "Você entrou no grupo de {name}."
+  },
+  "srv.group.kicked": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} foi expulso do grupo."
+  },
+  "srv.group.kicked_disbanded": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} foi expulso do grupo. O grupo acabou."
+  },
+  "srv.group.kicked_self": {
+   "params": [],
+   "pt": "Você foi expulso do grupo."
+  },
+  "srv.group.leader": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} agora é o líder do grupo."
+  },
+  "srv.group.leader_invites": {
+   "params": [],
+   "pt": "Só o líder do grupo pode convidar."
+  },
+  "srv.group.leader_kicks": {
+   "params": [],
+   "pt": "Só o líder do grupo pode expulsar."
+  },
+  "srv.group.leader_self": {
+   "params": [],
+   "pt": "Você agora é o líder do grupo."
+  },
+  "srv.group.left": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} saiu do grupo."
+  },
+  "srv.group.left_disbanded": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} saiu do grupo. O grupo acabou."
+  },
+  "srv.group.no_answer": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} não respondeu ao convite."
+  },
+  "srv.group.not_in_group": {
+   "params": [],
+   "pt": "Você não está em um grupo."
+  },
+  "srv.group.rejected": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} recusou o convite."
+  },
+  "srv.group.target_not_member": {
+   "params": [],
+   "pt": "Esse jogador não está no seu grupo."
+  },
+  "srv.guild.accept_permission": {
+   "params": [],
+   "pt": "Só o líder e os oficiais aceitam pedidos."
+  },
+  "srv.guild.already_in": {
+   "params": [],
+   "pt": "Você já está numa guilda."
+  },
+  "srv.guild.already_member": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já é da sua guilda."
+  },
+  "srv.guild.already_yours": {
+   "params": [],
+   "pt": "Você já está na guilda."
+  },
+  "srv.guild.cooldown_other": {
+   "params": [
+    "name",
+    "minutes"
+   ],
+   "pt": "{name} saiu de uma guilda há pouco e só pode entrar em outra em {minutes} min."
+  },
+  "srv.guild.cooldown_request": {
+   "params": [
+    "minutes"
+   ],
+   "pt": "Você saiu de uma guilda há pouco. Pode pedir para entrar em outra em {minutes} min."
+  },
+  "srv.guild.cooldown_self": {
+   "params": [
+    "minutes"
+   ],
+   "pt": "Você saiu de uma guilda há pouco. Pode entrar em outra em {minutes} min."
+  },
+  "srv.guild.create_cost": {
+   "params": [
+    "cost"
+   ],
+   "pt": "Criar uma guilda custa {cost} moedas."
+  },
+  "srv.guild.created": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "Guilda [{tag}] {guild} criada!"
+  },
+  "srv.guild.demoted": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} voltou a ser membro da guilda."
+  },
+  "srv.guild.description_permission": {
+   "params": [],
+   "pt": "Só o líder muda a descrição."
+  },
+  "srv.guild.description_updated": {
+   "params": [],
+   "pt": "Descrição da guilda atualizada."
+  },
+  "srv.guild.disbanded": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "A guilda [{tag}] {guild} acabou."
+  },
+  "srv.guild.enter_game": {
+   "params": [],
+   "pt": "Entre no jogo antes."
+  },
+  "srv.guild.full": {
+   "params": [
+    "max"
+   ],
+   "pt": "A guilda está cheia (máximo {max})."
+  },
+  "srv.guild.gone": {
+   "params": [],
+   "pt": "Essa guilda não existe mais."
+  },
+  "srv.guild.invalid_description": {
+   "params": [
+    "max"
+   ],
+   "pt": "A descrição pode ter até {max} caracteres."
+  },
+  "srv.guild.invalid_name": {
+   "params": [
+    "min",
+    "max"
+   ],
+   "pt": "O nome da guilda precisa ter de {min} a {max} letras, números ou espaços."
+  },
+  "srv.guild.invalid_tag": {
+   "params": [],
+   "pt": "A tag precisa ter exatamente 3 letras ou números."
+  },
+  "srv.guild.invite_accepted": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} aceitou o convite para a guilda."
+  },
+  "srv.guild.invite_expired": {
+   "params": [],
+   "pt": "O convite para a guilda expirou."
+  },
+  "srv.guild.invite_permission": {
+   "params": [],
+   "pt": "Só o líder e os oficiais convidam."
+  },
+  "srv.guild.joined": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} entrou na guilda."
+  },
+  "srv.guild.joined_other": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já entrou em outra guilda."
+  },
+  "srv.guild.kick_permission": {
+   "params": [],
+   "pt": "Só o líder e os oficiais expulsam."
+  },
+  "srv.guild.kick_self": {
+   "params": [],
+   "pt": "Para sair, use \"Sair da guilda\"."
+  },
+  "srv.guild.kicked": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} foi expulso da guilda."
+  },
+  "srv.guild.kicked_self": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "Você foi expulso da guilda [{tag}] {guild}."
+  },
+  "srv.guild.leader": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} agora é o líder da guilda."
+  },
+  "srv.guild.leader_role": {
+   "params": [],
+   "pt": "O líder não muda de cargo."
+  },
+  "srv.guild.leave_before_create": {
+   "params": [],
+   "pt": "Você já está numa guilda. Saia dela antes de criar outra."
+  },
+  "srv.guild.left": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} saiu da guilda."
+  },
+  "srv.guild.left_self": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "Você saiu da guilda [{tag}] {guild}."
+  },
+  "srv.guild.name_taken": {
+   "params": [
+    "guild"
+   ],
+   "pt": "Já existe uma guilda chamada {guild}."
+  },
+  "srv.guild.no_answer": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} não respondeu ao convite para a guilda."
+  },
+  "srv.guild.not_in_guild": {
+   "params": [],
+   "pt": "Você não está numa guilda."
+  },
+  "srv.guild.not_member": {
+   "params": [],
+   "pt": "Esse jogador não é da sua guilda."
+  },
+  "srv.guild.officer_kicks_members": {
+   "params": [],
+   "pt": "Oficial só expulsa membro comum."
+  },
+  "srv.guild.other_guild": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já está em uma guilda."
+  },
+  "srv.guild.promoted": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} agora é oficial da guilda."
+  },
+  "srv.guild.rejected": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} recusou o convite para a guilda."
+  },
+  "srv.guild.request": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} pediu para entrar na guilda."
+  },
+  "srv.guild.request_accepted": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "Seu pedido foi aceito: bem-vindo à guilda [{tag}] {guild}!"
+  },
+  "srv.guild.request_duplicate": {
+   "params": [],
+   "pt": "Você já pediu para entrar nessa guilda. Aguarde a resposta."
+  },
+  "srv.guild.request_gone": {
+   "params": [],
+   "pt": "Esse pedido não existe mais."
+  },
+  "srv.guild.request_rejected": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "A guilda [{tag}] {guild} recusou seu pedido."
+  },
+  "srv.guild.request_sent": {
+   "params": [
+    "tag",
+    "guild"
+   ],
+   "pt": "Pedido enviado para [{tag}] {guild}."
+  },
+  "srv.guild.requests_full": {
+   "params": [],
+   "pt": "Essa guilda tem pedidos demais esperando. Tente mais tarde."
+  },
+  "srv.guild.role_permission": {
+   "params": [],
+   "pt": "Só o líder muda os cargos."
+  },
+  "srv.guild.tag_taken": {
+   "params": [
+    "tag"
+   ],
+   "pt": "A tag [{tag}] já é de outra guilda."
+  },
+  "srv.in_colosseum": {
+   "params": [],
+   "pt": "Isso não vale dentro do Coliseu."
+  },
+  "srv.in_combat": {
+   "params": [],
+   "pt": "Você está em combate."
+  },
+  "srv.invalid_amount": {
+   "params": [],
+   "pt": "Quantidade inválida."
+  },
+  "srv.inventory.slot_empty": {
+   "params": [],
+   "pt": "Não há nada nesse slot."
+  },
+  "srv.item_not_in_bag": {
+   "params": [],
+   "pt": "Esse item não está na mochila."
+  },
+  "srv.item_not_yours": {
+   "params": [],
+   "pt": "Esse item não é seu."
+  },
+  "srv.join_first": {
+   "params": [],
+   "pt": "entre na zona antes"
+  },
+  "srv.login_first": {
+   "params": [],
+   "pt": "entre na conta antes"
+  },
+  "srv.login_first_short": {
+   "params": [],
+   "pt": "entre antes"
+  },
+  "srv.market.bag_full_return": {
+   "params": [],
+   "pt": "Mochila cheia: libere espaço para o item voltar."
+  },
+  "srv.market.fee": {
+   "params": [
+    "cost"
+   ],
+   "pt": "Você precisa de {cost} moedas para a taxa."
+  },
+  "srv.market.invalid_price": {
+   "params": [],
+   "pt": "Preço de 1 a 1.000.000.000 moedas."
+  },
+  "srv.market.item_equipped": {
+   "params": [],
+   "pt": "Tire o item antes de anunciar."
+  },
+  "srv.market.listing_gone": {
+   "params": [],
+   "pt": "Esse anúncio não está mais à venda."
+  },
+  "srv.market.listing_missing": {
+   "params": [],
+   "pt": "Esse anúncio não está mais aí."
+  },
+  "srv.market.own_listing": {
+   "params": [],
+   "pt": "Esse anúncio é seu."
+  },
+  "srv.market.too_far": {
+   "params": [],
+   "pt": "Chegue perto do Mercador."
+  },
+  "srv.market.too_many": {
+   "params": [
+    "max"
+   ],
+   "pt": "Você já tem {max} anúncios."
+  },
+  "srv.near_blacksmith": {
+   "params": [],
+   "pt": "Chegue perto do ferreiro."
+  },
+  "srv.not_enough_gold": {
+   "params": [],
+   "pt": "Moedas insuficientes."
+  },
+  "srv.player_gone": {
+   "params": [],
+   "pt": "Esse jogador não está mais por perto."
+  },
+  "srv.player_offline": {
+   "params": [],
+   "pt": "Esse jogador não está online."
+  },
+  "srv.potion.cannot_drink": {
+   "params": [],
+   "pt": "Você não pode beber agora."
+  },
+  "srv.potion.cooldown": {
+   "params": [],
+   "pt": "A poção ainda está recarregando."
+  },
+  "srv.potion.hp_full": {
+   "params": [],
+   "pt": "Sua vida já está cheia."
+  },
+  "srv.potion.mana_full": {
+   "params": [],
+   "pt": "Sua mana já está cheia."
+  },
+  "srv.potion.none": {
+   "params": [],
+   "pt": "Sem poção nessa carta."
+  },
+  "srv.premium.already_owned": {
+   "params": [],
+   "pt": "Você já tem esse produto."
+  },
+  "srv.premium.guest": {
+   "params": [],
+   "pt": "Crie uma conta para usar a Loja."
+  },
+  "srv.premium.not_enough_diamonds": {
+   "params": [],
+   "pt": "Diamantes insuficientes."
+  },
+  "srv.premium.pack_not_found": {
+   "params": [],
+   "pt": "Esse pacote não existe."
+  },
+  "srv.premium.product_not_found": {
+   "params": [],
+   "pt": "Esse produto não existe."
+  },
+  "srv.premium.purchases_unavailable": {
+   "params": [],
+   "pt": "Compra de Diamantes ainda não disponível."
+  },
+  "srv.purchase_pending": {
+   "params": [],
+   "pt": "Aguarde a compra anterior terminar."
+  },
+  "srv.ranking_unavailable": {
+   "params": [],
+   "pt": "Ranking indisponível agora. Tente de novo."
+  },
+  "srv.rename.blocked": {
+   "params": [],
+   "pt": "Não dá para trocar de nome agora (em troca ou no Coliseu)."
+  },
+  "srv.rename.cooldown": {
+   "params": [],
+   "pt": "Você trocou de nome há pouco."
+  },
+  "srv.rename.cooldown_until": {
+   "params": [
+    "date"
+   ],
+   "pt": "Você trocou de nome há pouco. Você poderá trocar em {date}."
+  },
+  "srv.rename.forbidden": {
+   "params": [],
+   "pt": "Esse nome não é permitido. Escolha outro."
+  },
+  "srv.rename.invalid_username": {
+   "params": [],
+   "pt": "O nome deve ter de 3 a 16 caracteres: letras, números ou _."
+  },
+  "srv.rename.reserved": {
+   "params": [],
+   "pt": "Esse nome está reservado. Tente outro."
+  },
+  "srv.rename.same_username": {
+   "params": [],
+   "pt": "Esse já é o seu nome."
+  },
+  "srv.rename.taken": {
+   "params": [],
+   "pt": "Esse nome já está em uso."
+  },
+  "srv.server_error": {
+   "params": [],
+   "pt": "erro no servidor"
+  },
+  "srv.shop.item_equipped": {
+   "params": [],
+   "pt": "Tire o item antes de vender."
+  },
+  "srv.shop.item_not_found": {
+   "params": [],
+   "pt": "Esse item não existe ou não é seu."
+  },
+  "srv.shop.not_sellable": {
+   "params": [],
+   "pt": "O ferreiro não compra materiais nem poções. Use o Mercado."
+  },
+  "srv.storage.full": {
+   "params": [],
+   "pt": "Armazém cheio: compre outra aba."
+  },
+  "srv.storage.item_equipped": {
+   "params": [],
+   "pt": "Tire o item antes de guardar."
+  },
+  "srv.storage.item_not_found": {
+   "params": [],
+   "pt": "Esse item não está aí."
+  },
+  "srv.storage.too_far": {
+   "params": [],
+   "pt": "Chegue perto do Armazém."
+  },
+  "srv.ticket.gone": {
+   "params": [],
+   "pt": "Esse ticket não existe mais ou já foi fechado."
+  },
+  "srv.ticket.invalid_reply": {
+   "params": [
+    "max"
+   ],
+   "pt": "Escreva a resposta com até {max} letras."
+  },
+  "srv.ticket.invalid_text": {
+   "params": [
+    "max"
+   ],
+   "pt": "Descreva com até {max} letras."
+  },
+  "srv.ticket.invalid_title": {
+   "params": [
+    "max"
+   ],
+   "pt": "Escreva um título de até {max} letras."
+  },
+  "srv.ticket.staff_answer_only": {
+   "params": [],
+   "pt": "Só a equipe atende tickets."
+  },
+  "srv.ticket.staff_list_only": {
+   "params": [],
+   "pt": "Só a equipe vê todos os tickets."
+  },
+  "srv.ticket.too_many": {
+   "params": [
+    "max"
+   ],
+   "pt": "Você já tem {max} tickets abertos. Espere um ser respondido."
+  },
+  "srv.too_many_attempts": {
+   "params": [],
+   "pt": "Tentativas demais. Tente novamente mais tarde."
+  },
+  "srv.trade.bag_full": {
+   "params": [
+    "name"
+   ],
+   "pt": "A mochila de {name} não tem espaço."
+  },
+  "srv.trade.busy": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} já está numa troca."
+  },
+  "srv.trade.busy_self": {
+   "params": [],
+   "pt": "Você já está numa troca."
+  },
+  "srv.trade.cancelled": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} cancelou a troca."
+  },
+  "srv.trade.cancelled_self": {
+   "params": [],
+   "pt": "Você cancelou a troca."
+  },
+  "srv.trade.damaged": {
+   "params": [
+    "name"
+   ],
+   "pt": "Troca cancelada: {name} levou dano."
+  },
+  "srv.trade.damaged_self": {
+   "params": [],
+   "pt": "Troca cancelada: você levou dano."
+  },
+  "srv.trade.duplicate_item": {
+   "params": [],
+   "pt": "Item repetido na oferta."
+  },
+  "srv.trade.failed": {
+   "params": [],
+   "pt": "A troca não aconteceu: algo mudou nas ofertas."
+  },
+  "srv.trade.invalid_gold": {
+   "params": [],
+   "pt": "Quantidade de moedas inválida."
+  },
+  "srv.trade.item_gone": {
+   "params": [],
+   "pt": "Esse item não está mais na sua mochila."
+  },
+  "srv.trade.just_changed": {
+   "params": [],
+   "pt": "Espere um pouco: a troca acabou de mudar."
+  },
+  "srv.trade.left": {
+   "params": [
+    "name"
+   ],
+   "pt": "Troca cancelada: {name} saiu."
+  },
+  "srv.trade.missing_gold": {
+   "params": [],
+   "pt": "Você não tem essas moedas."
+  },
+  "srv.trade.no_answer": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} não respondeu ao pedido de troca."
+  },
+  "srv.trade.not_in_trade": {
+   "params": [],
+   "pt": "Você não está numa troca."
+  },
+  "srv.trade.rejected": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} recusou a troca."
+  },
+  "srv.trade.request_expired": {
+   "params": [],
+   "pt": "O pedido de troca expirou."
+  },
+  "srv.trade.requester_gone": {
+   "params": [],
+   "pt": "Quem pediu não está mais por perto."
+  },
+  "srv.trade.self": {
+   "params": [],
+   "pt": "Você não pode trocar com você mesmo."
+  },
+  "srv.trade.too_far": {
+   "params": [
+    "name",
+    "range"
+   ],
+   "pt": "Chegue mais perto de {name} (até {range} m) para trocar."
+  },
+  "srv.trade.too_far_cancel": {
+   "params": [
+    "range"
+   ],
+   "pt": "Troca cancelada: vocês se afastaram (mais de {range} m)."
+  },
+  "srv.upgrade.invalid_attribute": {
+   "params": [],
+   "pt": "Esse item não aceita esse atributo."
+  },
+  "srv.upgrade.no_stone": {
+   "params": [],
+   "pt": "Você não tem pedra de melhoria garantida."
+  },
+  "srv.version_mismatch": {
+   "params": [
+    "client",
+    "server"
+   ],
+   "pt": "protocolo {client}, servidor usa {server}"
+  },
+  "srv.wardrobe.not_owned": {
+   "params": [],
+   "pt": "Você não tem esse visual."
+  },
+  "srv.wardrobe.wrong_set": {
+   "params": [],
+   "pt": "Esse visual não serve aí."
+  },
+  "srv.zone.already_joined": {
+   "params": [],
+   "pt": "já está numa zona"
+  },
+  "srv.zone.full": {
+   "params": [],
+   "pt": "zona lotada"
+  },
+  "srv.zone.unknown": {
+   "params": [
+    "zone"
+   ],
+   "pt": "zona \"{zone}\" não existe"
+  }
+ },
+ "catalog": {
+  "ability.acid_glob.desc": "Bola de gosma que voa reto e acerta o primeiro.",
+  "ability.acid_glob.name": "Bola de gosma",
+  "ability.aegis.desc": "Escudo em você e nos aliados em volta.",
+  "ability.aegis.name": "Égide",
+  "ability.arcane_attack.desc": "Faísca arcana que voa reto e acerta o primeiro inimigo.",
+  "ability.arcane_attack.name": "Ataque",
+  "ability.arcane_barrier.desc": "Barreira mágica que absorve dano.",
+  "ability.arcane_barrier.name": "Barreira arcana",
+  "ability.arcane_nova.desc": "Explosão arcana que acerta todos ao seu redor.",
+  "ability.arcane_nova.name": "Nova arcana",
+  "ability.backstab.desc": "Golpe muito forte no alvo, de perto.",
+  "ability.backstab.name": "Apunhalar",
+  "ability.bandage.desc": "Faz um curativo rápido e recupera vida.",
+  "ability.bandage.name": "Curativo",
+  "ability.blade_flurry.desc": "Rodopia com as adagas e corta todos em volta.",
+  "ability.blade_flurry.name": "Dança das lâminas",
+  "ability.blink.desc": "Some e reaparece no ponto escolhido.",
+  "ability.blink.name": "Teleporte",
+  "ability.blood_thrust.desc": "Estocada longa num cone fino que fere todos nele (até quem está atrás).",
+  "ability.blood_thrust.name": "Estocada sangrenta",
+  "ability.bolt_rain.desc": "Dispara para o alto e os virotes caem numa área.",
+  "ability.bolt_rain.name": "Chuva de virotes",
+  "ability.bone_rain.desc": "Ossos caem num círculo onde o alvo está.",
+  "ability.bone_rain.name": "Chuva de ossos",
+  "ability.boss_smash.desc": "Murro pesado do chefe em leque à frente.",
+  "ability.boss_smash.name": "Murro gigante",
+  "ability.boulder_throw.desc": "Pedra enorme que cai num círculo grande onde o alvo está.",
+  "ability.boulder_throw.name": "Pedregulho",
+  "ability.challenge.desc": "Desafia os monstros em volta: eles atacam só você por um tempo.",
+  "ability.challenge.name": "Desafio",
+  "ability.crossbow_attack.desc": "Virote que voa reto e acerta o primeiro inimigo.",
+  "ability.crossbow_attack.name": "Ataque",
+  "ability.dagger_attack.desc": "Estocada rápida à frente (um alvo).",
+  "ability.dagger_attack.name": "Ataque",
+  "ability.evasion.desc": "Esquiva de quase tudo por um instante (recebe bem menos dano).",
+  "ability.evasion.name": "Evasão",
+  "ability.farmer_hoe.desc": "Enxadada longa que acerta o primeiro na faixa à frente.",
+  "ability.farmer_hoe.name": "Golpe de enxada",
+  "ability.grace.desc": "Recebe menos dano por alguns segundos.",
+  "ability.grace.name": "Graça",
+  "ability.greater_heal.desc": "Cura forte no aliado (sem alvo: em você).",
+  "ability.greater_heal.name": "Cura maior",
+  "ability.healing_circle.desc": "Cura você e os aliados em volta.",
+  "ability.healing_circle.name": "Círculo de cura",
+  "ability.heroic_charge.desc": "Avança longe na direção escolhida.",
+  "ability.heroic_charge.name": "Avanço heroico",
+  "ability.holy_shield.desc": "Escudo no aliado (sem alvo: em você).",
+  "ability.holy_shield.name": "Escudo sagrado",
+  "ability.ice_lance.desc": "Lança de gelo rápida que acerta o primeiro no caminho.",
+  "ability.ice_lance.name": "Lança de gelo",
+  "ability.iron_stance.desc": "Firma os pés e recebe metade do dano por um tempo.",
+  "ability.iron_stance.name": "Pés de ferro",
+  "ability.king_wrath.desc": "Explosão de fúria que fere todos em volta.",
+  "ability.king_wrath.name": "Ira do Rei",
+  "ability.knight_attack.desc": "Espada longa em leque de 90° à frente: acerta todos dentro.",
+  "ability.knight_attack.name": "Ataque",
+  "ability.leather_guard.desc": "Escudo que absorve dano por pouco tempo.",
+  "ability.leather_guard.name": "Couro reforçado",
+  "ability.light_steps.desc": "Anda mais rápido por alguns segundos.",
+  "ability.light_steps.name": "Passos leves",
+  "ability.line_cleave.desc": "Corte largo à frente que acerta o primeiro inimigo.",
+  "ability.line_cleave.name": "Corte em linha",
+  "ability.meditation.desc": "Concentra-se e recupera vida (lançamento longo).",
+  "ability.meditation.name": "Meditação",
+  "ability.piercing_bolt.desc": "Virote muito rápido que acerta o primeiro no caminho.",
+  "ability.piercing_bolt.name": "Virote certeiro",
+  "ability.punch.desc": "Soco rápido à frente (um alvo).",
+  "ability.punch.name": "Soco",
+  "ability.quick_shot.desc": "Tiro quase instantâneo no alvo.",
+  "ability.quick_shot.name": "Tiro rápido",
+  "ability.rallying_cry.desc": "Escudo em você e nos aliados em volta.",
+  "ability.rallying_cry.name": "Grito de proteção",
+  "ability.roll.desc": "Rola alguns metros para fugir de perto.",
+  "ability.roll.name": "Rolamento",
+  "ability.shadow_leap.desc": "Salta à frente num instante e corta todos os inimigos no caminho.",
+  "ability.shadow_leap.name": "Salto sombrio",
+  "ability.shadow_step.desc": "Corre bem mais rápido por alguns segundos.",
+  "ability.shadow_step.name": "Passo sombrio",
+  "ability.shovel_spin.desc": "Giro da pá que acerta todos num leque largo à frente.",
+  "ability.shovel_spin.name": "Pá giratória",
+  "ability.slime_wave.desc": "Bola de gosma grande e lenta que voa reto (dá para desviar).",
+  "ability.slime_wave.name": "Onda de gosma",
+  "ability.smoke_veil.desc": "Escudo curto que absorve um golpe forte.",
+  "ability.smoke_veil.name": "Véu de fumaça",
+  "ability.starfall.desc": "Estrelas caem numa área grande, longe de você.",
+  "ability.starfall.name": "Chuva de estrelas",
+  "ability.steel_wall.desc": "Escudo grande e duradouro.",
+  "ability.steel_wall.name": "Muralha de aço",
+  "ability.tome_attack.desc": "Raio de luz que voa reto e fere o primeiro inimigo (passa pelos aliados).",
+  "ability.tome_attack.name": "Raio de luz",
+  "ability.wail_scream.desc": "Grito que fere todos em volta, mais longe que um pisão.",
+  "ability.wail_scream.name": "Grito do lamento",
+  "ability.zombie_bash.desc": "Golpe largo com os dois braços à frente.",
+  "ability.zombie_bash.name": "Pancadão",
+  "ability.zombie_punch.desc": "Pancada à frente com as mãos podres.",
+  "ability.zombie_punch.name": "Soco de zumbi",
+  "ability.zombie_spit.desc": "Cusparada de gosma que voa reto (dá para desviar).",
+  "ability.zombie_spit.name": "Cuspe",
+  "item.arcane_staff.desc": "Cajado retorcido com um cristal arcano. Dano constante de longe.",
+  "item.arcane_staff.name": "Cajado arcano",
+  "item.assassin_boots.desc": "Botas macias de tecido enrolado.",
+  "item.assassin_boots.name": "Botas silenciosas",
+  "item.assassin_daggers.desc": "Par de adagas curvas. Golpes rápidos e cartas fortes, mas que demoram a voltar.",
+  "item.assassin_daggers.name": "Adagas gêmeas",
+  "item.assassin_hood.desc": "Capuz negro com máscara roxa.",
+  "item.assassin_hood.name": "Capuz sombrio",
+  "item.assassin_vest.desc": "Casaco longo negro, do pescoço à canela, com faixa roxa.",
+  "item.assassin_vest.name": "Casaco sombrio",
+  "item.blue_mushroom.desc": "Cresce perto das árvores. Vira poção de mana na Bancada de alquimia.",
+  "item.blue_mushroom.name": "Cogumelo azul",
+  "item.glass.desc": "Frasco de vidro. Na Bancada de alquimia, vira poção com um cogumelo.",
+  "item.glass.name": "Vidro",
+  "item.healer_circlet.desc": "Tiara dourada com véu branco.",
+  "item.healer_circlet.name": "Tiara da luz",
+  "item.healer_robe.desc": "Manto branco com faixa verde.",
+  "item.healer_robe.name": "Manto da luz",
+  "item.healer_sandals.desc": "Sapatilhas leves de couro claro.",
+  "item.healer_sandals.name": "Sapatilhas da luz",
+  "item.healer_tome.desc": "Tomo branco com um sol dourado. Não causa dano: cura e protege os aliados.",
+  "item.healer_tome.name": "Livro sagrado",
+  "item.health_potion.desc": "Recupera 30% da vida máxima na hora.",
+  "item.health_potion.name": "Poção de vida",
+  "item.knight_greaves.desc": "Botas de placas de aço.",
+  "item.knight_greaves.name": "Grevas do cavaleiro",
+  "item.knight_helm.desc": "Elmo de aço com crista azul.",
+  "item.knight_helm.name": "Elmo do cavaleiro",
+  "item.knight_plate.desc": "Couraça de aço com tabardo azul.",
+  "item.knight_plate.name": "Peitoral de placas",
+  "item.knight_sword.desc": "Espada reta de aço com guarda dourada. Bate pouco, mas segura a linha de frente.",
+  "item.knight_sword.name": "Espada longa",
+  "item.mage_hat.desc": "Chapéu pontudo de feltro azul com uma estrela dourada.",
+  "item.mage_hat.name": "Chapéu de mago",
+  "item.mage_shoes.desc": "Sapatilhas de seda que dobram o espaço.",
+  "item.mage_shoes.name": "Sapatilhas arcanas",
+  "item.mage_tunic.desc": "Túnica azul com runa arcana e faixa roxa.",
+  "item.mage_tunic.name": "Túnica arcana",
+  "item.mana_potion.desc": "Recupera 30% da mana máxima na hora.",
+  "item.mana_potion.name": "Poção de mana",
+  "item.ranger_boots.desc": "Botas altas de couro para terreno difícil.",
+  "item.ranger_boots.name": "Botas de caçador",
+  "item.ranger_crossbow.desc": "Besta leve de madeira escura. Tiros constantes de bem longe.",
+  "item.ranger_crossbow.name": "Besta de caça",
+  "item.ranger_hood.desc": "Capuz verde de caçador.",
+  "item.ranger_hood.name": "Capuz do atirador",
+  "item.ranger_jerkin.desc": "Gibão de couro com painéis verdes.",
+  "item.ranger_jerkin.name": "Gibão de couro",
+  "item.red_mushroom.desc": "Cresce perto das árvores. Vira poção de vida na Bancada de alquimia.",
+  "item.red_mushroom.name": "Cogumelo vermelho",
+  "item.sand.desc": "Areia fina da praia. Na Fornalha do Ferreiro, 2 viram 1 vidro.",
+  "item.sand.name": "Areia",
+  "map.bosque.name": "Bosque dos Gemidos",
+  "map.campina.name": "Campina dos Novatos",
+  "map.cemiterio.name": "Cemitério Antigo",
+  "map.charco.name": "Charco Podre",
+  "map.forte.name": "Forte Sangrento",
+  "map.ruinas.name": "Ruínas Caídas",
+  "map.trono.name": "Trono do Rei Zumbi",
+  "map.vala.name": "Vala dos Esquecidos",
+  "npc.alchemy.name": "Alquimia",
+  "npc.blacksmith.name": "Ferreiro",
+  "npc.bosque_boss.name": "Rei dos Ossos",
+  "npc.bosque_melee.name": "Esqueleto",
+  "npc.bosque_ranged.name": "Esqueleto arqueiro",
+  "npc.campina_boss.name": "Lavrador Parrudo",
+  "npc.campina_melee.name": "Zumbi camponês",
+  "npc.campina_ranged.name": "Camponês cuspidor",
+  "npc.cemiterio_boss.name": "Coveiro-Mor",
+  "npc.cemiterio_melee.name": "Coveiro morto-vivo",
+  "npc.cemiterio_ranged.name": "Coveiro lançador",
+  "npc.charco_boss.name": "Gosmento",
+  "npc.charco_melee.name": "Zumbi do pântano",
+  "npc.charco_ranged.name": "Cuspidor do pântano",
+  "npc.colosseum.name": "Coliseu",
+  "npc.dummy.name": "Boneco de treino",
+  "npc.forte_boss.name": "Comandante Sangrento",
+  "npc.forte_melee.name": "Cavaleiro sangrento",
+  "npc.forte_ranged.name": "Besteiro sangrento",
+  "npc.market.name": "Mercador",
+  "npc.premium.name": "Loja premium",
+  "npc.ruinas_boss.name": "Colosso das Ruínas",
+  "npc.ruinas_melee.name": "Golem de pedra",
+  "npc.ruinas_ranged.name": "Golem atirador",
+  "npc.storage.name": "Armazém",
+  "npc.test_bag.name": "Saco de pancadas",
+  "npc.test_brawler.name": "Brigão",
+  "npc.test_shooter.name": "Atirador de treino",
+  "npc.trono_boss.name": "Rei Zumbi",
+  "npc.trono_melee.name": "Guarda real zumbi",
+  "npc.trono_ranged.name": "Arauto real zumbi",
+  "npc.vala_boss.name": "Lamento da Vala",
+  "npc.vala_melee.name": "Fantasma",
+  "npc.vala_ranged.name": "Espectro",
+  "pack.diamonds_100.name": "100 Diamantes",
+  "pack.diamonds_1300.name": "1300 Diamantes",
+  "pack.diamonds_220.name": "220 Diamantes",
+  "pack.diamonds_2800.name": "2800 Diamantes",
+  "pack.diamonds_600.name": "600 Diamantes",
+  "product.aura_arcane.desc": "Faíscas azuladas girando em volta do personagem.",
+  "product.aura_arcane.name": "Aura Arcana",
+  "product.aura_ember.desc": "Brasas subindo em volta do personagem.",
+  "product.aura_ember.name": "Aura de Brasas",
+  "product.bag_slots.desc": "A mochila passa de 30 para 40 espaços, para sempre.",
+  "product.bag_slots.name": "+10 espaços na mochila",
+  "product.death_protection.desc": "Na próxima morte, a peça sorteada na roleta não quebra. Gasta uma por morte.",
+  "product.death_protection.name": "Proteção da roleta",
+  "product.market_slots.desc": "Anuncie até 5 itens a mais no Mercado, para sempre.",
+  "product.market_slots.name": "+5 vagas no Mercado",
+  "product.rename.desc": "Muda o seu nome (que também é o login). Depois, só de novo em 30 dias; o nome antigo fica reservado para você por 30 dias.",
+  "product.rename.name": "Trocar o nome",
+  "product.skin_set_assassin.desc": "Skin do conjunto do Assassino (com capuz, peito e pés do conjunto vestidos).",
+  "product.skin_set_assassin.name": "Assassino Sombrio",
+  "product.skin_set_healer.desc": "Skin do conjunto do Curandeiro (com tiara, manto e sapatilhas do conjunto vestidos).",
+  "product.skin_set_healer.name": "Curandeiro Celeste",
+  "product.skin_set_knight.desc": "Skin do conjunto do Cavaleiro (com elmo, peitoral e botas do conjunto vestidos).",
+  "product.skin_set_knight.name": "Cavaleiro Real",
+  "product.skin_set_mage.desc": "Skin do conjunto do Mago (com chapéu, túnica e sapatilhas do conjunto vestidos).",
+  "product.skin_set_mage.name": "Mago Astral",
+  "product.skin_set_ranger.desc": "Skin do conjunto do Atirador (com capuz, gibão e botas do conjunto vestidos).",
+  "product.skin_set_ranger.name": "Atirador da Mata",
+  "product.skin_weapon_assassin.desc": "Skin do par de adagas do Assassino.",
+  "product.skin_weapon_assassin.name": "Adagas Sombrias",
+  "product.skin_weapon_healer.desc": "Skin do livro do Curandeiro.",
+  "product.skin_weapon_healer.name": "Livro Celeste",
+  "product.skin_weapon_knight.desc": "Skin da espada do Cavaleiro.",
+  "product.skin_weapon_knight.name": "Espada Real",
+  "product.skin_weapon_mage.desc": "Skin do cajado do Mago.",
+  "product.skin_weapon_mage.name": "Cajado Astral",
+  "product.skin_weapon_ranger.desc": "Skin da besta do Atirador.",
+  "product.skin_weapon_ranger.name": "Besta da Mata",
+  "product.storage_tab.desc": "Mais uma aba de 20 espaços no Armazém, para sempre (sem gastar moedas).",
+  "product.storage_tab.name": "Aba do Armazém",
+  "product.trail_stardust.desc": "Pó de estrelas que fica para trás ao andar.",
+  "product.trail_stardust.name": "Rastro Estelar",
+  "product.upgrade_stone.desc": "Uma melhoria no ferreiro que não falha (você ainda paga as moedas). Só é gasta quando a chance é menor que 100%.",
+  "product.upgrade_stone.name": "Pedra de melhoria garantida",
+  "product.vip_30d.desc": "+20% de XP e de moedas dos monstros, +1 aba no Armazém e +5 vagas no Mercado por 30 dias.",
+  "product.vip_30d.name": "VIP 30 dias",
+  "product.xp_boost_1h.desc": "Dobra a XP dos monstros por 1 hora (soma com o VIP).",
+  "product.xp_boost_1h.name": "Poção de XP ×2",
+  "set.Assassino": "Assassino",
+  "set.Atirador": "Atirador",
+  "set.Cavaleiro": "Cavaleiro",
+  "set.Curandeiro": "Curandeiro",
+  "set.Mago": "Mago"
+ }
+}

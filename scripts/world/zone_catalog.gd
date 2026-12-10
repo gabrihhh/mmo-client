@@ -23,7 +23,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/lobby/lobby_height.png",
 		"map": "res://assets/zones/lobby/lobby_map.png",
 		"info": "",
-		"arrival": "Lobby · área segura (sem PvP)",
 		"props": "res://assets/zones/lobby/lobby_props.json",
 		"props_dir": "res://assets/zones/lobby/props/",
 		"half": 40.0,
@@ -38,7 +37,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/campina/campina_height.png",
 		"map": "res://assets/zones/campina/campina_map.png",
 		"info": "res://assets/zones/campina/campina_info.json",
-		"arrival": "Campina dos Novatos · nv 0-5 · PvP ligado",
 		"props": "res://assets/zones/campina/campina_props.json",
 		"props_dir": "res://assets/zones/campina/props/",
 		"half": 95.0,
@@ -53,7 +51,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/bosque/bosque_height.png",
 		"map": "res://assets/zones/bosque/bosque_map.png",
 		"info": "res://assets/zones/bosque/bosque_info.json",
-		"arrival": "Bosque dos Gemidos · nv 5-10 · PvP ligado",
 		"props": "res://assets/zones/bosque/bosque_props.json",
 		"props_dir": "res://assets/zones/bosque/props/",
 		"half": 95.0,
@@ -68,7 +65,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/vala/vala_height.png",
 		"map": "res://assets/zones/vala/vala_map.png",
 		"info": "res://assets/zones/vala/vala_info.json",
-		"arrival": "Vala dos Esquecidos · nv 10-15 · PvP ligado",
 		"props": "res://assets/zones/vala/vala_props.json",
 		"props_dir": "res://assets/zones/vala/props/",
 		"half": 95.0,
@@ -83,7 +79,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/charco/charco_height.png",
 		"map": "res://assets/zones/charco/charco_map.png",
 		"info": "res://assets/zones/charco/charco_info.json",
-		"arrival": "Charco Podre · nv 15-20 · PvP ligado",
 		"props": "res://assets/zones/charco/charco_props.json",
 		"props_dir": "res://assets/zones/charco/props/",
 		"half": 95.0,
@@ -98,7 +93,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/ruinas/ruinas_height.png",
 		"map": "res://assets/zones/ruinas/ruinas_map.png",
 		"info": "res://assets/zones/ruinas/ruinas_info.json",
-		"arrival": "Ruínas Caídas · nv 20-25 · PvP ligado",
 		"props": "res://assets/zones/ruinas/ruinas_props.json",
 		"props_dir": "res://assets/zones/ruinas/props/",
 		"half": 95.0,
@@ -113,7 +107,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/cemiterio/cemiterio_height.png",
 		"map": "res://assets/zones/cemiterio/cemiterio_map.png",
 		"info": "res://assets/zones/cemiterio/cemiterio_info.json",
-		"arrival": "Cemitério Antigo · nv 25-30 · PvP ligado",
 		"props": "res://assets/zones/cemiterio/cemiterio_props.json",
 		"props_dir": "res://assets/zones/cemiterio/props/",
 		"half": 95.0,
@@ -128,7 +121,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/forte/forte_height.png",
 		"map": "res://assets/zones/forte/forte_map.png",
 		"info": "res://assets/zones/forte/forte_info.json",
-		"arrival": "Forte Sangrento · nv 30-35 · PvP ligado",
 		"props": "res://assets/zones/forte/forte_props.json",
 		"props_dir": "res://assets/zones/forte/props/",
 		"half": 95.0,
@@ -143,7 +135,6 @@ const ZONES: Dictionary[String, Dictionary] = {
 		"height": "res://assets/zones/trono/trono_height.png",
 		"map": "res://assets/zones/trono/trono_map.png",
 		"info": "res://assets/zones/trono/trono_info.json",
-		"arrival": "Trono do Rei Zumbi · nv 35-40 · PvP ligado",
 		"props": "res://assets/zones/trono/trono_props.json",
 		"props_dir": "res://assets/zones/trono/props/",
 		"half": 95.0,
@@ -156,18 +147,18 @@ const ZONES: Dictionary[String, Dictionary] = {
 }
 
 
-## As 9 casas da grade do mundo ([MUN-07]) para o Mapa do Menu: casa (x, z), nome curto, faixa de nível e se já
+## As 9 casas da grade do mundo ([MUN-07]) para o Mapa do Menu: casa (x, z), id (nome curto = `map_short.<id>`), faixa de nível e se já
 ## existe (mapa fechado = "Em breve"). ATENÇÃO: = WORLD_MAPS em mmo-server/src/zones/world.ts.
 const WORLD_GRID: Array[Dictionary] = [
-	{"grid": Vector2i(-1, -1), "name": "Trono", "min": 35, "max": 40, "open": true},
-	{"grid": Vector2i(0, -1), "name": "Vala", "min": 10, "max": 15, "open": true},
-	{"grid": Vector2i(1, -1), "name": "Forte", "min": 30, "max": 35, "open": true},
-	{"grid": Vector2i(-1, 0), "name": "Charco", "min": 15, "max": 20, "open": true},
-	{"grid": Vector2i(0, 0), "name": "Lobby", "min": 0, "max": 0, "open": true},
-	{"grid": Vector2i(1, 0), "name": "Bosque", "min": 5, "max": 10, "open": true},
-	{"grid": Vector2i(-1, 1), "name": "Cemitério", "min": 25, "max": 30, "open": true},
-	{"grid": Vector2i(0, 1), "name": "Campina", "min": 0, "max": 5, "open": true},
-	{"grid": Vector2i(1, 1), "name": "Ruínas", "min": 20, "max": 25, "open": true},
+	{"grid": Vector2i(-1, -1), "name": "trono", "min": 35, "max": 40, "open": true},
+	{"grid": Vector2i(0, -1), "name": "vala", "min": 10, "max": 15, "open": true},
+	{"grid": Vector2i(1, -1), "name": "forte", "min": 30, "max": 35, "open": true},
+	{"grid": Vector2i(-1, 0), "name": "charco", "min": 15, "max": 20, "open": true},
+	{"grid": Vector2i(0, 0), "name": "lobby", "min": 0, "max": 0, "open": true},
+	{"grid": Vector2i(1, 0), "name": "bosque", "min": 5, "max": 10, "open": true},
+	{"grid": Vector2i(-1, 1), "name": "cemiterio", "min": 25, "max": 30, "open": true},
+	{"grid": Vector2i(0, 1), "name": "campina", "min": 0, "max": 5, "open": true},
+	{"grid": Vector2i(1, 1), "name": "ruinas", "min": 20, "max": 25, "open": true},
 ]
 
 
@@ -189,7 +180,16 @@ static func current() -> Dictionary:
 	return ZONES[current_id()]
 
 
-## Texto ou caminho [param key] ("model", "props", "props_dir", "height", "map", "info", "arrival") da zona atual.
+## Aviso de chegada na zona atual, no idioma atual: lobby "Lobby · área segura (sem PvP)"; mapa
+## "Nome · nv a-b · PvP ligado" ([MUN-06], [MUN-07]).
+static func arrival_text() -> String:
+	var id: String = current_id()
+	if id == LOBBY:
+		return I18n.t("zone.arrival_lobby")
+	return I18n.t("zone.arrival", {"map": I18n.map_name(id), "min": integer("min_level"), "max": integer("max_level")})
+
+
+## Caminho [param key] ("model", "props", "props_dir", "height", "map", "info") da zona atual.
 static func path(key: String) -> String:
 	var value: Variant = current().get(key, "")
 	return value if value is String else ""

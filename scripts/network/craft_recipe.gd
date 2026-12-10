@@ -48,5 +48,5 @@ func max_times(inventory: InventoryState) -> int:
 func ingredients_text(times: int = 1) -> String:
 	var parts: Array[String] = []
 	for item_id: String in ingredient_ids:
-		parts.append("%d %s" % [ingredient_amounts[item_id] * times, ingredient_names[item_id]])
+		parts.append("%d %s" % [ingredient_amounts[item_id] * times, I18n.item_name(item_id, ingredient_names[item_id])])
 	return " + ".join(parts)

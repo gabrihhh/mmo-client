@@ -28,12 +28,12 @@ const FAIL_COLOR: Color = Color(1.0, 0.45, 0.4)
 const OK_COLOR: Color = Color(0.5, 1.0, 0.5)
 const HINT_COLOR: Color = Color(1, 1, 1, 0.6)
 ## Filtros de slot (id → rótulo; "" = todos).
-const SLOT_FILTERS: Dictionary[String, String] = {"": "Todos", "hand": "Arma", "head": "Cabeça", "chest": "Peito", "feet": "Pés"}
+const SLOT_FILTERS: Dictionary[String, String] = {"": "market.filter_all", "hand": "card_slot.hand", "head": "card_slot.head", "chest": "card_slot.chest", "feet": "card_slot.feet"}
 ## Ícone pixel art de cada filtro e de cada aba (`assets/ui/pixel/`, de `tools/ui/make_pixel_ui.gd`).
 const SLOT_ICONS: Dictionary[String, String] = {"": "icon_bag", "hand": "sword", "head": "icon_helm", "chest": "icon_armor", "feet": "icon_boot"}
 const TAB_ICONS: Dictionary[String, String] = {"buy": "icon_bag", "sell": "icon_coin", "mine": "icon_list"}
 ## Abas (id → rótulo).
-const TAB_TITLES: Dictionary[String, String] = {"buy": "Comprar", "sell": "Vender", "mine": "Meus anúncios"}
+const TAB_TITLES: Dictionary[String, String] = {"buy": "market.tab.buy", "sell": "market.tab.sell", "mine": "market.tab.mine"}
 
 var _inventory: InventoryState = null
 var _gold: int = 0
@@ -76,6 +76,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	I18n.changed().connect(_on_language_changed)
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_message.text = ""
@@ -88,7 +89,8 @@ func _ready() -> void:
 	var header: Control = Control.new()
 	header.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	column.add_child(header)
-	var title: Label = _label("Mercado", 44, Color.WHITE)
+	var title: Label = _label(I18n.t("hud.market"), 44, Color.WHITE)
+	I18n.bind(title, "hud.market")
 	title.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -106,7 +108,7 @@ func _ready() -> void:
 	coin.custom_minimum_size = Vector2(36.0, 36.0)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	gold_row.add_child(coin)
-	_gold_label = _label("0 moedas", 28, GOLD_COLOR)
+	_gold_label = _label(I18n.t("common.coins", {"n": 0}), 28, GOLD_COLOR)
 	_gold_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gold_row.add_child(_gold_label)
@@ -115,7 +117,7 @@ func _ready() -> void:
 	_tab_bar = PixelTabBar.new()
 	column.add_child(_tab_bar)
 	for tab: String in ["buy", "sell", "mine"]:
-		_tab_bar.add_tab(tab, TAB_TITLES[tab], TAB_ICONS[tab])
+		I18n.bind(_tab_bar.add_tab(tab, I18n.t(TAB_TITLES[tab]), TAB_ICONS[tab]), TAB_TITLES[tab])
 	_tab_bar.tab_selected.connect(_set_tab)
 
 	_sections["buy"] = _build_buy()
@@ -127,7 +129,8 @@ func _ready() -> void:
 	_message = _label("", 24, HINT_COLOR)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_message)
-	var back: Button = PixelMenuPanel.make_button("Voltar")
+	var back: Button = PixelMenuPanel.make_button(I18n.t("common.back"))
+	I18n.bind(back, "common.back")
 	back.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	back.pressed.connect(close_pressed.emit)
 	column.add_child(back)
@@ -143,13 +146,14 @@ func _build_buy() -> Control:
 	box.add_child(search_row)
 	_search = LineEdit.new()
 	_search.theme_type_variation = &"PixelLineEdit"
-	_search.placeholder_text = "Buscar item ou conjunto…"
+	_search.placeholder_text = "market.search_placeholder"
 	_search.max_length = 40
 	_search.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_search.text_submitted.connect(func(_t: String) -> void: _do_search())
 	search_row.add_child(_search)
-	var go: Button = PixelMenuPanel.make_button("Buscar")
+	var go: Button = PixelMenuPanel.make_button(I18n.t("guild.search"))
+	I18n.bind(go, "guild.search")
 	go.custom_minimum_size = Vector2(150.0, PixelMenuPanel.TOUCH_MIN_PX)
 	go.pressed.connect(_do_search)
 	search_row.add_child(go)
@@ -158,7 +162,8 @@ func _build_buy() -> Control:
 	filters.add_theme_constant_override("v_separation", 6)
 	box.add_child(filters)
 	for slot: String in SLOT_FILTERS:
-		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(SLOT_FILTERS[slot]), SLOT_ICONS[slot], 32)
+		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t(SLOT_FILTERS[slot])), SLOT_ICONS[slot], 32)
+		I18n.bind(button, SLOT_FILTERS[slot])
 		button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
 		# No HFlowContainer: largura do texto + folga (antes sobrava só o ícone com o texto escondido).
@@ -215,18 +220,20 @@ func _build_sell() -> Control:
 	var box: VBoxContainer = VBoxContainer.new()
 	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
-	box.add_child(_label("Escolha um item da mochila:", 22, HINT_COLOR))
+	var pick_hint: Label = _label(I18n.t("market.pick_item"), 22, HINT_COLOR)
+	I18n.bind(pick_hint, "market.pick_item")
+	box.add_child(pick_hint)
 	_sell_grid = GridContainer.new()
 	_sell_grid.columns = 5
 	_sell_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	_sell_grid.add_theme_constant_override("h_separation", 12)
 	_sell_grid.add_theme_constant_override("v_separation", 12)
 	box.add_child(_scroll(_sell_grid))
-	_sell_selected = _label("Nenhum item escolhido.", 26, Color.WHITE)
+	_sell_selected = _label(I18n.t("market.none_chosen"), 26, Color.WHITE)
 	box.add_child(_sell_selected)
 	_price_field = LineEdit.new()
 	_price_field.theme_type_variation = &"PixelLineEdit"
-	_price_field.placeholder_text = "Preço em moedas"
+	_price_field.placeholder_text = "market.price_placeholder"
 	_price_field.max_length = 10
 	_price_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	_price_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
@@ -242,7 +249,7 @@ func _build_sell() -> Control:
 	box.add_child(_price_field)
 	_fee_label = _label("", 22, GOLD_COLOR)
 	box.add_child(_fee_label)
-	_sell_button = PixelMenuPanel.make_button("Anunciar")
+	_sell_button = PixelMenuPanel.make_button(I18n.t("market.list_item"))
 	_sell_button.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_sell_button.pressed.connect(func() -> void:
 		if not _sell_uid.is_empty() and _price() > 0:
@@ -276,7 +283,7 @@ func show_inventory(inventory: InventoryState) -> void:
 func set_gold(amount: int) -> void:
 	_gold = amount
 	if is_node_ready():
-		_gold_label.text = "%s moedas" % InventoryView.format_gold(amount)
+		_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(amount)})
 		_refresh_sell_button()
 		_refresh_buy_list()
 
@@ -288,7 +295,7 @@ func show_page(listings: Array[MarketListing], total: int, page: int, page_size:
 	_pages = maxi(1, ceili(float(total) / maxi(page_size, 1)))
 	_confirm_id = ""
 	if is_node_ready():
-		_page_label.text = "Página %d/%d · %d à venda" % [_page + 1, _pages, total]
+		_page_label.text = I18n.t("market.page", {"page": _page + 1, "pages": _pages, "n": total})
 		_refresh_buy_list()
 
 
@@ -304,15 +311,15 @@ func show_mine(listings: Array[MarketListing], max_listings: int) -> void:
 func show_result(action: String, item_name: String, price: int, gold: int) -> void:
 	match action:
 		"sell":
-			_show_message("Anunciado: %s por %s (taxa %s paga)." % [item_name, _fmt(price), _fmt(gold)], OK_COLOR)
+			_show_message(I18n.t("market.listed", {"item": item_name, "price": _fmt(price), "fee": _fmt(gold)}), OK_COLOR)
 			_sell_uid = ""
 			_price_field.text = ""
 			_refresh_sell()
 		"buy":
-			_show_message("Comprou %s por %s moedas (foi para a mochila)." % [item_name, _fmt(price)], OK_COLOR)
+			_show_message(I18n.t("smith.bought", {"item": item_name, "n": _fmt(price)}), OK_COLOR)
 			_request_page()
 		"cancel":
-			_show_message("%s voltou para a mochila e a taxa (%s) voltou." % [item_name, _fmt(gold)], OK_COLOR)
+			_show_message(I18n.t("market.cancelled", {"item": item_name, "fee": _fmt(gold)}), OK_COLOR)
 
 
 ## Recusa do servidor (longe, sem moedas, já vendido…).
@@ -352,17 +359,17 @@ func _request_page() -> void:
 func _refresh_filters() -> void:
 	for slot: String in _slot_buttons:
 		PixelMenuPanel.mark_tab(_slot_buttons[slot], slot == _slot)
-	_sort_button.text = "Ordem: menor preço" if _sort == "price" else "Ordem: mais novos"
+	_sort_button.text = I18n.t("market.sort_price") if _sort == "price" else I18n.t("market.sort_new")
 
 
 func _refresh_buy_list() -> void:
 	_clear(_buy_list)
 	if _page_listings.is_empty():
-		_buy_list.add_child(_label("Nada à venda com esse filtro.", 22, HINT_COLOR))
+		_buy_list.add_child(_label(I18n.t("market.nothing"), 22, HINT_COLOR))
 		return
 	for listing: MarketListing in _page_listings:
-		var subtitle: String = "%s · vence em %s" % [listing.seller_name, _duration(listing.expires_in)]
-		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button("Confirmar?" if _confirm_id == listing.id else _fmt(listing.price)), "icon_coin", 32)
+		var subtitle: String = I18n.t("market.seller_expires", {"name": listing.seller_name, "time": _duration(listing.expires_in)})
+		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t("market.confirm") if _confirm_id == listing.id else _fmt(listing.price)), "icon_coin", 32)
 		button.custom_minimum_size = Vector2(220.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.disabled = _gold < listing.price or listing.seller_name == Network.instance.username
 		if _confirm_id == listing.id:
@@ -383,7 +390,9 @@ func _on_buy_pressed(listing_id: String) -> void:
 
 func _refresh_sell() -> void:
 	_clear(_sell_grid)
-	var bag: Array[InventoryState.Item] = _inventory.bag if _inventory != null else []
+	var bag: Array[InventoryState.Item] = []
+	if _inventory != null:
+		bag = _inventory.bag
 	var chosen: InventoryState.Item = null
 	for item: InventoryState.Item in bag:
 		var view: ItemSlot = ItemSlot.new()
@@ -398,7 +407,7 @@ func _refresh_sell() -> void:
 			chosen = item
 	if chosen == null:
 		_sell_uid = ""
-		_sell_selected.text = "Nenhum item escolhido." if not bag.is_empty() else "Mochila vazia."
+		_sell_selected.text = I18n.t("market.none_chosen") if not bag.is_empty() else I18n.t("market.bag_empty")
 	else:
 		_sell_selected.text = chosen.display_name()
 	_refresh_sell_button()
@@ -410,11 +419,11 @@ func _refresh_sell_button() -> void:
 	var price: int = _price()
 	var fee: int = fee_for(price)
 	if price <= 0:
-		_fee_label.text = "Taxa: 5% do preço, paga agora (volta se cancelar ou vencer)."
+		_fee_label.text = I18n.t("market.fee_rule")
 	else:
-		_fee_label.text = "Taxa: %s moedas (5%%), paga agora · volta se cancelar ou vencer." % _fmt(fee)
+		_fee_label.text = I18n.t("market.fee_value", {"n": _fmt(fee)})
 	_sell_button.disabled = _sell_uid.is_empty() or price <= 0 or price > MAX_PRICE or _gold < fee
-	_sell_button.text = "Anunciar" if _gold >= fee or price <= 0 else "Faltam moedas para a taxa"
+	_sell_button.text = I18n.t("market.list_item") if _gold >= fee or price <= 0 else I18n.t("market.fee_missing")
 
 
 func _refresh_mine() -> void:
@@ -422,23 +431,23 @@ func _refresh_mine() -> void:
 	for listing: MarketListing in _mine:
 		if listing.status != "sold":
 			open += 1
-	_mine_label.text = "Anúncios: %d/%d (ativos + vencidos)" % [open, _max_listings]
+	_mine_label.text = I18n.t("market.listings_count", {"n": open, "max": _max_listings})
 	_clear(_mine_list)
 	if _mine.is_empty():
-		_mine_list.add_child(_label("Você não tem anúncios.", 22, HINT_COLOR))
+		_mine_list.add_child(_label(I18n.t("market.no_listings"), 22, HINT_COLOR))
 		return
 	for listing: MarketListing in _mine:
 		var subtitle: String = ""
 		var button: Button = null
 		match listing.status:
 			"active":
-				subtitle = "%s moedas · vence em %s" % [_fmt(listing.price), _duration(listing.expires_in)]
-				button = PixelMenuPanel.make_button("Cancelar")
+				subtitle = I18n.t("market.price_expires", {"n": _fmt(listing.price), "time": _duration(listing.expires_in)})
+				button = PixelMenuPanel.make_button(I18n.t("common.cancel"))
 			"expired":
-				subtitle = "%s moedas · venceu" % _fmt(listing.price)
-				button = PixelMenuPanel.make_button("Retirar")
+				subtitle = I18n.t("market.expired", {"n": _fmt(listing.price)})
+				button = PixelMenuPanel.make_button(I18n.t("market.take_back"))
 			_:
-				subtitle = "Vendido por %s moedas para %s" % [_fmt(listing.price), listing.buyer_name]
+				subtitle = I18n.t("market.sold_to", {"n": _fmt(listing.price), "name": listing.buyer_name if listing.buyer_name != "" else I18n.t("market.someone")})
 		if button != null:
 			button.custom_minimum_size = Vector2(200.0, PixelMenuPanel.TOUCH_MIN_PX)
 			button.pressed.connect(cancel_requested.emit.bind(listing.id))
@@ -490,14 +499,25 @@ func _price() -> int:
 
 static func _duration(seconds: int) -> String:
 	if seconds >= 86400:
-		return "%d d" % (seconds / 86400)
+		return I18n.t("time.days", {"n": seconds / 86400})
 	if seconds >= 3600:
-		return "%d h" % (seconds / 3600)
-	return "%d min" % maxi(1, seconds / 60)
+		return I18n.t("time.hours", {"n": seconds / 3600})
+	return I18n.t("time.minutes", {"m": maxi(1, seconds / 60)})
 
 
 static func _fmt(amount: int) -> String:
 	return InventoryView.format_gold(amount)
+
+
+## Idioma trocado: refaz o que foi montado em código (listas, botões, rótulos com valores).
+func _on_language_changed() -> void:
+	if not is_node_ready():
+		return
+	set_gold(_gold)
+	_refresh_filters()
+	_refresh_buy_list()
+	_refresh_sell()
+	_refresh_mine()
 
 
 func _show_message(text: String, color: Color) -> void:

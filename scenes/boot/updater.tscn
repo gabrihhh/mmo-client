@@ -45,7 +45,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
-text = "Procurando atualizações..."
+text = ""
 horizontal_alignment = 1
 autowrap_mode = 3
 
@@ -61,4 +61,4 @@ visible = false
 custom_minimum_size = Vector2(0, 110)
 layout_mode = 2
 theme_override_font_sizes/font_size = 40
-text = "Tentar de novo"
+text = ""

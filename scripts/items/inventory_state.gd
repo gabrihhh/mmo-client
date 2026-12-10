@@ -14,10 +14,22 @@ class Item:
 	extends RefCounted
 	var uid: String = ""
 	var item_id: String = ""
-	var name: String = ""
-	## Frase curta e conjunto ("Mago", "Cavaleiro", "Atirador") para a ficha e a cor da moldura ([ItemIcons]).
-	var description: String = ""
+	## Nome no idioma atual (`item.<id>.name`, [I18n]); o nome do servidor fica de reserva.
+	var name: String:
+		get:
+			return I18n.item_name(item_id, _name)
+		set(value):
+			_name = value
+	## Frase curta da ficha no idioma atual (`item.<id>.desc`).
+	var description: String:
+		get:
+			return I18n.item_desc(item_id, _description)
+		set(value):
+			_description = value
+	## Conjunto ("Mago", "Cavaleiro", "Atirador"; é um id: dá a cor da moldura, [ItemIcons]). Na tela: [method I18n.set_name].
 	var set_name: String = ""
+	var _name: String = ""
+	var _description: String = ""
 	## Vida máxima extra enquanto vestido ([JOGO-09]).
 	var bonus_hp: float = 0.0
 	## Perfil do conjunto em baixo/médio/alto: "damage", "health", "healing", "cooldown" → "zero" | "low" |
@@ -58,7 +70,7 @@ class Item:
 	## Nome com o nível: "Espada Longa +3" (+0 = só o nome); pilha com a quantidade: "Areia x12" ([JOGO-34]).
 	func display_name() -> String:
 		if is_stackable():
-			return name if count <= 1 else "%s x%d" % [name, count]
+			return name if count <= 1 else I18n.t("market.item_count", {"item": name, "count": count})
 		return name if level <= 0 else "%s +%d" % [name, level]
 
 	## Material ou poção: empilha, não se veste, não vai ao Ferreiro ([JOGO-34]).
@@ -126,7 +138,7 @@ var consumable_ids: Array[String] = ["", ""]
 var consumable_names: Array[String] = ["", ""]
 var consumable_counts: Array[int] = [0, 0]
 ## Ataque simples sem arma.
-var unarmed_attack: AbilityView = AbilityView.new("punch", "Soco", "Arma", AbilityView.AimType.DIRECTION, 1.5)
+var unarmed_attack: AbilityView = AbilityView.new("punch", "Soco", "hand", AbilityView.AimType.DIRECTION, 1.5)
 
 
 ## Cria a partir do payload da mensagem "inventory".
