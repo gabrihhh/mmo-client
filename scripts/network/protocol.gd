@@ -88,7 +88,7 @@ extends RefCounted
 ## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
-const VERSION: int = 54
+const VERSION: int = 55
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam

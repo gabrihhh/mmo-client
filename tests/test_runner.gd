@@ -311,6 +311,7 @@ func _test_ui_layout() -> bool:
 			_check_ui_controls(hud, ui_size, _panel_label(panel))
 			if panel == hud._blacksmith_panel:
 				_check_smith_wide(hud, ui_size)
+				await _check_smith_dagger(hud, ui_size)
 			if InputActions.is_desktop() and is_equal_approx(panel.anchor_top, 0.5):
 				# PC: janela centrada na escala certa já na 1ª abertura (antes media a altura de escondida e abria
 				# minúscula: Amigos e Jogadores Próximos, 2026-12-08).
@@ -346,6 +347,34 @@ func _check_smith_wide(hud: Hud, ui_size: Vector2i) -> void:
 	var side: Rect2 = smith_panel._side.get_global_rect()
 	_check(smith_panel._side.visible and main.end.x <= side.position.x + 0.5, "lista à direita sem sobrepor (%s; %s / %s)" % [ui_size, main, side])
 	_check(smith_panel._pick_grid.columns >= 3, "lista ao lado com 3+ colunas (%s; veio %d)" % [ui_size, smith_panel._pick_grid.columns])
+
+
+## Ferreiro com uma adaga (10 atributos) escolhida: a janela continua dentro da tela, o quadro do item e o encaixe da
+## pedra seguem quadrados, rubi no inventário vai para o encaixe e poção avisa que não serve (2026-12-10).
+func _check_smith_dagger(hud: Hud, ui_size: Vector2i) -> void:
+	var smith_panel: BlacksmithPanel = hud._blacksmith_panel
+	var attrs: Array = ["damage", "crit", "speed", "lifesteal", "defense", "health", "pierce", "cooldown", "mana", "regen"]
+	var data: Dictionary = {"equipped": {"hand": {"uid": "d1", "itemId": "assassin_daggers", "name": "Adagas", "slot": "hand", "level": 7,
+			"upgradeAttributes": attrs, "upgradeCost": 100, "upgradeChance": 0.5}},
+		"bag": [{"uid": "r1", "itemId": "ruby_red", "name": "Rubi vermelho", "kind": "material", "count": 3, "maxStack": 99},
+			{"uid": "p1", "itemId": "health_potion", "name": "Poção de vida", "kind": "potion", "count": 2, "maxStack": 99}]}
+	smith_panel.show_inventory(InventoryState.from_dict(data))
+	smith_panel._select("d1")
+	await process_frame
+	await process_frame
+	var rect: Rect2 = smith_panel.get_global_rect()
+	_check(rect.position.y >= -0.5 and rect.end.y <= ui_size.y + 0.5, "Ferreiro com adaga cabe na altura da tela (%s; %s)" % [ui_size, rect])
+	var item_box: Vector2 = smith_panel._selected_slot.size
+	var stone_box: Vector2 = smith_panel._stone_slot.size
+	_check(is_equal_approx(item_box.x, item_box.y) and is_equal_approx(stone_box.x, stone_box.y), "quadro do item e encaixe da pedra quadrados (%s; %s / %s)" % [ui_size, item_box, stone_box])
+	smith_panel._on_pick_pressed("r1")
+	await process_frame
+	_check(smith_panel._stone_id == "ruby_red" and is_equal_approx(smith_panel._stone_slot.size.x, smith_panel._stone_slot.size.y)
+		and smith_panel._stone_slot.size == stone_box, "rubi tocado vai para o encaixe sem mudar o tamanho (%s)" % ui_size)
+	smith_panel._on_pick_pressed("p1")
+	_check(smith_panel._result_label.text.contains("Poção de vida") and smith_panel._stone_id == "ruby_red", "poção no Ferreiro só avisa (%s)" % ui_size)
+	smith_panel._stone_id = ""
+	smith_panel.show_inventory(InventoryState.new())
 
 
 ## Aviso longo (2 linhas, ex.: "PvP liberado") fica uma pílula baixa no topo: antes virava um arco da tela inteira

@@ -43,9 +43,9 @@ signal craft_requested(recipe: String, times: int)
 signal consumable_set_requested(card: int, item_id: String)
 signal consumable_use_requested(card: int)
 signal gather_requested(node_id: String)
-## Ferreiro ([JOGO-16]): apertou "Melhorar" no item [param uid] com o atributo [param attribute]; [param guaranteed] =
-## gastar uma pedra garantida da Loja premium ([JOGO-27]).
-signal upgrade_requested(uid: String, attribute: String, guaranteed: bool)
+## Ferreiro ([JOGO-16]): apertou "Melhorar" no item [param uid] com o atributo [param attribute]; [param stone] = itemId do
+## rubi no encaixe da pedra ([JOGO-39]; "" = sem pedra).
+signal upgrade_requested(uid: String, attribute: String, stone: String)
 ## Loja premium ([JOGO-27]): abriu (pede saldo/catálogo), comprar produto, comprar pacote, pedir o histórico.
 signal premium_open_requested
 ## [param expected_price] = o preço que a Loja mostrou (o servidor recusa com price_changed se mudou).
@@ -1843,7 +1843,7 @@ func _on_leave_match_pressed() -> void:
 	colosseum_leave_match_requested.emit()
 
 
-## Loja premium: estado novo (saldo, efeitos, catálogo); o ferreiro mostra as pedras garantidas.
+## Loja premium: estado novo (saldo, efeitos, catálogo).
 func show_premium(state: PremiumState) -> void:
 	var network: Network = Network.instance
 	if network != null:
@@ -1852,7 +1852,6 @@ func show_premium(state: PremiumState) -> void:
 	_premium_panel.show_state(state)
 	if _wardrobe_view != null and _wardrobe_view.visible:
 		_refresh_wardrobe()
-	_blacksmith_panel.set_upgrade_stones(state.upgrade_stones)
 
 
 ## Loja premium: compra feita (mensagem na Loja e aviso na tela).

@@ -34,13 +34,16 @@ extends PanelContainer
 ## confirmar). Preços prontos do servidor (oferta e [member InventoryState.Item.sell_price]).
 ## Quarta aba, **Fornalha** ([JOGO-34]): 2 areia → 1 vidro, com a quantidade ([CraftView]); esconde o item escolhido
 ## e a lista de itens.
-## Pedra de melhoria garantida (Loja premium, [JOGO-27]): com pedras e chance menor que 100%, aparece o botão
-## "Usar pedra garantida" embaixo do "Melhorar"; ligado, a melhoria não falha e gasta uma pedra (o servidor decide).
+## **Encaixe da pedra** ([JOGO-39]): quadrado pequeno ao lado do item escolhido (aba Melhorar). Cada toque passa para o
+## próximo rubi que você tem na mochila (vermelho +10%, azul +25%, amarelo +50%, branco +100%; depois de todos, esvazia).
+## O bônus soma à chance do "Melhorar" (59% + 10% = 69%, no máximo 100%); o servidor gasta 1 rubi por tentativa (dando
+## certo ou não) e só se a chance sem ele for menor que 100%.
+## A descrição do item escolhido tem altura fixa com rolagem (2026-12-10: a janela passava da tela com arma).
 ## **PC com espaço** ([method set_side_list], [Hud]): a janela fica larga e a lista "Seus itens" vai para uma coluna à
 ## direita (pedido do dono, 2026-12-09: antes o Inventário inteiro abria junto ao lado do Ferreiro).
 
-## Apertou "Melhorar": item [param uid] com o atributo [param attribute]; [param guaranteed] = usar a pedra garantida.
-signal upgrade_requested(uid: String, attribute: String, guaranteed: bool)
+## Apertou "Melhorar": item [param uid] com o atributo [param attribute]; [param stone] = itemId do rubi no encaixe ("" = nenhum).
+signal upgrade_requested(uid: String, attribute: String, stone: String)
 ## Apertou "Fundir": sacrificar [param material_uid] (da mochila) em [param target_uid] (o mesmo item). [JOGO-20]
 signal fuse_requested(target_uid: String, material_uid: String)
 ## Abriu a aba Loja sem a lista ainda: pedir ao servidor ([JOGO-23]).
@@ -62,6 +65,15 @@ const ATTRIBUTE_BUTTON_PX: float = PixelMenuPanel.TOUCH_MIN_PX
 ## Altura (px) de cada botão de atributo na grade (duas linhas de texto).
 const ATTRIBUTE_GRID_BUTTON_PX: float = 84.0
 const UPGRADE_BUTTON_PX: float = 88.0
+## Lado (px) do encaixe da pedra, ao lado do item escolhido.
+const STONE_SLOT_PX: float = 76.0
+## Rubis que servem de pedra, do mais fraco ao mais forte, e quanto cada um soma à chance (0 a 1).
+## ATENÇÃO: espelha STONE_IDS / StackableDef.upgradeBonus em mmo-server/src/items/stackables.ts.
+const STONE_BONUS: Dictionary[String, float] = {"ruby_red": 0.1, "ruby_blue": 0.25, "ruby_yellow": 0.5, "ruby_white": 1.0}
+## Altura mínima (px) da lista do inventário (cerca de duas fileiras de quadros).
+const PICK_LIST_MIN_PX: float = 230.0
+## Altura (px) fixa da descrição do item escolhido (rola se passar): a janela não cresce com o texto.
+const DESCRIPTION_HEIGHT_PX: float = 150.0
 ## Cores do resultado.
 const SUCCESS_COLOR: Color = Color(0.5, 1.0, 0.5)
 const FAIL_COLOR: Color = Color(1.0, 0.45, 0.4)
@@ -76,10 +88,9 @@ var _selected_attribute: String = ""
 var _selected_worn_slot: String = ""
 ## Esperando a resposta de uma tentativa (o botão fica desligado).
 var _waiting: bool = false
-## Pedras de melhoria garantida da conta ([JOGO-27]) e se a próxima melhoria usa uma.
-var _stones: int = 0
-var _use_stone: bool = false
-var _stone_button: Button = null
+## Rubi no encaixe da pedra ([JOGO-39]; itemId, "" = vazio) e o botão do encaixe.
+var _stone_id: String = ""
+var _stone_slot: ItemSlot = null
 
 var _gold_label: Label = null
 var _selected_slot: ItemSlot = null
@@ -175,10 +186,18 @@ func _ready() -> void:
 	_tab_bar.tab_selected.connect(_set_mode)
 	column.add_child(_tab_bar)
 
+	# Corpo com rolagem: o que sobrar de altura (atributos de uma adaga, descrição...) rola em vez de esticar a janela
+	# além da borda da tela. O Voltar fica fora dele, sempre à vista.
+	var body_scroll: ScrollContainer = ScrollContainer.new()
+	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body_scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
+	column.add_child(body_scroll)
 	var body: HBoxContainer = HBoxContainer.new()
 	body.add_theme_constant_override("separation", 24)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(body)
+	body_scroll.add_child(body)
 	_main = VBoxContainer.new()
 	_main.add_theme_constant_override("separation", 12)
 	_main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -200,14 +219,33 @@ func _ready() -> void:
 	_selected_slot.pressed.connect(func() -> void:
 		if not _waiting:
 			_select(""))
+	# Quadrado fixo: sem isto a linha esticava o quadro na vertical quando a descrição era comprida.
+	_selected_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_selected_slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	selected.add_child(_selected_slot)
+	# Encaixe da pedra ([JOGO-39]): quadrado menor ao lado do item; toque passa para o próximo rubi que você tem.
+	# Vazio = quadro em branco (sem símbolo nem texto); com rubi, o ícone e a quantidade, no mesmo tamanho.
+	_stone_slot = ItemSlot.new()
+	_stone_slot.custom_minimum_size = Vector2(STONE_SLOT_PX, STONE_SLOT_PX)
+	_stone_slot.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_stone_slot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_stone_slot.tooltip_text = I18n.t("smith.stone_hint")
+	_stone_slot.pressed.connect(_cycle_stone)
+	selected.add_child(_stone_slot)
 	var texts: VBoxContainer = VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	_selected_name = _label(I18n.t("smith.pick_item"), 32, Color.WHITE)
 	texts.add_child(_selected_name)
 	_selected_attrs = _label("", 20, Color(1, 1, 1, 0.75))
-	texts.add_child(_selected_attrs)
+	_selected_attrs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Descrição com altura fixa e rolagem: item com muitos atributos/comparação não estica a janela além da tela.
+	var attrs_scroll: ScrollContainer = ScrollContainer.new()
+	attrs_scroll.custom_minimum_size = Vector2(0.0, DESCRIPTION_HEIGHT_PX)
+	attrs_scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
+	attrs_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	attrs_scroll.add_child(_selected_attrs)
+	texts.add_child(attrs_scroll)
 	selected.add_child(texts)
 	column.add_child(selected)
 	_selected_row = selected
@@ -227,14 +265,6 @@ func _ready() -> void:
 	_upgrade_button.custom_minimum_size = Vector2(0.0, UPGRADE_BUTTON_PX)
 	_upgrade_button.pressed.connect(_on_upgrade_pressed)
 	_upgrade_section.add_child(_upgrade_button)
-	_stone_button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "icon_diamond", 40)
-	_stone_button.custom_minimum_size = Vector2(0.0, ATTRIBUTE_BUTTON_PX)
-	_stone_button.add_theme_font_size_override("font_size", 24)
-	_stone_button.visible = false
-	_stone_button.pressed.connect(func() -> void:
-		_use_stone = not _use_stone
-		_refresh_button())
-	_upgrade_section.add_child(_stone_button)
 
 	# Fundir ([JOGO-20]): itens iguais da mochila e o botão.
 	_fuse_section = VBoxContainer.new()
@@ -283,6 +313,8 @@ func _ready() -> void:
 	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
 	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# Dentro do corpo com rolagem a lista precisa de uma altura mínima própria (senão encolhe a zero).
+	scroll.custom_minimum_size = Vector2(0.0, PICK_LIST_MIN_PX)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	_pick_scroll = scroll
@@ -378,13 +410,29 @@ func set_gold(amount: int) -> void:
 		_refresh_button()
 
 
-## Pedras de melhoria garantida da conta (Loja premium, [JOGO-27]); acabaram → desliga o "usar pedra".
-func set_upgrade_stones(count: int) -> void:
-	_stones = count
-	if _stones <= 0:
-		_use_stone = false
-	if is_node_ready():
-		_refresh_button()
+## Quantos rubis do tipo [param stone_id] há na mochila.
+func _stone_count(stone_id: String) -> int:
+	var total: int = 0
+	if _inventory == null:
+		return total
+	for item: InventoryState.Item in _inventory.bag:
+		if item.item_id == stone_id:
+			total += item.count
+	return total
+
+
+## Toque no encaixe: passa para o próximo rubi que você tem (vermelho → azul → amarelo → branco → vazio).
+func _cycle_stone() -> void:
+	if _waiting:
+		return
+	var ids: Array = STONE_BONUS.keys()
+	var start: int = ids.find(_stone_id) + 1
+	_stone_id = ""
+	for k: int in range(start, ids.size()):
+		if _stone_count(ids[k]) > 0:
+			_stone_id = ids[k]
+			break
+	_refresh_button()
 
 
 ## Resposta do servidor a uma tentativa ([signal Network.upgrade_result]).
@@ -448,8 +496,8 @@ func _show_message(text: String, color: Color) -> void:
 	_result_label.add_theme_color_override("font_color", color)
 
 
-## Todos os itens: vestidos primeiro (na ordem dos slots), depois a mochila. Materiais e poções ficam de fora: o
-## Ferreiro não melhora, não funde nem compra ([JOGO-34]).
+## Todo o inventário: vestidos primeiro (na ordem dos slots), depois a mochila, **inclusive materiais e poções** (o
+## Ferreiro não melhora, não funde nem compra esses: tocar neles mostra um aviso; rubi vai para o encaixe da pedra).
 func _all_items() -> Array[InventoryState.Item]:
 	var items: Array[InventoryState.Item] = []
 	if _inventory == null:
@@ -458,9 +506,7 @@ func _all_items() -> Array[InventoryState.Item]:
 		var worn: InventoryState.Item = _inventory.item_in(slot)
 		if worn != null:
 			items.append(worn)
-	for item: InventoryState.Item in _inventory.bag:
-		if not item.is_stackable():
-			items.append(item)
+	items.append_array(_inventory.bag)
 	return items
 
 
@@ -481,9 +527,23 @@ func _refresh() -> void:
 		view.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
 		view.show_item(item)
 		view.drop_highlight = 1 if item.uid == _selected_uid else 0
-		view.pressed.connect(_select.bind(item.uid))
+		view.pressed.connect(_on_pick_pressed.bind(item.uid))
 		_pick_grid.add_child(view)
 	_refresh_selected()
+
+
+## Toque num quadro da lista: peça = escolhe; rubi = vai para o encaixe da pedra; outro material/poção = aviso.
+func _on_pick_pressed(uid: String) -> void:
+	var item: InventoryState.Item = _find(uid)
+	if item != null and item.is_stackable():
+		if _mode == "upgrade" and STONE_BONUS.has(item.item_id) and not _waiting:
+			_stone_id = item.item_id
+			_result_label.text = ""
+			_refresh_button()
+		else:
+			_show_message(I18n.t("smith.not_usable", {"item": item.name}), FAIL_COLOR)
+		return
+	_select(uid)
 
 
 func _select(uid: String) -> void:
@@ -580,27 +640,36 @@ func _choose_attribute(id: String) -> void:
 func _refresh_button() -> void:
 	var item: InventoryState.Item = _find(_selected_uid)
 	# Pedra garantida ([JOGO-27]): só quando há pedra e a chance não é 100%.
-	var stone_useful: bool = item != null and _stones > 0 and item.upgrade_chance < 1.0
-	_stone_button.visible = stone_useful
-	if not stone_useful:
-		_use_stone = false
-	_stone_button.text = I18n.t("smith.using_stone" if _use_stone else "smith.use_stone", {"n": _stones})
-	_stone_button.modulate = Color(1, 1, 1) if _use_stone else Color(1, 1, 1, 0.6)
+	if _stone_count(_stone_id) <= 0:
+		_stone_id = ""
+	_refresh_stone_slot()
+	var bonus: float = STONE_BONUS.get(_stone_id, 0.0) if item != null and item.upgrade_chance < 1.0 else 0.0
 	if item == null:
 		_upgrade_button.text = I18n.t("smith.upgrade")
 		_upgrade_button.disabled = true
 		return
-	var chance: String = "%d%%" % roundi(item.upgrade_chance * 100.0) if item.upgrade_chance >= 0.01 else "1%"
-	if _use_stone:
-		chance = "100%"
+	var chance: String = "%d%%" % roundi(minf(1.0, item.upgrade_chance + bonus) * 100.0) if item.upgrade_chance + bonus >= 0.01 else "1%"
 	_upgrade_button.text = I18n.t("smith.upgrade_to", {"level": item.level + 1, "n": InventoryView.format_gold(item.upgrade_cost), "chance": chance})
 	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost
 	if not _waiting and _selected_attribute.is_empty() and _result_label.text.is_empty():
 		_show_message(I18n.t("smith.pick_attr"), Color(1, 1, 1, 0.55))
 	elif not _waiting and _gold < item.upgrade_cost and _result_label.text.is_empty():
 		_show_message(I18n.t("common.not_enough_gold"), FAIL_COLOR)
-	elif not _waiting and not _use_stone and item.upgrade_chance < 1.0 and _result_label.text.is_empty():
+	elif not _waiting and bonus <= 0.0 and item.upgrade_chance < 1.0 and _result_label.text.is_empty():
 		_show_message(I18n.t("smith.fail_warning", {"level": item.level}), Color(1, 1, 1, 0.55))
+
+
+## Encaixe: vazio = quadro em branco; com rubi = o item dele (ícone + quantidade), sempre do mesmo tamanho.
+func _refresh_stone_slot() -> void:
+	_stone_slot.visible = _mode == "upgrade"
+	var shown: InventoryState.Item = null
+	if not _stone_id.is_empty() and _inventory != null:
+		for item: InventoryState.Item in _inventory.bag:
+			if item.item_id == _stone_id:
+				shown = item
+				break
+	_stone_slot.show_item(shown)
+	_stone_slot.tooltip_text = I18n.t("smith.stone_hint") if shown == null else "%s (+%d%%)" % [shown.name, roundi(STONE_BONUS[_stone_id] * 100.0)]
 
 
 func _on_upgrade_pressed() -> void:
@@ -612,8 +681,8 @@ func _on_upgrade_pressed() -> void:
 	_refresh_button()
 	var item: InventoryState.Item = _find(_selected_uid)
 	_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
-	upgrade_requested.emit(_selected_uid, _selected_attribute, _use_stone)
-	_use_stone = false
+	upgrade_requested.emit(_selected_uid, _selected_attribute, _stone_id)
+	_stone_id = ""
 
 
 # --- Fundir ([JOGO-20]) ---
@@ -650,6 +719,7 @@ func _set_mode(mode: String) -> void:
 	_pick_label.visible = not furnace
 	_pick_scroll.visible = not furnace
 	_side.visible = _side_list and not furnace
+	_refresh_stone_slot()
 	if mode == "shop" and _offers.is_empty():
 		shop_open_requested.emit()
 	_set_shop_buy(_shop_buy)

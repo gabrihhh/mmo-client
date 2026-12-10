@@ -1,6 +1,6 @@
 extends SceneTree
 ## Desenha os ícones (pixel art 48×48) dos itens empilháveis da alquimia ([JOGO-34]): areia, vidro, cogumelo
-## vermelho, cogumelo azul, poção de vida e poção de mana. Cada um é um mapa de letras 16×16 (uma letra = uma cor de
+## vermelho, cogumelo azul, poção de vida, poção de mana e os rubis ([JOGO-39]: fragmento, vermelho, azul, amarelo, branco). Cada um é um mapa de letras 16×16 (uma letra = uma cor de
 ## [constant PALETTE]) com contorno escuro automático, aumentado 3× sem filtro. Saída: `assets/icons/items/<itemId>.png`
 ## (lidos por [ItemIcons]).
 ##
@@ -38,6 +38,11 @@ const PALETTE: Dictionary[String, Color] = {
 	"u": Color8(80, 140, 250),
 	"U": Color8(30, 70, 170),
 	"c": Color8(160, 205, 255),
+	# Rubi amarelo (claro / escuro / brilho) e rubi branco (claro / escuro).
+	"e": Color8(255, 214, 72),
+	"E": Color8(196, 140, 16),
+	"f": Color8(255, 244, 176),
+	"V": Color8(160, 168, 200),
 }
 
 ## Montinho de areia com uma conchinha.
@@ -120,6 +125,46 @@ const POTION: Array[String] = [
 	"................",
 ]
 
+## Rubi lapidado ("X" claro, "Y" escuro, "Z" brilho).
+const RUBY: Array[String] = [
+	"................",
+	"................",
+	"................",
+	"....XXXXXXXX....",
+	"...XZZXXXXXXY...",
+	"..XZXXXXXXXXXY..",
+	"..XXXXXXXXXXYY..",
+	"...XXXXXXXXYY...",
+	"....XXXXXXYY....",
+	".....XXXXYY.....",
+	"......XXYY......",
+	".......YY.......",
+	"................",
+	"................",
+	"................",
+	"................",
+]
+
+## Fragmento de rubi (pedacinho de pedra).
+const FRAGMENT: Array[String] = [
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	"................",
+	".......XX.......",
+	"......XZXX......",
+	".....XZXXXY.....",
+	".....XXXXXY.....",
+	"......XXYY......",
+	".......YY.......",
+	"................",
+	"................",
+	"................",
+	"................",
+]
+
 
 func _init() -> void:
 	_save(_icon(SAND, {}), "sand")
@@ -128,6 +173,11 @@ func _init() -> void:
 	_save(_icon(MUSHROOM, {"X": "u", "Y": "U"}), "blue_mushroom")
 	_save(_icon(POTION, {"X": "r", "Y": "R", "Z": "o"}), "health_potion")
 	_save(_icon(POTION, {"X": "u", "Y": "U", "Z": "c"}), "mana_potion")
+	_save(_icon(FRAGMENT, {"X": "r", "Y": "R", "Z": "o"}), "ruby_fragment")
+	_save(_icon(RUBY, {"X": "r", "Y": "R", "Z": "o"}), "ruby_red")
+	_save(_icon(RUBY, {"X": "u", "Y": "U", "Z": "c"}), "ruby_blue")
+	_save(_icon(RUBY, {"X": "e", "Y": "E", "Z": "f"}), "ruby_yellow")
+	_save(_icon(RUBY, {"X": "w", "Y": "V", "Z": "h"}), "ruby_white")
 	print("ícones da alquimia: ok -> ", OUT_DIR)
 	quit()
 

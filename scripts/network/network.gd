@@ -869,11 +869,11 @@ func send_respawn() -> void:
 		_send(Protocol.MSG_RESPAWN, {})
 
 
-## Ferreiro ([JOGO-16]): melhora [param uid] em [param attribute]; [param guaranteed] = gastar uma pedra garantida da
-## Loja premium ([JOGO-27]; o servidor só gasta se a chance for menor que 100%).
-func send_upgrade(uid: String, attribute: String, guaranteed: bool = false) -> void:
+## Ferreiro ([JOGO-16]): melhora [param uid] em [param attribute]; [param stone] = itemId do rubi no encaixe da pedra
+## ([JOGO-39]; "" = sem pedra). O servidor soma o bônus à chance e gasta 1 rubi só se a chance sem ele for menor que 100%.
+func send_upgrade(uid: String, attribute: String, stone: String = "") -> void:
 	if _authenticated:
-		_send(Protocol.MSG_UPGRADE, {"uid": uid, "attribute": attribute, "guaranteed": guaranteed})
+		_send(Protocol.MSG_UPGRADE, {"uid": uid, "attribute": attribute, "stone": stone if not stone.is_empty() else null})
 
 
 ## Trocou o nome ([JOGO-38]): o nome novo vale no [member username], no meu boneco (o servidor também manda

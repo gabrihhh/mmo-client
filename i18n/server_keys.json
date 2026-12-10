@@ -1063,9 +1063,13 @@
    "params": [],
    "pt": "Esse item não aceita esse atributo."
   },
+  "srv.upgrade.invalid_stone": {
+   "params": [],
+   "pt": "Esse item não é uma pedra de melhoria."
+  },
   "srv.upgrade.no_stone": {
    "params": [],
-   "pt": "Você não tem pedra de melhoria garantida."
+   "pt": "Você não tem essa pedra de melhoria."
   },
   "srv.version_mismatch": {
    "params": [
@@ -1246,6 +1250,16 @@
   "item.ranger_jerkin.name": "Gibão de couro",
   "item.red_mushroom.desc": "Cresce perto das árvores. Vira poção de vida na Bancada de alquimia.",
   "item.red_mushroom.name": "Cogumelo vermelho",
+  "item.ruby_blue.desc": "Pedra de melhoria: +25% de chance de dar certo no ferreiro. Na Bancada de alquimia, 3 viram 1 rubi amarelo.",
+  "item.ruby_blue.name": "Rubi azul",
+  "item.ruby_fragment.desc": "Cai de qualquer monstro. Na Bancada de alquimia, 10 viram 1 rubi vermelho.",
+  "item.ruby_fragment.name": "Fragmento de rubi",
+  "item.ruby_red.desc": "Pedra de melhoria: +10% de chance de dar certo no ferreiro. Na Bancada de alquimia, 3 viram 1 rubi azul.",
+  "item.ruby_red.name": "Rubi vermelho",
+  "item.ruby_white.desc": "Pedra de melhoria: +100% de chance, a melhoria dá certo sempre. Também vendido na Loja premium.",
+  "item.ruby_white.name": "Rubi branco",
+  "item.ruby_yellow.desc": "Pedra de melhoria: +50% de chance de dar certo no ferreiro. Na Bancada de alquimia, 3 viram 1 rubi branco.",
+  "item.ruby_yellow.name": "Rubi amarelo",
   "item.sand.desc": "Areia fina da praia. Na Fornalha do Ferreiro, 2 viram 1 vidro.",
   "item.sand.name": "Areia",
   "map.bosque.name": "Bosque dos Gemidos",
@@ -1331,8 +1345,8 @@
   "product.storage_tab.name": "Aba do Armazém",
   "product.trail_stardust.desc": "Pó de estrelas que fica para trás ao andar.",
   "product.trail_stardust.name": "Rastro Estelar",
-  "product.upgrade_stone.desc": "Uma melhoria no ferreiro que não falha (você ainda paga as moedas). Só é gasta quando a chance é menor que 100%.",
-  "product.upgrade_stone.name": "Pedra de melhoria garantida",
+  "product.upgrade_stone.desc": "Pedra de melhoria que vai para a mochila: no encaixe do ferreiro a melhoria dá certo sempre (você ainda paga as moedas). Só é gasta quando a chance é menor que 100%.",
+  "product.upgrade_stone.name": "Rubi branco (pedra garantida)",
   "product.vip_30d.desc": "+20% de XP e de moedas dos monstros, +1 aba no Armazém e +5 vagas no Mercado por 30 dias.",
   "product.vip_30d.name": "VIP 30 dias",
   "product.xp_boost_1h.desc": "Dobra a XP dos monstros por 1 hora (soma com o VIP).",
