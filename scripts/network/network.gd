@@ -627,10 +627,10 @@ func send_colosseum_open() -> void:
 		_send(Protocol.MSG_COLOSSEUM_OPEN, {})
 
 
-## Entra na fila do [param mode] com a [param build] (slot → conjunto). O servidor confere praça, bloqueio e healer.
-func send_colosseum_queue(mode: String, build: Dictionary[String, String]) -> void:
+## Entra na fila do [param mode] com as peças que está vestindo (o servidor lê da conta). Ele confere praça, bloqueio e healer.
+func send_colosseum_queue(mode: String) -> void:
 	if is_in_zone():
-		_send(Protocol.MSG_COLOSSEUM_QUEUE, {"mode": mode, "build": build})
+		_send(Protocol.MSG_COLOSSEUM_QUEUE, {"mode": mode})
 
 
 ## Sai da fila (na janela de aceite conta como recusa).
@@ -645,11 +645,10 @@ func send_colosseum_answer(accept: bool) -> void:
 		_send(Protocol.MSG_COLOSSEUM_ACCEPT if accept else Protocol.MSG_COLOSSEUM_DECLINE, {})
 
 
-## [param count] das 20 escolhas da preparação de uma vez: peça [param slot] → [param attribute] (cada uma pela regra
-## +1 novo / +2 repetido; o servidor usa no máximo o que falta).
-func send_colosseum_point(slot: String, attribute: String, count: int = 1) -> void:
+## A arena terminou de carregar: o servidor começa a contagem 3-2-1 quando todos mandarem (30 s no máximo).
+func send_colosseum_ready() -> void:
 	if is_in_zone():
-		_send(Protocol.MSG_COLOSSEUM_POINT, {"slot": slot, "attribute": attribute, "count": clampi(count, 1, 20)})
+		_send(Protocol.MSG_COLOSSEUM_READY, {})
 
 
 ## Botão "Sair da partida" (abandono: sem prêmio, perde ranking e 10 min sem fila).

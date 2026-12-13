@@ -155,25 +155,13 @@
    "params": [],
    "pt": "O 1x1 não aceita Curandeiro na mão."
   },
-  "srv.colosseum.invalid_attribute": {
-   "params": [],
-   "pt": "Esse atributo não é do conjunto dessa peça."
-  },
   "srv.colosseum.left_square": {
    "params": [],
    "pt": "Você saiu da praça e saiu da fila do Coliseu."
   },
-  "srv.colosseum.no_choices": {
-   "params": [],
-   "pt": "Você já usou as 20 escolhas."
-  },
   "srv.colosseum.not_in_match": {
    "params": [],
    "pt": "Você não está numa partida."
-  },
-  "srv.colosseum.not_in_prep": {
-   "params": [],
-   "pt": "As escolhas são só na preparação."
   },
   "srv.colosseum.not_in_square": {
    "params": [],

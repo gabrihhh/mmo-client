@@ -1,15 +1,15 @@
 class_name ColosseumPanel
 extends PixelMenuPanel
-## Menu → "Coliseu" ([JOGO-28]): escolher o **modo** (1x1 / 2x2 / 3x3) e a **build** (um conjunto por slot: mão,
-## cabeça, peito, pés; tocar troca o conjunto) e entrar/sair da fila. Mostra o papel que a mão dá (Curandeiro =
+## Menu → "Coliseu" ([JOGO-28]): escolher o **modo** (1x1 / 2x2 / 3x3) e entrar/sair da fila. Quem entra luta com as
+## **peças que está vestindo** (mostradas aqui; sem peça, vai sem). Mostra o papel que a mão dá (Curandeiro =
 ## healer, o resto = DPS; o 1x1 não aceita healer), o ranking em cada modo, os Pontos de Coliseu, quantos esperam
 ## em cada fila, as partidas premiadas hoje e o bloqueio (abandono/recusas). A fila só se entra nas pedras da praça
 ## (o servidor confere e recusa com aviso). Tudo vem do servidor ([ColosseumData.Info]).
 
 ## Abriu o painel: pede o estado ([method Network.send_colosseum_open]).
 signal open_requested
-## Entrar na fila do [param mode] com a [param build] (slot → conjunto).
-signal queue_requested(mode: String, build: Dictionary[String, String])
+## Entrar na fila do [param mode] (vai com as peças vestidas).
+signal queue_requested(mode: String)
 ## Sair da fila.
 signal leave_requested
 
@@ -24,10 +24,10 @@ const _ROLE_TEXT: Dictionary[String, String] = {"dps": "colosseum.role_dps", "he
 
 var _info: ColosseumData.Info = null
 var _mode: String = "1x1"
-## Build escolhida (slot → conjunto); começa toda Mago.
-var _build: Dictionary[String, String] = {"hand": "Mago", "head": "Mago", "chest": "Mago", "feet": "Mago"}
+## Conjunto de cada peça vestida (slot → conjunto; "" = sem peça), do inventário real.
+var _worn: Dictionary[String, String] = {"hand": "", "head": "", "chest": "", "feet": ""}
 var _mode_buttons: Dictionary[String, Button] = {}
-var _slot_buttons: Dictionary[String, Button] = {}
+var _slot_labels: Dictionary[String, Label] = {}
 var _role: Label = null
 var _status: Label = null
 var _queue_button: Button = null
@@ -60,14 +60,13 @@ func _init() -> void:
 		modes.add_child(button)
 		_mode_buttons[mode] = button
 	content.add_child(modes)
-	var build_hint: Label = PixelMenuPanel.make_label("", DIM_COLOR)
-	I18n.bind(build_hint, "colosseum.build_hint")
-	content.add_child(build_hint)
+	var gear_hint: Label = PixelMenuPanel.make_label("", DIM_COLOR)
+	I18n.bind(gear_hint, "colosseum.gear_hint")
+	content.add_child(gear_hint)
 	for slot: String in ColosseumData.SLOTS:
-		var button: Button = PixelMenuPanel.make_button("", true)
-		button.pressed.connect(_next_set.bind(slot))
-		content.add_child(button)
-		_slot_buttons[slot] = button
+		var label: Label = PixelMenuPanel.make_label("")
+		content.add_child(label)
+		_slot_labels[slot] = label
 	_role = PixelMenuPanel.make_label("", GOLD_COLOR)
 	_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_role)
@@ -104,25 +103,23 @@ func show_message(text: String, warning: bool = true) -> void:
 	_message.add_theme_color_override("font_color", WARN_COLOR if warning else OK_COLOR)
 
 
-## Papel da build atual: a mão decide.
+## Inventário real novo (vestiu ou tirou peça): atualiza as peças que vão para a arena.
+func show_inventory(inventory: InventoryState) -> void:
+	for slot: String in ColosseumData.SLOTS:
+		var item: InventoryState.Item = inventory.item_in(slot)
+		_worn[slot] = "" if item == null else item.set_name
+	_refresh()
+
+
+## Papel de quem entra agora: a mão decide (sem arma = DPS).
 func _role_id() -> String:
-	return "healer" if _build["hand"] == ColosseumData.HEALER_SET else "dps"
+	return "healer" if _worn["hand"] == ColosseumData.HEALER_SET else "dps"
 
 
 func _set_mode(mode: String) -> void:
 	if _info != null and not _info.queued.is_empty():
 		return
 	_mode = mode
-	_message.text = ""
-	_refresh()
-
-
-## Troca o conjunto do [param slot] pelo próximo da lista.
-func _next_set(slot: String) -> void:
-	if _info != null and not _info.queued.is_empty():
-		return
-	var index: int = ColosseumData.SETS.find(_build[slot])
-	_build[slot] = ColosseumData.SETS[(index + 1) % ColosseumData.SETS.size()]
 	_message.text = ""
 	_refresh()
 
@@ -134,8 +131,7 @@ func _on_queue_pressed() -> void:
 	if _mode == "1x1" and _role_id() == "healer":
 		show_message(I18n.t("colosseum.no_healer_1x1"))
 		return
-	var build: Dictionary[String, String] = _build.duplicate()
-	queue_requested.emit(_mode, build)
+	queue_requested.emit(_mode)
 
 
 func _refresh() -> void:
@@ -146,9 +142,9 @@ func _refresh() -> void:
 		PixelMenuPanel.mark_tab(_mode_buttons[mode], mode == _mode)
 		_mode_buttons[mode].tooltip_text = I18n.t("colosseum.mode_tooltip", {"rating": rating, "n": waiting})
 		_mode_buttons[mode].disabled = queued and mode != _mode
-	for slot: String in _slot_buttons:
-		_slot_buttons[slot].text = "%s: %s" % [ColosseumData.slot_name(slot), I18n.set_name(_build[slot])]
-		_slot_buttons[slot].disabled = queued
+	for slot: String in _slot_labels:
+		var set_id: String = _worn[slot]
+		_slot_labels[slot].text = "%s: %s" % [ColosseumData.slot_name(slot), I18n.set_name(set_id) if not set_id.is_empty() else I18n.t("colosseum.no_piece")]
 	var role: String = _role_id()
 	_role.text = I18n.t("colosseum.role", {"role": I18n.t(_ROLE_TEXT.get(role, "colosseum.role_dps"))})
 	if _mode == "1x1" and role == "healer":

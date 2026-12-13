@@ -141,12 +141,10 @@ signal trade_cancel_requested
 ## Coliseu ([JOGO-28]): abriu a tela (pede o estado), entrar/sair da fila, responder à partida encontrada e o botão
 ## "Sair da partida" (abandono) dentro da arena.
 signal colosseum_open_requested
-signal colosseum_queue_requested(mode: String, build: Dictionary[String, String])
+signal colosseum_queue_requested(mode: String)
 signal colosseum_leave_requested
 signal colosseum_answered(accept: bool)
 signal colosseum_leave_match_requested
-## Coliseu: [param count] das 20 escolhas da preparação de uma vez (peça [param slot] → [param attribute]).
-signal colosseum_point_requested(slot: String, attribute: String, count: int)
 
 ## Quantas cartas de habilidade a HUD mostra ([JOGO-01]: 3 da arma + cabeça + peito + pés).
 const CARD_COUNT: int = 6
@@ -314,13 +312,11 @@ var _colosseum_button: Button = null
 var _colosseum_found: ColosseumFoundPanel = null
 var _leave_match_button: Button = null
 var _arena_bar: Label = null
+## Número grande da contagem 3-2-1 antes do round 1 (centro da tela; só na fase `prep`).
+var _countdown_label: Label = null
 var _arena_mode: bool = false
 ## Toque em "Sair da partida" armado (o 2º toque confirma); volta a desarmar sozinho.
 var _leave_match_armed: bool = false
-## Preparação (20 escolhas, embaixo; não pausa), o botão "Escolhas" que a mostra de novo e se o jogador escondeu.
-var _prep_panel: ColosseumPrepPanel = null
-var _prep_button: Button = null
-var _prep_hidden: bool = false
 ## Tela de fim da partida (já na praça).
 var _colosseum_result_panel: ColosseumResultPanel = null
 ## Fila do Coliseu ([JOGO-28]): aviso pequeno no topo enquanto espera ("Fila do Coliseu 1x1 · 0:42"); tocar reabre o
@@ -552,6 +548,7 @@ func set_abilities(abilities: Array[AbilityView]) -> void:
 ## Ver mmo-docs [JOGO-04].
 func set_inventory(inventory: InventoryState) -> void:
 	_inventory = inventory
+	_colosseum_panel.show_inventory(inventory)
 	_inventory_view.show_inventory(inventory)
 	_blacksmith_panel.show_inventory(inventory)
 	_storage_panel.show_inventory(inventory)
@@ -1691,7 +1688,7 @@ func _build_colosseum_ui() -> void:
 	_colosseum_panel.close_pressed.connect(_open_panel.bind(null))
 	_colosseum_panel.back_pressed.connect(_open_panel.bind(_menu_panel))
 	_colosseum_panel.open_requested.connect(colosseum_open_requested.emit)
-	_colosseum_panel.queue_requested.connect(func(mode: String, build: Dictionary[String, String]) -> void: colosseum_queue_requested.emit(mode, build))
+	_colosseum_panel.queue_requested.connect(func(mode: String) -> void: colosseum_queue_requested.emit(mode))
 	_colosseum_panel.leave_requested.connect(colosseum_leave_requested.emit)
 	_colosseum_button = _ranking_button.duplicate() as Button
 	_colosseum_button.name = "ColosseumButton"
@@ -1721,25 +1718,17 @@ func _build_colosseum_ui() -> void:
 	_arena_bar.visible = false
 	root.add_child(_arena_bar)
 	root.move_child(_arena_bar, _menu_dimmer.get_index())
-	_prep_panel = ColosseumPrepPanel.new()
-	root.add_child(_prep_panel)
-	root.move_child(_prep_panel, _menu_dimmer.get_index())
-	_prep_panel.point_chosen.connect(func(slot: String, attribute: String, count: int) -> void: colosseum_point_requested.emit(slot, attribute, count))
-	_prep_panel.hide_pressed.connect(func() -> void:
-		_prep_hidden = true
-		_refresh_prep())
-	_prep_button = PixelMenuPanel.make_button(I18n.t("hud.choices"))
-	_prep_button.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_prep_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prep_button.offset_top = 270.0
-	_prep_button.offset_left = -150.0
-	_prep_button.offset_right = 150.0
-	_prep_button.visible = false
-	_prep_button.pressed.connect(func() -> void:
-		_prep_hidden = false
-		_refresh_prep())
-	root.add_child(_prep_button)
-	root.move_child(_prep_button, _menu_dimmer.get_index())
+	_countdown_label = PixelMenuPanel.make_label("")
+	_countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_countdown_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_countdown_label.add_theme_font_size_override("font_size", 220)
+	_countdown_label.add_theme_constant_override("outline_size", 16)
+	_countdown_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_countdown_label.visible = false
+	root.add_child(_countdown_label)
+	root.move_child(_countdown_label, _menu_dimmer.get_index())
 	_queue_chip = PixelMenuPanel.make_button("")
 	PixelMenuPanel.set_icon(_queue_chip, "icon_colosseum", 28)
 	_queue_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -1758,18 +1747,6 @@ func _build_colosseum_ui() -> void:
 	_colosseum_result_panel.close_pressed.connect(_open_panel.bind(null))
 	_colosseum_result_panel.back_pressed.connect(_open_panel.bind(null))
 	_refresh_menu_height()
-
-
-## Preparação: o painel das escolhas aparece enquanto há escolhas (e o jogador não escondeu); escondido, fica o botão
-## "Escolhas" com quantas faltam.
-func _refresh_prep() -> void:
-	if _prep_panel == null:
-		return
-	var choosing: bool = _arena_mode and _prep_panel.has_choices()
-	_prep_panel.visible = choosing and not _prep_hidden
-	_prep_button.visible = choosing and _prep_hidden
-	if _prep_button.visible and _arena_state != null:
-		_prep_button.text = I18n.t("hud.choices_n", {"n": _arena_state.choices_left})
 
 
 ## Liga/desliga o modo arena do Coliseu ([JOGO-28]): na arena o inventário real, a Loja, o Grupo e o Coliseu somem
@@ -1841,12 +1818,9 @@ func show_colosseum_cancelled(reason: String, requeued: bool, ban_seconds: int) 
 	_colosseum_panel.show_message(text, not requeued)
 
 
-## Coliseu: recusa do servidor (praça, bloqueio, healer no 1x1...) aparece no painel, se aberto; uma escolha da
-## preparação recusada libera o painel das escolhas de novo.
+## Coliseu: recusa do servidor (praça, bloqueio, healer no 1x1...) aparece no painel, se aberto.
 func show_colosseum_error(message: String) -> void:
 	_colosseum_panel.show_message(message)
-	if _arena_state != null:
-		_prep_panel.set_state(_arena_state)
 
 
 ## Coliseu: placar novo da partida (fase, round, tempo).
@@ -1854,9 +1828,7 @@ func set_colosseum_state(state: ColosseumData.MatchState) -> void:
 	_arena_state = state
 	if state != null:
 		_colosseum_found.close()
-		_prep_panel.set_state(state)
 	_refresh_arena_bar()
-	_refresh_prep()
 
 
 ## Coliseu: fim da partida (o prêmio já entrou na conta): abre a tela de fim.
@@ -1891,8 +1863,10 @@ func _refresh_arena_bar() -> void:
 	var clock: String = "%d:%02d" % [seconds / 60, seconds % 60]
 	var text: String = ""
 	match state.phase:
+		ColosseumData.PHASE_LOADING:
+			text = I18n.t("arena.loading", {"time": clock})
 		ColosseumData.PHASE_PREP:
-			text = I18n.t("arena.prep", {"time": clock, "n": state.choices_left})
+			text = I18n.t("arena.prep")
 		ColosseumData.PHASE_ROUND:
 			text = I18n.t("arena.round", {"round": state.round, "mine": mine, "theirs": theirs, "time": clock})
 		ColosseumData.PHASE_PAUSE:
@@ -1902,6 +1876,9 @@ func _refresh_arena_bar() -> void:
 	if _arena_dead and state.phase == ColosseumData.PHASE_ROUND:
 		text += "\n" + I18n.t("arena.dead")
 	_arena_bar.text = text
+	_countdown_label.visible = state.phase == ColosseumData.PHASE_PREP
+	if _countdown_label.visible:
+		_countdown_label.text = str(maxi(1, ceili((state.seconds_left * 1000.0 - (Time.get_ticks_msec() - state.received_ms)) / 1000.0)))
 
 
 ## "Sair da partida": 1º toque arma ("Tocar de novo para sair"), 2º confirma o abandono.
@@ -2118,9 +2095,6 @@ func _on_language_changed() -> void:
 		_refresh_window_buttons()
 	if _leave_match_button != null and not _leave_match_armed:
 		_leave_match_button.text = I18n.t("hud.leave_match")
-	if _prep_button != null:
-		_prep_button.text = I18n.t("hud.choices")
-		_refresh_prep()
 
 
 ## Medidor de desempenho ([INFRA-12]): linha pequena logo acima da moldura de baixo (ping, rede, FPS) e, na Configuração, "Medidor de

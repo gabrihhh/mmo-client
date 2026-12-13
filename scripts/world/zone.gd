@@ -225,12 +225,13 @@ func _ready() -> void:
 	Network.instance.colosseum_cancelled.connect(_hud.show_colosseum_cancelled)
 	Network.instance.colosseum_state_changed.connect(_on_colosseum_state)
 	Network.instance.colosseum_result_received.connect(_on_colosseum_result)
-	_hud.colosseum_point_requested.connect(Network.instance.send_colosseum_point)
 	_hud.set_arena_mode(Network.instance.is_arena())
 	_hud.set_colosseum_state(Network.instance.colosseum_state)
 	# Fim de partida que chegou junto com o welcome da volta (antes desta cena existir).
 	_on_colosseum_result(null)
 	_start_colosseum_bot()
+	if Network.instance.is_arena():
+		_announce_arena_ready()
 
 	_aim_preview = AimPreview.new()
 	_aim_preview.name = "AimPreview"
@@ -355,6 +356,15 @@ func _on_trade_notice(_code: String, message: String) -> void:
 	_hud.end_trade(message)
 
 
+## Arena carregada ([JOGO-28]): uns quadros depois de montar a cena avisa o servidor, que começa a contagem 3-2-1
+## quando todos avisarem (quem passa de 30 s sem avisar cancela a partida).
+func _announce_arena_ready() -> void:
+	for _frame: int in range(3):
+		await get_tree().process_frame
+	if is_inside_tree():
+		Network.instance.send_colosseum_ready()
+
+
 ## Dev/testes do Coliseu ([JOGO-28]): `-- --colosseum=1x1` (ou 2x2/3x3; `--colosseum-healer` = mão Curandeiro) entra na
 ## fila sozinho ao chegar na zona comum (nas pedras da praça) e aceita a partida encontrada. Duas janelas com isso
 ## jogam uma partida sem clicar.
@@ -387,23 +397,19 @@ var _bot_mode: String = ""
 func _bot_queue() -> void:
 	if not is_inside_tree():
 		return
-	var hand: String = ColosseumData.HEALER_SET if COLOSSEUM_BOT_HEALER_ARG in OS.get_cmdline_user_args() else "Mago"
-	var build: Dictionary[String, String] = {"hand": hand, "head": "Cavaleiro", "chest": "Cavaleiro", "feet": "Atirador"}
 	print("[coliseu-bot] entrando na fila %s" % _bot_mode)
-	Network.instance.send_colosseum_queue(_bot_mode, build)
+	Network.instance.send_colosseum_queue(_bot_mode)
 
 
 func _bot_on_found(_mode: String, _seconds: int, _total: int) -> void:
 	Network.instance.send_colosseum_answer(true)
 
 
-## Na preparação faz 5 escolhas (1º atributo da peça da mão) e deixa o resto para o sorteio do servidor.
+## Só mostra o placar no console.
 func _bot_on_state(state: ColosseumData.MatchState) -> void:
 	if state == null:
 		return
-	print("[coliseu-bot] placar: %s round %d %d x %d, escolhas %d" % [state.phase, state.round, state.score[0], state.score[1], state.choices_left])
-	if state.phase == ColosseumData.PHASE_PREP and state.choices_left > 15 and not state.pieces.is_empty() and not state.pieces[0].allowed.is_empty():
-		Network.instance.send_colosseum_point(state.pieces[0].slot, state.pieces[0].allowed[0])
+	print("[coliseu-bot] placar: %s round %d %d x %d" % [state.phase, state.round, state.score[0], state.score[1]])
 
 
 func _bot_on_result(result: ColosseumData.Result) -> void:

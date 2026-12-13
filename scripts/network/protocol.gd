@@ -55,6 +55,9 @@ extends RefCounted
 ## v41: Coliseu ([JOGO-28]): colosseum_open/queue/leave/accept/decline/point/leave_match → colosseum_info/found/
 ## accept_status/cancelled/state/result; [code]kind[/code]/[code]arena[/code] no welcome; categorias colosseum_* no
 ## ranking; erros in_colosseum e colosseum_*; [code]pieces[/code] (minhas peças de arena) no colosseum_state.
+## v57: Coliseu com o corpo de verdade ([JOGO-28]): colosseum_queue só com o modo; some colosseum_point, o erro
+## colosseum_no_choices e [code]choicesLeft[/code]/[code]pieces[/code] do colosseum_state; entra colosseum_ready e a fase
+## [code]loading[/code] (30 s; passou, partida cancelada) antes da contagem [code]prep[/code] (3-2-1).
 ## v42: [code]weapon[/code] no [constant MSG_CHOOSE_BODY] (arma inicial, chega vestida, [CLI-09]).
 ## v43: ataque simples livre ([JOGO-05]): sai a mensagem attack (alvo fixo) e o [code]target[/code] do me; o golpe vai
 ## como [constant MSG_CAST] com o id do ataque da arma e uma direção; [code]arc[/code]/[code]maxTargets[/code] na
@@ -228,8 +231,9 @@ const MSG_COLOSSEUM_LEAVE: String = "colosseum_leave"
 const MSG_COLOSSEUM_ACCEPT: String = "colosseum_accept"
 ## Recusa a partida encontrada (sem payload).
 const MSG_COLOSSEUM_DECLINE: String = "colosseum_decline"
-## Escolhas da preparação: { slot, attribute, count } (count = quantas de uma vez, 1–20).
-const MSG_COLOSSEUM_POINT: String = "colosseum_point"
+## A arena terminou de carregar aqui (sem payload): a contagem 3-2-1 começa quando todos mandam; quem passa de 30 s
+## sem carregar cancela a partida. v57.
+const MSG_COLOSSEUM_READY: String = "colosseum_ready"
 ## Botão "Sair da partida" (abandono; sem payload).
 const MSG_COLOSSEUM_LEAVE_MATCH: String = "colosseum_leave_match"
 ## Abre o baú de um acampamento (perto e aberto): {chestId}. Resposta: [constant MSG_CHEST_LOOT] ou erro. [JOGO-19]
@@ -419,8 +423,8 @@ const MSG_COLOSSEUM_FOUND: String = "colosseum_found"
 const MSG_COLOSSEUM_ACCEPT_STATUS: String = "colosseum_accept_status"
 ## A partida encontrada caiu: { reason: "you_refused"|"other_refused", requeued, banSeconds }.
 const MSG_COLOSSEUM_CANCELLED: String = "colosseum_cancelled"
-## Placar: { mode, phase: "prep"|"round"|"pause"|"over", round, score: [a, b], secondsLeft, choicesLeft, team,
-## teams: [[{ id, name, build, abandoned }], [...]], pieces: [{ slot, set, itemId, attrs, allowed }] }.
+## Placar: { mode, phase: "loading"|"prep"|"round"|"pause"|"over", round, score: [a, b], secondsLeft, team,
+## teams: [[{ id, name, build, abandoned }], [...]] } ([code]build[/code] = conjunto de cada peça vestida, "" = sem peça).
 const MSG_COLOSSEUM_STATE: String = "colosseum_state"
 ## Fim para você: { mode, outcome: "win"|"loss"|"draw"|"abandon", annulled, winner, score, gold, xp, points,
 ## ratingDelta, rating, rewarded, level }.
@@ -533,7 +537,6 @@ const ERR_COLOSSEUM_HEALER_NOT_ALLOWED: String = "colosseum_healer_not_allowed"
 const ERR_COLOSSEUM_GUEST: String = "colosseum_guest"
 const ERR_COLOSSEUM_NOT_PENDING: String = "colosseum_not_pending"
 const ERR_COLOSSEUM_NOT_IN_PREP: String = "colosseum_not_in_prep"
-const ERR_COLOSSEUM_NO_CHOICES: String = "colosseum_no_choices"
 const ERR_NOT_FRIENDS: String = "not_friends"
 ## Loja premium ([JOGO-27]): Diamantes a menos que o preço (a Loja leva aos pacotes).
 const ERR_NOT_ENOUGH_DIAMONDS: String = "not_enough_diamonds"
