@@ -80,7 +80,6 @@ var _sim: Movement.State = Movement.State.new()
 var _previous_sim: Movement.State = Movement.State.new()
 ## Tempo acumulado ainda não simulado, em segundos.
 var _accumulator: float = 0.0
-var _next_seq: int = 1
 var _pending: Array[PendingInput] = []
 ## Deslocamento visual que esconde correções pequenas; decai até zero.
 var _visual_offset: Vector3 = Vector3.ZERO
@@ -257,8 +256,7 @@ func _simulate_tick(network: Network, step_seconds: float) -> void:
 	var dashing: bool = _dash_steps_left > 0
 	if direction.length() < _MIN_INPUT and not dashing:
 		return
-	var input: PendingInput = PendingInput.new(_next_seq, direction.x, direction.y)
-	_next_seq += 1
+	var input: PendingInput = PendingInput.new(network.take_input_seq(), direction.x, direction.y)
 	if dashing:
 		# Passo da Investida: o servidor ignora o joystick e anda o trecho dela (não gasta Disparada).
 		input.x = _dash_dir.x
@@ -303,9 +301,8 @@ func cast_movement(ability: AbilityView, dir_x: float, dir_z: float) -> bool:
 	var own: PlayerState = network.get_player(network.player_id)
 	if own != null and own.dead:
 		return false
-	var command: PendingInput = PendingInput.new(_next_seq, 0.0, 0.0)
+	var command: PendingInput = PendingInput.new(network.take_input_seq(), 0.0, 0.0)
 	command.ability_command = true
-	_next_seq += 1
 	if ability.dash_distance > 0.0:
 		var length: float = sqrt(dir_x * dir_x + dir_z * dir_z)
 		# Sem direção: para onde o personagem está virado (igual ao servidor).

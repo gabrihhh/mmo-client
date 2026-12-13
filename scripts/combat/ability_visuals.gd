@@ -16,7 +16,7 @@ const ANIMATIONS: Dictionary[String, String] = {
 	"starfall": "cast_up",
 	"meditation": "buff",
 	"arcane_barrier": "buff",
-	"blink": "dash",
+	"blink": "cast_up",
 	# Conjunto do Cavaleiro
 	"knight_attack": "attack_greatsword",
 	"line_cleave": "heavy_strike",
@@ -65,6 +65,8 @@ const ANIMATIONS: Dictionary[String, String] = {
 	"blood_thrust": "heavy_strike",
 	"king_wrath": "heavy_strike",
 }
+## Habilidades de teleporte: o personagem some e reaparece no ponto, sem investida ([TeleportFx]).
+const TELEPORTS: Array[String] = ["blink"]
 ## Cor dos efeitos (projétil, aviso no chão).
 const COLORS: Dictionary[String, Color] = {
 	"arcane_attack": Color(0.6, 0.5, 1.0),
@@ -73,6 +75,7 @@ const COLORS: Dictionary[String, Color] = {
 	"starfall": Color(1.0, 0.9, 0.4),
 	"meditation": Color(0.5, 0.9, 1.0),
 	"arcane_barrier": Color(0.75, 0.5, 1.0),
+	"blink": Color(0.7, 0.55, 1.0),
 	"line_cleave": Color(0.9, 0.95, 1.0),
 	"challenge": Color(1.0, 0.4, 0.25),
 	"rallying_cry": Color(0.5, 0.75, 1.0),
@@ -140,6 +143,11 @@ const CAST_GLOW: Array[String] = [
 const HOMING_FLIGHT: Dictionary[String, float] = {
 	"quick_shot": 0.1,
 }
+
+
+## true se [param ability_id] é um teleporte (some e aparece, sem investida).
+static func is_teleport(ability_id: String) -> bool:
+	return ability_id in TELEPORTS
 
 
 ## Animação do personagem para [param ability_id].

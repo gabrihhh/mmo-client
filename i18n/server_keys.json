@@ -1118,7 +1118,7 @@
   "ability.bandage.name": "Curativo",
   "ability.blade_flurry.desc": "Rodopia com as adagas e corta todos em volta.",
   "ability.blade_flurry.name": "Dança das lâminas",
-  "ability.blink.desc": "Some e reaparece no ponto escolhido.",
+  "ability.blink.desc": "Some e reaparece onde você escolher, até o limite da tela.",
   "ability.blink.name": "Teleporte",
   "ability.blood_thrust.desc": "Estocada longa num cone fino que fere todos nele (até quem está atrás).",
   "ability.blood_thrust.name": "Estocada sangrenta",
