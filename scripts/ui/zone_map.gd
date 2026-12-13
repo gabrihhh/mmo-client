@@ -23,6 +23,8 @@ extends Control
 ##
 ## Só desenha: lê as posições do [Network] (último snapshot) a cada quadro enquanto está visível.
 
+## Ícone do botão do atlas (pixel art 16x16, `tools/placeholders/make_icon_atlas.gd`).
+const ATLAS_ICON: String = "res://assets/ui/pixel/icon_atlas.png"
 ## Altura (px) reservada embaixo para a legenda.
 const LEGEND_HEIGHT: float = 56.0
 ## Zoom máximo (vezes o mapa inteiro) e quanto cada passo da roda do mouse aproxima.
@@ -75,6 +77,9 @@ var _pan: Vector2 = Vector2.ZERO
 ## Dedos em cima do mapa agora: índice do toque → posição (global, px).
 var _touches: Dictionary[int, Vector2] = {}
 var _reset_button: Button = null
+## Botão do atlas (canto de cima à esquerda, no lugar da antiga grade 3x3) e o mapa global 3D que ele abre ([WorldMap3D]).
+var _atlas_button: Button = null
+var _world_map: WorldMap3D = null
 
 
 func _ready() -> void:
@@ -91,8 +96,34 @@ func _ready() -> void:
 	_reset_button.focus_mode = Control.FOCUS_NONE
 	_reset_button.pressed.connect(reset_view)
 	add_child(_reset_button)
+	_atlas_button = Button.new()
+	_atlas_button.icon = load(ATLAS_ICON) as Texture2D
+	_atlas_button.expand_icon = true
+	_atlas_button.tooltip_text = I18n.t("map.world_open")
+	_atlas_button.theme_type_variation = &"PixelButton"
+	_atlas_button.custom_minimum_size = Vector2.ONE * PixelMenuPanel.TOUCH_MIN_PX
+	_atlas_button.size = _atlas_button.custom_minimum_size
+	_atlas_button.position = Vector2(8.0, 8.0)
+	_atlas_button.focus_mode = Control.FOCUS_NONE
+	_atlas_button.pressed.connect(_open_world_map)
+	add_child(_atlas_button)
+	_world_map = WorldMap3D.new()
+	add_child(_world_map)
+	visibility_changed.connect(_on_visibility_changed)
 	resized.connect(_place_reset_button)
 	_place_reset_button()
+
+
+## Abre o mapa global 3D por cima deste mapa.
+func _open_world_map() -> void:
+	_touches.clear()
+	_world_map.show()
+
+
+## Fechar o Mapa (ou trocar de painel) fecha também o mapa global 3D.
+func _on_visibility_changed() -> void:
+	if not is_visible_in_tree():
+		_world_map.hide()
 
 
 ## Volta a vista inicial: sem zoom, centrado.
@@ -109,7 +140,7 @@ func _place_reset_button() -> void:
 ## Toques (multitoque; no PC o mouse vira toque, `emulate_touch_from_mouse`) e roda do mouse. Usa [method _input] (e não [method _gui_input]) para receber o segundo dedo:
 ## só conta toque que começou dentro do mapa (fora do botão Redefinir).
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or _world_map.visible:
 		_touches.clear()
 		return
 	if event is InputEventScreenTouch:
@@ -146,7 +177,7 @@ func _input(event: InputEvent) -> void:
 func _accepts_point(point: Vector2) -> bool:
 	var area: Rect2 = get_global_rect()
 	area.size.y -= LEGEND_HEIGHT
-	return area.has_point(point) and not _reset_button.get_global_rect().has_point(point)
+	return area.has_point(point) and not _reset_button.get_global_rect().has_point(point) and not _atlas_button.get_global_rect().has_point(point)
 
 
 ## Um dedo andou: com um dedo só, move o mapa; com dois, pinça (zoom) + mover pelo meio dos dois (sem giro).
@@ -196,7 +227,7 @@ var _redraw_wait: float = 0.0
 
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or _world_map.visible:
 		return
 	_redraw_wait -= delta
 	if _redraw_wait <= 0.0:
@@ -295,7 +326,6 @@ func _draw() -> void:
 	# Faixa da legenda por cima do mapa (com zoom o mapa passa por baixo dela).
 	draw_rect(Rect2(0.0, size.y - LEGEND_HEIGHT, size.x, LEGEND_HEIGHT), Color(0.09, 0.06, 0.04))
 	_draw_legend()
-	_draw_world_grid()
 
 
 ## Contorno e nome + "nv a-b" de cada zona de nível ([JOGO-18]). A letra cresce com o zoom.
@@ -456,36 +486,6 @@ func _draw_arrow(at: Vector2, rot_y: float) -> void:
 
 
 ## Legenda embaixo: quadradinho colorido + texto de cada tipo de marcador.
-## Lado (px) de cada casa da grade do mundo no canto do mapa ([method _draw_world_grid]).
-const GRID_CELL_PX: float = 74.0
-
-
-## Grade 3x3 do mundo ([MUN-07]) no canto de cima à esquerda: cada mapa com o nome curto e o nível, cor da faixa de
-## nível, o lobby no meio; a casa onde você está com borda dourada e "você está aqui"; mapa que ainda não existe em
-## cinza ("em breve").
-func _draw_world_grid() -> void:
-	var font: Font = get_theme_default_font()
-	var origin: Vector2 = Vector2(8.0, 8.0)
-	var here: Vector2i = ZoneCatalog.grid_of(ZoneCatalog.current_id())
-	draw_rect(Rect2(origin - Vector2(4.0, 4.0), Vector2(GRID_CELL_PX * 3.0 + 8.0, GRID_CELL_PX * 3.0 + 30.0)), Color(0.09, 0.06, 0.04, 0.85))
-	for cell: Dictionary in ZoneCatalog.WORLD_GRID:
-		var grid: Vector2i = cell["grid"]
-		var open: bool = cell["open"]
-		var min_level: int = cell["min"]
-		var max_level: int = cell["max"]
-		var rect: Rect2 = Rect2(origin + Vector2(float(grid.x + 1), float(grid.y + 1)) * GRID_CELL_PX, Vector2.ONE * (GRID_CELL_PX - 4.0))
-		var fill: Color = Color(0.3, 0.3, 0.32) if not open else (Color(0.45, 0.62, 0.85) if max_level == 0 else REGION_COLORS[region_band(min_level)])
-		fill.a = 0.9
-		draw_rect(rect, fill)
-		var level_text: String = "" if max_level == 0 else ("%d-%d" % [min_level, max_level] if open else I18n.t("map.soon"))
-		_draw_centered(font, rect.get_center() - Vector2(0.0, 4.0), I18n.t("map_short.%s" % cell["name"]), 15, Color(1.0, 1.0, 1.0))
-		if not level_text.is_empty():
-			_draw_centered(font, rect.get_center() + Vector2(0.0, 16.0), level_text, 13, Color(0.95, 0.95, 0.9))
-		if grid == here:
-			draw_rect(rect, Color(1.0, 0.82, 0.3), false, 3.0)
-	_draw_centered(font, origin + Vector2(GRID_CELL_PX * 1.5, GRID_CELL_PX * 3.0 + 16.0), I18n.t("map.you_are_here"), 14, Color(1.0, 0.82, 0.3))
-
-
 func _draw_legend() -> void:
 	var font: Font = get_theme_default_font()
 	var entries: Array[Array] = [[I18n.t("map.legend_you"), COLOR_SELF], [I18n.t("map.legend_monsters"), COLOR_MONSTER], [I18n.t("map.legend_boss"), COLOR_BOSS], [I18n.t("map.legend_npcs"), COLOR_NPC], [I18n.t("map.legend_players"), COLOR_PLAYER]]
