@@ -213,6 +213,39 @@ func count_of(item_id: String) -> int:
 	return total
 
 
+## Unidades de cada item que o jogador possui (vestido + mochila + armazém), por id. Mudar de lugar não altera o total.
+func totals() -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	var all: Array[Item] = []
+	all.append_array(equipped.values())
+	all.append_array(bag)
+	all.append_array(storage)
+	for item: Item in all:
+		result[item.item_id] = result.get(item.item_id, 0) + item.count
+	return result
+
+
+## O que entrou em relação ao [param before] (null = nada a comparar): item (nome já com o idioma) → unidades a mais.
+func gains_since(before: InventoryState) -> Dictionary[String, int]:
+	var gained: Dictionary[String, int] = {}
+	if before == null:
+		return gained
+	var old_totals: Dictionary[String, int] = before.totals()
+	var names: Dictionary[String, String] = {}
+	var all: Array[Item] = []
+	all.append_array(equipped.values())
+	all.append_array(bag)
+	all.append_array(storage)
+	for item: Item in all:
+		names[item.item_id] = item.name
+	var new_totals: Dictionary[String, int] = totals()
+	for item_id: String in new_totals:
+		var more: int = new_totals[item_id] - old_totals.get(item_id, 0)
+		if more > 0:
+			gained[names[item_id]] = more
+	return gained
+
+
 ## Item vestido no [param slot], ou null.
 func item_in(slot: String) -> Item:
 	if not equipped.has(slot):

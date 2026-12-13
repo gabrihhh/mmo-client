@@ -104,3 +104,41 @@ static func constrain_arena(state: State, radius: float, side: int, barrier_gap:
 	if x == state.x and z == state.z:
 		return state.duplicate_state()
 	return State.new(quantize(x), state.y, quantize(z), state.rot_y)
+
+
+## Paredes dos acampamentos ([JOGO-18]): empurra [param state] para fora da faixa da paliçada (menos a abertura) e das
+## torres, depois de cada [method step]/[method dash]. Sai para o lado de onde veio (o mais perto), então anda-se
+## deslizando na parede. Fora de tudo devolve uma cópia igual (sem quantizar de novo).
+## ATENÇÃO: mesma conta e ordem de constrainWalls em mmo-server/src/sim/movement.ts ([INFRA-09]).
+static func constrain_walls(state: State, walls: CampWalls) -> State:
+	var x: float = state.x
+	var z: float = state.z
+	for ring: CampWalls.Ring in walls.rings:
+		var dx: float = x - ring.x
+		var dz: float = z - ring.z
+		if absf(dx) > ring.radius + CampWalls.HALF_BAND or absf(dz) > ring.radius + CampWalls.HALF_BAND:
+			continue
+		var distance: float = sqrt(dx * dx + dz * dz)
+		if distance < 0.000001 or absf(distance - ring.radius) >= CampWalls.HALF_BAND:
+			continue
+		var front: float = dx * ring.gap_x + dz * ring.gap_z
+		var side: float = dx * ring.gap_z - dz * ring.gap_x
+		if front > 0.0 and absf(side) < ring.gap_half:
+			continue
+		var target: float = ring.radius - CampWalls.HALF_BAND if distance < ring.radius else ring.radius + CampWalls.HALF_BAND
+		x = ring.x + (dx / distance) * target
+		z = ring.z + (dz / distance) * target
+	for post: CampWalls.Post in walls.posts:
+		var px: float = x - post.x
+		var pz: float = z - post.z
+		var post_distance: float = sqrt(px * px + pz * pz)
+		if post_distance >= post.radius:
+			continue
+		if post_distance < 0.000001:
+			x = post.x + post.radius
+			continue
+		x = post.x + (px / post_distance) * post.radius
+		z = post.z + (pz / post_distance) * post.radius
+	if x == state.x and z == state.z:
+		return state.duplicate_state()
+	return State.new(quantize(x), state.y, quantize(z), state.rot_y)

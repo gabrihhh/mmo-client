@@ -36,6 +36,9 @@ signal left_zone(code: int, reason: String)
 signal snapshot_received(tick: int, ack: int)
 ## O inventário mudou (chegou o primeiro após o login, ou uma troca foi aceita). Ver [member inventory].
 signal inventory_changed(inventory: InventoryState)
+## Entrou item no inventário (drop, baú, coleta, compra, troca…): nome → unidades a mais ([method InventoryState.gains_since]).
+## Não dispara no primeiro inventário da conexão nem ao só mudar item de lugar.
+signal items_gained(gained: Dictionary[String, int])
 ## Resultado de uma tentativa de melhoria no ferreiro ([JOGO-16]): [param success] = subiu para [param level];
 ## pagou [param cost] moedas; o atributo ganhou [param points] (0 se falhou).
 signal upgrade_result(uid: String, success: bool, cost: int, attribute: String, level: int, points: int)
@@ -236,6 +239,8 @@ var zone_half_size: float = 150.0
 ## Muro redondo da zona (raio em m, centro na origem; o lobby, [MUN-06]), do welcome; 0 = nenhum. A predição prende
 ## nele como o servidor ([method constrain_arena]).
 var wall_radius: float = 0.0
+## Paredes e torres dos acampamentos do mapa ([JOGO-18]); null = zona sem paredes. ATENÇÃO: `sim.walls` do welcome (mmo-server SimParams.walls).
+var camp_walls: CampWalls = null
 ## Zona atual (id do welcome: "lobby", "campina", "bosque"...; arena = id da partida). Vazio antes do primeiro welcome.
 var zone_id: String = ""
 ## Saídas desta zona ([MUN-07], do welcome): arcos na borda dos mapas e portões do lobby; vazio = nenhuma (arena).
@@ -604,10 +609,11 @@ func zone_scene() -> String:
 
 ## Na arena ([JOGO-28]): prende [param state] no muro redondo e, com a barreira ligada (fora do round), no lado do meu
 ## time — a mesma conta do servidor ([method Movement.constrain_arena]). Zona com muro redondo (o lobby, [MUN-06]): só
-## o muro. Sem muro devolve [param state].
+## o muro; mapa com acampamentos: também as paredes ([method Movement.constrain_walls]). Sem nada disso devolve [param state].
 func constrain_arena(state: Movement.State) -> Movement.State:
 	if not is_arena():
-		return state if wall_radius <= 0.0 else Movement.constrain_arena(state, wall_radius, 0, 0.0)
+		var walled: Movement.State = state if wall_radius <= 0.0 else Movement.constrain_arena(state, wall_radius, 0, 0.0)
+		return walled if camp_walls == null else Movement.constrain_walls(walled, camp_walls)
 	if arena_radius <= 0.0:
 		return state
 	var barrier: bool = colosseum_state == null or colosseum_state.barrier_active()
@@ -1274,6 +1280,7 @@ func _handle_message(text: String) -> void:
 			move_speed = Protocol.read_float(sim, "moveSpeed", move_speed)
 			zone_half_size = Protocol.read_float(sim, "zoneHalfSize", zone_half_size)
 			wall_radius = Protocol.read_float(sim, "wallRadius", 0.0)
+			camp_walls = CampWalls.from_dict(Protocol.read_dict(sim, "walls"))
 			zone_id = Protocol.read_string(data, "zone")
 			exits.clear()
 			for exit_data: Dictionary in Protocol.read_dict_array(data, "exits"):
@@ -1314,8 +1321,12 @@ func _handle_message(text: String) -> void:
 		Protocol.MSG_SNAPSHOT:
 			_apply_snapshot(data)
 		Protocol.MSG_INVENTORY:
+			var previous: InventoryState = inventory
 			inventory = InventoryState.from_dict(data)
 			inventory_changed.emit(inventory)
+			var gained: Dictionary[String, int] = inventory.gains_since(previous)
+			if not gained.is_empty():
+				items_gained.emit(gained)
 		Protocol.MSG_DEATH_REPORT:
 			death_report_received.emit(DeathReport.from_dict(data))
 		Protocol.MSG_SHOP:

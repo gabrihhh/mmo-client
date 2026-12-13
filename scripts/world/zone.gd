@@ -86,6 +86,7 @@ func _ready() -> void:
 	Network.instance.consumable_used.connect(_hud.show_consumable_used)
 	_hud.gather_requested.connect(Network.instance.send_gather_start)
 	Network.instance.gather_event.connect(_on_gather_event)
+	Network.instance.items_gained.connect(_hud.show_items_gained)
 	Network.instance.gather_nodes_changed.connect(_on_gather_nodes_changed)
 	# Ferreiro ([JOGO-16]): melhorar vai ao servidor; o resultado volta para a tela dele.
 	_hud.upgrade_requested.connect(Network.instance.send_upgrade)
@@ -669,6 +670,9 @@ func _on_cast_start(event: Dictionary) -> void:
 	if event.has("instant"):
 		_on_instant_swing(event, source_id, ability, duration)
 		return
+	if AbilityVisuals.is_teleport(ability):
+		_on_teleport(event, source_id, ability)
+		return
 	# Monstro: barra de lançamento acima da vida ([JOGO-13]).
 	var npc_node: RemotePlayer = get_target_node(source_id)
 	if npc_node != null:
@@ -736,6 +740,30 @@ func _slash(source_id: String, serial: int, caster: Node3D, reach: float, color:
 	if not _is_current_cast(source_id, serial) or not is_instance_valid(caster) or not caster.is_visible_in_tree():
 		return
 	SlashArc.spawn(self, caster.global_position, caster.global_rotation.y, absf(reach), reach < 0.0, Color(1, 1, 1) if color == AbilityVisuals.DEFAULT_COLOR else color, arc)
+
+
+## Teleporte (sapatilhas do Mago): faz o gesto de lançar, some numa nuvem, e [constant TeleportFx.HIDDEN_SECONDS] depois
+## reaparece no ponto escolhido, com outra nuvem. Quem vê de fora não vê o deslize até lá (o modelo fica escondido).
+func _on_teleport(event: Dictionary, source_id: String, ability: String) -> void:
+	_cast_serial[source_id] = _cast_serial.get(source_id, 0) + 1
+	var model: CharacterModel = _character_of(source_id)
+	var caster: Node3D = get_entity_node(source_id)
+	if model == null or caster == null:
+		return
+	var mine: bool = _local_player != null and source_id == Network.instance.player_id
+	if not (mine and _local_player.consume_prediction(ability)):
+		model.play_ability(ability, TeleportFx.HIDDEN_SECONDS)
+	var color: Color = AbilityVisuals.color(ability)
+	if model.is_visible_in_tree():
+		TeleportFx.burst(self, caster.global_position, color)
+	model.visible = false
+	var x: float = Protocol.read_float(event, "x", caster.global_position.x)
+	var z: float = Protocol.read_float(event, "z", caster.global_position.z)
+	get_tree().create_timer(TeleportFx.HIDDEN_SECONDS).timeout.connect(func() -> void:
+		if not is_instance_valid(model):
+			return
+		model.visible = true
+		TeleportFx.burst(self, Vector3(x, ZoneTerrain.height_at(x, z), z), color))
 
 
 ## Golpe do ataque simples que já saiu ([JOGO-05]): animação rápida (a minha já tocou no toque), personagem virado
@@ -875,6 +903,7 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 			I18n.t("combat.gold_gain", {"n": network.gold - _last_gold}), Color(1.0, 0.82, 0.25))
 	_last_gold = network.gold
 	_hud.set_gold(network.gold)
+	_hud.set_effects(network.effects)
 	_hud.set_combat(network.combat_seconds)
 	_hud.set_blacksmith_near(not own.dead and _near_service(network, own, "blacksmith"))
 	_hud.set_storage_near(not own.dead and _near_service(network, own, "storage"))
@@ -902,7 +931,6 @@ func _check_region(own: PlayerState) -> void:
 	var region: ZoneInfo.Region = ZoneInfo.region_at(own.x, own.z)
 	var safe: bool = PvpRules.in_safe_zone(own.x, own.z)
 	var key: String = region.name if region != null else ("square" if safe else "")
-	_hud.set_effects(network.effects)
 	if key == _last_region:
 		return
 	var first: bool = _last_region == "?"

@@ -788,6 +788,14 @@ func show_toast(text: String) -> void:
 		UiFx.fade_in(_toast, 0.12)
 
 
+## Aviso de tudo que entrou no inventário ([signal Network.items_gained]): "+3 Fragmento de rubi, +1 Espada".
+func show_items_gained(gained: Dictionary[String, int]) -> void:
+	var parts: Array[String] = []
+	for item_name: String in gained:
+		parts.append(I18n.t("hud.item_gained", {"n": gained[item_name], "item": item_name}))
+	show_toast(", ".join(parts))
+
+
 ## Ajusta a pílula do aviso ao texto: uma linha da largura do texto, centrada; texto que não cabe na tela
 ## (menos [constant _TOAST_SIDE_PX] de cada lado) quebra em linhas com a largura máxima.
 func _fit_toast() -> void:

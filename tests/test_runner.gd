@@ -178,6 +178,12 @@ func _check_movement_case(entry: Dictionary) -> void:
 		"arena":
 			if args.size() == 7:
 				actual = _state_values(Movement.constrain_arena(_state_from(args), args[4], int(args[5]), args[6]))
+		"walls":
+			if args.size() == 13:
+				var walls: CampWalls = CampWalls.new()
+				walls.rings.append(CampWalls.Ring.new(args[4], args[5], args[6], args[7], args[8], args[9]))
+				walls.posts.append(CampWalls.Post.new(args[10], args[11], args[12]))
+				actual = _state_values(Movement.constrain_walls(_state_from(args), walls))
 		"walk":
 			if args.size() == 10:
 				var state: Movement.State = _state_from(args)
