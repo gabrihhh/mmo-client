@@ -219,8 +219,15 @@ var _settings_boxes: Dictionary[String, VBoxContainer] = {}
 var _settings_tab_buttons: Dictionary[String, Button] = {}
 ## Linha das abas da Configuração (abas de pasta, [PixelTabBar]).
 var _settings_tab_bar: PixelTabBar = null
-## Botões do volume geral (Configuração → Áudio): volume → botão.
-var _volume_buttons: Dictionary[float, Button] = {}
+## Botões de volume (Configuração → Áudio): barramento → (volume → botão).
+var _volume_buttons: Dictionary[String, Dictionary] = {}
+## Linhas da aba Áudio: barramento → chave do título (ordem na tela).
+const _AUDIO_ROWS: Dictionary[String, String] = {
+	AudioBuses.MASTER: "settings.volume",
+	AudioBuses.MUSIC: "settings.volume_music",
+	AudioBuses.SFX: "settings.volume_sfx",
+	AudioBuses.NOTIFICATION: "settings.volume_notification",
+}
 ## "Sair do jogo?" Sim/Não, aberto pelo botão voltar do Android com nada aberto ([method handle_back]).
 var _quit_panel: PixelMenuPanel = null
 ## Último (vida, máxima, escudo) mostrado: [method set_health] ignora snapshot repetido.
@@ -787,6 +794,7 @@ func show_toast(text: String) -> void:
 
 ## Aviso de tudo que entrou no inventário ([signal Network.items_gained]): "+3 Fragmento de rubi, +1 Espada".
 func show_items_gained(gained: Dictionary[String, int]) -> void:
+	SoundPlayer.play("item_pickup")
 	var parts: Array[String] = []
 	for item_name: String in gained:
 		parts.append(I18n.t("hud.item_gained", {"n": gained[item_name], "item": item_name}))
@@ -1120,6 +1128,7 @@ func _on_consumable_tapped(card: int) -> void:
 
 ## Bebeu a poção ([signal Network.consumable_used]): as cartas com o mesmo tipo (vida ou mana) entram em recarga.
 func show_consumable_used(_card: int, resource: String, cooldown: float) -> void:
+	SoundPlayer.play("potion_drink")
 	if _inventory == null:
 		return
 	for i: int in range(_consumable_cards.size()):
@@ -1135,6 +1144,7 @@ func set_recipes(recipes: Array[CraftRecipe]) -> void:
 
 ## Craft feito ([signal Network.craft_result]): mensagem na tela aberta.
 func show_craft_result(item_name: String, made: int) -> void:
+	SoundPlayer.play("craft_done")
 	if _alchemy_panel.visible:
 		_alchemy_panel.show_result(item_name, made)
 	elif _blacksmith_panel.visible:
@@ -1187,11 +1197,14 @@ func show_market_mine(listings: Array[MarketListing], max_listings: int) -> void
 
 
 func show_market_result(action: String, item_name: String, price: int, gold: int) -> void:
+	if action == "buy":
+		SoundPlayer.play("coin_spend")
 	_market_panel.show_result(action, item_name, price, gold)
 
 
 ## Um item seu vendeu no Mercado (ao vivo ou ao entrar): aviso no topo.
 func show_market_sold(item_name: String, price: int, buyer_name: String) -> void:
+	SoundPlayer.play("coin_gain")
 	show_toast(I18n.t("market.sold_toast", {"item": item_name, "price": InventoryView.format_gold(price), "name": buyer_name}))
 
 
@@ -1269,6 +1282,12 @@ func open_chat() -> void:
 ## lida e aparece no resumo.
 func add_chat_message(message: ChatMessage) -> void:
 	_chat_panel.add_message(message)
+	if message.from_id != _own_id:
+		match message.channel:
+			"private":
+				SoundPlayer.play_notification("notify_message")
+			"group", "guild":
+				SoundPlayer.play_notification("notify_chat", -3.0)
 	if _chat_panel.visible:
 		return
 	if message.from_id != _own_id:
@@ -1413,6 +1432,7 @@ func show_chest_loot(chest: ChestInfo, entries: Array[LootEntry]) -> void:
 
 ## Resultado de uma tentativa no ferreiro ([signal Network.upgrade_result]).
 func show_upgrade_result(uid: String, success: bool, cost: int, attribute: String, level: int, points: int) -> void:
+	SoundPlayer.play("upgrade_ok" if success else "upgrade_fail")
 	_blacksmith_panel.show_result(uid, success, cost, attribute, level, points)
 
 
@@ -1423,6 +1443,7 @@ func show_shop(items: Array[InventoryState.Item], prices: Array[int]) -> void:
 
 ## Compra/venda feita na Loja do Ferreiro ([signal Network.shop_result]).
 func show_shop_result(action: String, item_id: String, gold: int) -> void:
+	SoundPlayer.play("coin_spend" if action == "buy" else "coin_gain")
 	_blacksmith_panel.show_shop_result(action, item_id, gold)
 
 
@@ -1676,6 +1697,7 @@ func on_ticket_result(action: String, title: String) -> void:
 
 ## A equipe respondeu um ticket meu: aviso no topo (ver a resposta em Menu → Tickets).
 func show_ticket_answered(title: String) -> void:
+	SoundPlayer.play_notification("notify_ticket")
 	show_toast(I18n.t("tickets.answered_toast", {"title": title}))
 
 
@@ -2242,27 +2264,32 @@ func _select_settings_tab(tab: String) -> void:
 	scroll.scroll_vertical = 0
 
 
-## Configuração → Áudio: "Volume geral" 100% / 60% / 30% / Mudo, salvo só neste aparelho ([LocalSettings]).
-## O jogo ainda não tem sons: a escolha já fica guardada e vale quando eles chegarem.
+## Configuração → Áudio: um volume para cada barramento ([AudioBuses]): Geral, Música, Sons e Notificação, cada um
+## 100% / 60% / 30% / Mudo, salvo só neste aparelho ([LocalSettings], [CLI-17]).
 func _build_audio_settings() -> void:
-	var row: HBoxContainer = _add_setting_row(SETTINGS_TAB_AUDIO, "settings.volume")
-	for level: float in LocalSettings.VOLUME_LEVELS:
-		var button: Button = PixelMenuPanel.make_button(I18n.t("settings.mute") if level <= 0.0 else "%d%%" % roundi(level * 100.0))
-		if level <= 0.0:
-			I18n.bind(button, "settings.mute")
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(func() -> void:
-			LocalSettings.set_volume(level)
-			_refresh_volume_buttons())
-		row.add_child(button)
-		_volume_buttons[level] = button
+	for bus_name: String in _AUDIO_ROWS:
+		var row: HBoxContainer = _add_setting_row(SETTINGS_TAB_AUDIO, _AUDIO_ROWS[bus_name])
+		var buttons: Dictionary[float, Button] = {}
+		for level: float in LocalSettings.VOLUME_LEVELS:
+			var button: Button = PixelMenuPanel.make_button(I18n.t("settings.mute") if level <= 0.0 else "%d%%" % roundi(level * 100.0))
+			if level <= 0.0:
+				I18n.bind(button, "settings.mute")
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.pressed.connect(func() -> void:
+				LocalSettings.set_bus_volume(bus_name, level)
+				_refresh_volume_buttons())
+			row.add_child(button)
+			buttons[level] = button
+		_volume_buttons[bus_name] = buttons
 	_refresh_volume_buttons()
 
 
 func _refresh_volume_buttons() -> void:
-	var current: float = LocalSettings.volume()
-	for level: float in _volume_buttons:
-		PixelMenuPanel.mark_tab(_volume_buttons[level], is_equal_approx(current, level))
+	for bus_name: String in _volume_buttons:
+		var current: float = LocalSettings.bus_volume(bus_name)
+		var buttons: Dictionary[float, Button] = _volume_buttons[bus_name]
+		for level: float in buttons:
+			PixelMenuPanel.mark_tab(buttons[level], is_equal_approx(current, level))
 
 
 func _on_shake_option(level: float) -> void:
@@ -2823,12 +2850,15 @@ func _open_panel(panel: PanelContainer) -> void:
 		# Entrada curta (cresce e aparece, [CLI-07]); só ao abrir, não quando o mesmo painel é "reaberto" para atualizar.
 		if opening:
 			UiFx.pop_in(candidate)
+			SoundPlayer.play("ui_open")
 	if InputActions.is_desktop():
 		_apply_desktop_column()
 	var playing: bool = panel == null
 	_menu_dimmer.visible = not playing
 	if was_playing and not playing:
 		UiFx.fade_in(_menu_dimmer)
+	elif not was_playing and playing:
+		SoundPlayer.play("ui_close")
 	joystick.set_process_input(playing)
 	attack_button.enabled = playing
 	_menu_button.enabled = playing

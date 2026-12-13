@@ -42,6 +42,8 @@ var _anim_speed: float = 0.0
 var _last_position: Vector3 = Vector3.ZERO
 ## Queda ao morrer.
 var _death: DeathFall = DeathFall.new()
+## Passos ([Footsteps], [CLI-17]); monstros não fazem.
+var _footsteps: Footsteps = Footsteps.new()
 ## Balanço do boneco de treino ao apanhar (1 = acabou de apanhar, some em ~0,6 s).
 var _wobble: float = 0.0
 var _wobble_time: float = 0.0
@@ -147,6 +149,8 @@ func _process(delta: float) -> void:
 		moved.y = 0.0
 		_anim_speed = lerpf(_anim_speed, moved.length() / delta, 1.0 - exp(-10.0 * delta))
 		model.set_move_speed(_anim_speed / maxf(Network.instance.move_speed, 0.1))
+		if not is_monster() and visible and not _state.dead:
+			_footsteps.update(delta, _anim_speed, global_position, false)
 	_last_position = position
 	# Boneco de treino apanhando: balança para trás e para a frente e para.
 	if _wobble > 0.0 and not _death.is_dead():

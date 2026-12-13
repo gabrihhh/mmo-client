@@ -31,6 +31,8 @@ const TESTS: PackedStringArray = [
 	"_test_combat_feel",
 	"_test_effect_bar",
 	"_test_key_bindings",
+	"_test_audio",
+	"_test_protocol_version",
 	"_test_tickets_panel",
 	"_test_premium_showcase",
 	"_test_wardrobe_view",
@@ -526,6 +528,56 @@ func _test_key_bindings() -> bool:
 		if saved[action] != KeyBindings.key_for(action):
 			LocalSettings.set_bound_key(action, saved[action])
 	KeyBindings.apply()
+	return true
+
+
+## O número do protocolo do cliente é o mesmo do servidor (`PROTOCOL_VERSION` em mmo-server/src/net/protocol.ts): senão o
+## servidor recusa com "versão diferente". Lê o arquivo do servidor irmão, se existir (no CI sem ele, não confere).
+func _test_protocol_version() -> bool:
+	var path: String = ProjectSettings.globalize_path("res://").path_join("../mmo-server/src/net/protocol.ts")
+	if not FileAccess.file_exists(path):
+		return true
+	var text: String = FileAccess.get_file_as_string(path)
+	var regex: RegEx = RegEx.create_from_string("export const PROTOCOL_VERSION = (\\d+);")
+	var found: RegExMatch = regex.search(text)
+	_check(found != null and int(found.get_string(1)) == Protocol.VERSION, "protocolo do cliente (%d) = o do servidor" % Protocol.VERSION)
+	return true
+
+
+## Áudio ([CLI-17]): os 4 barramentos existem com o Master limitado; o volume de cada um é guardado à parte; música e
+## som sem arquivo não fazem nada (silêncio, sem erro).
+func _test_audio() -> bool:
+	AudioBuses.ensure()
+	AudioBuses.ensure()
+	for bus_name: String in AudioBuses.CHILDREN:
+		_check(AudioServer.get_bus_index(bus_name) != -1, "barramento %s existe" % bus_name)
+		_check(AudioServer.get_bus_send(AudioServer.get_bus_index(bus_name)) == AudioBuses.MASTER, "%s sai no Master" % bus_name)
+	_check(AudioServer.get_bus_count() == 1 + AudioBuses.CHILDREN.size(), "ensure() duas vezes não duplica barramento")
+	_check(AudioServer.get_bus_effect_count(0) == 1, "Master tem o limitador")
+	var saved: float = LocalSettings.bus_volume(AudioBuses.MUSIC)
+	LocalSettings.set_bus_volume(AudioBuses.MUSIC, 0.3)
+	_check(is_equal_approx(LocalSettings.bus_volume(AudioBuses.MUSIC), 0.3), "volume da música guardado")
+	_check(is_equal_approx(LocalSettings.bus_volume(AudioBuses.SFX), 1.0), "sons não mudam com a música")
+	_check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioBuses.MUSIC)), linear_to_db(0.3)), "música aplicada no barramento")
+	LocalSettings.set_bus_volume(AudioBuses.NOTIFICATION, 0.0)
+	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index(AudioBuses.NOTIFICATION)), "0 = barramento mudo")
+	LocalSettings.set_bus_volume(AudioBuses.NOTIFICATION, 1.0)
+	LocalSettings.set_bus_volume(AudioBuses.MUSIC, saved)
+	_check(MusicPlayer.find_path("mapa_que_nao_existe").is_empty(), "música sem arquivo = silêncio")
+	_check(MusicPlayer.find_path("").is_empty(), "sem id = silêncio")
+	_check(AbilityVisuals.sound("knight_attack") == "swing_heavy", "espada: golpe pesado")
+	_check(AbilityVisuals.sound("arcane_nova") == "cast_big", "magia grande: som de magia")
+	_check(AbilityVisuals.sound("habilidade_que_nao_existe").is_empty(), "habilidade sem animação = sem som")
+	_check(Footsteps.surface_at(0.0, 0.0) == Footsteps.STONE, "passos: o meio da praça do lobby é pedra")
+	_check(Footsteps.surface_at(20.0, 0.0) == Footsteps.GRASS, "passos: o gramado do lobby é grama")
+	_check(Footsteps.surface_at(9999.0, 0.0) == Footsteps.GRASS, "passos: fora do mapa = grama")
+	for surface: String in Footsteps.SOUND_OF:
+		_check(ResourceLoader.exists("res://assets/sounds/passos/%s.wav" % Footsteps.SOUND_OF[surface]), "passos: existe o som do chão " + surface)
+	var steps: Footsteps = Footsteps.new()
+	for i: int in 40:
+		steps.update(0.1, 0.0, Vector3.ZERO, true)
+	SoundPlayer.play("som_que_nao_existe")
+	SoundPlayer.play_notification("som_que_nao_existe")
 	return true
 
 

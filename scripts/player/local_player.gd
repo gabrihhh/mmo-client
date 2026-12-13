@@ -69,6 +69,8 @@ var _shield_bubble: ShieldBubble = null
 var _anim_speed: float = 0.0
 ## Queda ao morrer.
 var _death: DeathFall = DeathFall.new()
+## Passos ([Footsteps], [CLI-17]).
+var _footsteps: Footsteps = Footsteps.new()
 ## Ação animada no toque, antes do "cast_start" do servidor ([JOGO-08]): habilidade e quando (ms).
 var _predicted_ability: String = ""
 var _predicted_at_ms: int = 0
@@ -205,6 +207,9 @@ func _process(delta: float) -> void:
 	tick_move.y = 0.0
 	_anim_speed = lerpf(_anim_speed, tick_move.length() / step_seconds, 1.0 - exp(-12.0 * delta))
 	model.set_move_speed(_anim_speed / maxf(network.move_speed, 0.1))
+	Footsteps.listener = global_position
+	var alive: bool = not (network.get_player(network.player_id) != null and network.get_player(network.player_id).dead)
+	_footsteps.update(delta, _anim_speed if alive else 0.0, global_position, true)
 
 
 ## Anima a ação de [param ability_id] já no toque (sem esperar a ida e volta pela rede). O "cast_start" do

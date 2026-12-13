@@ -145,6 +145,27 @@ const HOMING_FLIGHT: Dictionary[String, float] = {
 }
 
 
+## Som do golpe/magia por animação ([SoundPlayer], [CLI-17]): animação → nome do som. Sem entrada = sem som. Toca quando
+## a habilidade SAI (no fim do lançamento), não ao tocar no botão ([method Zone._on_cast_start]).
+const SOUNDS: Dictionary[String, String] = {
+	"attack_greatsword": "swing_heavy",
+	"heavy_strike": "swing_heavy",
+	"attack_punch": "swing_heavy",
+	"attack_daggers": "swing_light",
+	"spin": "swing_light",
+	"dash": "dash",
+	"shoot_rifle": "shot_bolt",
+	"attack_staff": "cast_magic",
+	"cast_forward": "cast_magic",
+	"cast_up": "cast_big",
+	"cast_heal": "cast_heal",
+	"buff": "buff",
+}
+## Nome do som de [param ability_id] ("" = nenhum), pela animação dele.
+static func sound(ability_id: String) -> String:
+	return SOUNDS.get(ANIMATIONS.get(ability_id, ""), "")
+
+
 ## true se [param ability_id] é um teleporte (some e aparece, sem investida).
 static func is_teleport(ability_id: String) -> bool:
 	return ability_id in TELEPORTS

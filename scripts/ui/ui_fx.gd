@@ -67,6 +67,8 @@ static func fade_in(control: Control, seconds: float = OPEN_SECONDS) -> void:
 ## Dá ao [param button] o pulso de toque (encolhe um pouco e volta sozinho). Volta sozinho de propósito: numa lista
 ## que rola, o "soltar" pode nunca chegar ao botão e ele ficaria preso pequeno.
 static func add_press_feedback(button: BaseButton) -> void:
+	# Toque macio ([SoundPlayer], [CLI-17]); só quando o clique vale (soltar em cima do botão), não ao rolar a lista.
+	button.pressed.connect(func() -> void: SoundPlayer.play("ui_click"))
 	button.button_down.connect(func() -> void:
 		var tween: Tween = _new_tween(button)
 		if tween == null:

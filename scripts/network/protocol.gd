@@ -84,6 +84,7 @@ extends RefCounted
 ## [code]exits[/code] no welcome (arcos e portões: passar andando, [ZoneExit]), o erro [constant ERR_EXIT_BLOCKED],
 ## NPC com [code]service: "colosseum"[/code] (estande do Coliseu) e [constant MSG_GATHER_NODES] (sai o
 ## [code]gatherHidden[/code] do welcome).
+## v57: Coliseu com o corpo de verdade (colosseum_ready, fase loading; ver as notas acima e mmo-server/src/net/protocol.ts).
 ## v52: corpos de monstro novos no body do NPC (BODY_PEASANT_ZOMBIE ... BODY_ROYAL_GUARD, um por mapa, [JOGO-35]).
 ## v53: remake da Loja premium ([JOGO-27], [JOGO-37], [JOGO-38]): Vitrine, preço com desconto, cosméticos, Guarda-roupa,
 ## +10 mochila e trocar o nome no [constant MSG_PREMIUM]; [constant MSG_PREMIUM_BUY] exige expectedPrice
@@ -91,7 +92,7 @@ extends RefCounted
 ## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
-const VERSION: int = 56
+const VERSION: int = 57
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam

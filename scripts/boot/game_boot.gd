@@ -30,7 +30,16 @@ func _ready() -> void:
 	InputActions.register_defaults()
 	# PC: cursor pixel art que muda enquanto o botão está apertado ([CursorSkin]).
 	CursorSkin.attach_if_desktop(get_tree())
+	# Áudio ([CLI-17]): barramentos e volumes salvos; música por mapa e sons (silenciosos se não há arquivo).
 	LocalSettings.apply_volume()
+	if MusicPlayer.instance == null:
+		var music: MusicPlayer = MusicPlayer.new()
+		music.name = "MusicPlayer"
+		get_tree().root.add_child.call_deferred(music)
+	if SoundPlayer.instance == null:
+		var sounds: SoundPlayer = SoundPlayer.new()
+		sounds.name = "SoundPlayer"
+		get_tree().root.add_child.call_deferred(sounds)
 	# Idiomas ([CLI-16]): textos por chave e idioma salvo ou o do aparelho, antes da primeira tela.
 	I18n.setup()
 	# Dev: `--dev-window=LxA` e `--screenshot=` ([DevScreenshot]).

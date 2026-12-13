@@ -137,6 +137,7 @@ func add_request(kind: String, from_id: String, from_name: String, expires_in: f
 	request.total = expires_in
 	request.detail = detail
 	_queue.append(request)
+	SoundPlayer.play_notification("notify_request")
 	_refresh()
 
 

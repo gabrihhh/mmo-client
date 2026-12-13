@@ -72,7 +72,9 @@ func _ready() -> void:
 	Network.instance.left_zone.connect(_on_left_zone)
 	_hud.logout_requested.connect(_on_logout_requested)
 	_hud.equip_requested.connect(Network.instance.send_equip)
+	_hud.equip_requested.connect(func(_uid: String) -> void: SoundPlayer.play("item_equip"))
 	_hud.unequip_requested.connect(Network.instance.send_unequip)
+	_hud.unequip_requested.connect(func(_slot: String, _index: int) -> void: SoundPlayer.play("item_unequip"))
 	_hud.bag_move_requested.connect(Network.instance.send_bag_move)
 	_hud.bag_sort_requested.connect(Network.instance.send_bag_sort)
 	_hud.item_destroy_requested.connect(Network.instance.send_item_destroy)
@@ -564,6 +566,10 @@ func _on_combat_event(event: Dictionary) -> void:
 			var crit_value: Variant = event.get("crit")
 			var crit: bool = crit_value is bool and crit_value == true
 			_play_hit_feedback(target_id, source_id, node, crit, Protocol.read_float(event, "amount"))
+			if target_id == me:
+				SoundPlayer.play("hit_crit" if crit else "hurt")
+			else:
+				_sound_near("hit_crit" if crit else "hit_soft", node, 0.0 if source_id == me else -5.0)
 			# Vermelho: dano em mim. Amarelo: dano que eu dei. Branco: entre outros.
 			var color: Color = Color(1, 0.35, 0.3) if target_id == me else (Color(1, 0.85, 0.4) if Protocol.read_string(event, "source") == me else Color(1, 1, 1, 0.85))
 			var above: Vector3 = node.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT
@@ -582,6 +588,7 @@ func _on_combat_event(event: Dictionary) -> void:
 			var healed: Node3D = get_entity_node(Protocol.read_string(event, "target"))
 			var heal_amount: int = roundi(Protocol.read_float(event, "amount"))
 			if healed != null and heal_amount > 0:
+				_sound_near("heal_ding", healed, 0.0 if Protocol.read_string(event, "source") == me or Protocol.read_string(event, "target") == me else -6.0)
 				FloatingText.spawn(self, healed.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT, "+%d" % heal_amount, Color(0.4, 1.0, 0.45))
 		"impact":
 			# Onde a área/projétil bateu ([JOGO-06]).
@@ -593,6 +600,10 @@ func _on_combat_event(event: Dictionary) -> void:
 				FloatingText.spawn(self, missed.global_position + Vector3.UP * _FLOATING_TEXT_HEIGHT, I18n.t("combat.miss"), Color(0.85, 0.85, 0.85))
 		"death":
 			var dead_id: String = Protocol.read_string(event, "id")
+			if dead_id == me:
+				SoundPlayer.play("death_me")
+			else:
+				_sound_near("death_mob", get_entity_node(dead_id), -3.0)
 			if Protocol.read_string(event, "killer") == me and dead_id != me:
 				_shake_camera(CombatFeedback.TRAUMA_MY_KILL)
 				var victim: RemotePlayer = get_target_node(dead_id)
@@ -612,10 +623,28 @@ func _on_combat_event(event: Dictionary) -> void:
 			var leveled_id: String = Protocol.read_string(event, "id")
 			var new_level: int = Protocol.read_int(event, "level")
 			var leveled: Node3D = get_entity_node(leveled_id)
+			if leveled_id == me:
+				SoundPlayer.play("level_up")
+			else:
+				_sound_near("level_up", leveled, -9.0)
 			if leveled != null:
 				FloatingText.spawn(self, leveled.global_position + Vector3.UP * (_FLOATING_TEXT_HEIGHT + 0.5), I18n.t("combat.level_up_float", {"n": new_level}), Color(0.0, 0.9, 1.0), true)
 			if leveled_id == me:
 				_hud.show_toast(I18n.t("combat.level_up", {"n": new_level}))
+
+
+## Som do mundo vindo de [param node] ([SoundPlayer.play_at], [CLI-17]): mais baixo quanto mais longe do jogador local.
+func _sound_near(sound_name: String, node: Node3D, extra_db: float = 0.0) -> void:
+	if sound_name.is_empty() or node == null or not is_instance_valid(node) or not node.is_visible_in_tree():
+		return
+	var listener: Vector3 = _local_player.global_position if _local_player != null else node.global_position
+	SoundPlayer.play_at(sound_name, node.global_position.distance_to(listener), extra_db)
+
+
+## Som do golpe/magia de [param ability] vindo de [param source_id]; só se o lançamento [param serial] ainda vale.
+func _ability_sound(source_id: String, serial: int, ability: String) -> void:
+	if _is_current_cast(source_id, serial):
+		_sound_near(AbilityVisuals.sound(ability), get_entity_node(source_id), -3.0)
 
 
 ## Sensação do golpe ([JOGO-30], regras em [CombatFeedback]): clarão e recuo em quem apanhou (qualquer luta à vista);
@@ -695,6 +724,11 @@ func _on_cast_start(event: Dictionary) -> void:
 	var radius: float = Protocol.read_float(event, "radius")
 	var has_point: bool = event.has("x") and event.has("z")
 	var caster: Node3D = get_entity_node(source_id)
+	# O som sai com a habilidade (fim do lançamento), não ao tocar no botão; lançamento cancelado = sem som.
+	if duration > 0.0:
+		get_tree().create_timer(duration).timeout.connect(_ability_sound.bind(source_id, serial, ability))
+	else:
+		_sound_near(AbilityVisuals.sound(ability), caster, -3.0)
 	if has_point and radius > 0.0 and duration > 0.0 and caster != null:
 		var point: Vector3 = Vector3(Protocol.read_float(event, "x"), 0.0, Protocol.read_float(event, "z"))
 		if Protocol.read_string(event, "aim") == "direction" and event.has("arc"):
@@ -760,6 +794,7 @@ func _on_teleport(event: Dictionary, source_id: String, ability: String) -> void
 	if not (mine and _local_player.consume_prediction(ability)):
 		model.play_ability(ability, TeleportFx.HIDDEN_SECONDS)
 	var color: Color = AbilityVisuals.color(ability)
+	_sound_near("blink", caster, -3.0)
 	if model.is_visible_in_tree():
 		TeleportFx.burst(self, caster.global_position, color)
 	model.visible = false
@@ -783,6 +818,7 @@ func _on_instant_swing(event: Dictionary, source_id: String, ability: String, du
 	if model != null and not already_animated:
 		model.play_ability(ability, AbilityVisuals.INSTANT_HIT_SECONDS)
 	var caster: Node3D = get_entity_node(source_id)
+	_sound_near(AbilityVisuals.sound(ability), caster, -3.0)
 	if caster == null or not event.has("x") or not event.has("z"):
 		return
 	var point: Vector3 = Vector3(Protocol.read_float(event, "x"), caster.global_position.y, Protocol.read_float(event, "z"))
@@ -995,6 +1031,9 @@ func _spawn_chest(chest: ChestInfo) -> void:
 func _on_chest_changed(chest_id: String, open: bool) -> void:
 	if _chests.has(chest_id):
 		_chests[chest_id].set_open(open)
+		# Só o baú que o jogador está usando faz barulho (não os de longe).
+		if chest_id == _near_chest_id():
+			SoundPlayer.play("chest_open" if open else "chest_close")
 	if not open and chest_id == _near_chest_id():
 		_hud.set_chest_near("")
 

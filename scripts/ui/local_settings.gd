@@ -2,7 +2,7 @@ class_name LocalSettings
 extends RefCounted
 ## Opções guardadas só NESTE aparelho (não na conta), em `user://settings.cfg` ([CLI-08]): mostrar o medidor de
 ## desempenho (ping, variação da rede, FPS; [PerfOverlay], [INFRA-12]), força do tremor de tela e "Reduzir clarões"
-## ([JOGO-30]), volume geral; no PC, o modo da janela e as teclas ([CLI-15]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
+## ([JOGO-30]), volume de cada barramento de áudio ([AudioBuses]); no PC, o modo da janela e as teclas ([CLI-15]). O arquivo é lido uma vez e fica em memória (o combate consulta a cada golpe; disco só ao gravar).
 
 const _PATH: String = "user://settings.cfg"
 const _SECTION: String = "hud"
@@ -27,6 +27,8 @@ const EFFECT_SIZES: Array[int] = [24, 32, 44]
 const DEFAULT_EFFECT_SIZE: int = 32
 ## Volumes oferecidos na Configuração → Áudio (fração do volume cheio; 0 = mudo).
 const VOLUME_LEVELS: Array[float] = [1.0, 0.6, 0.3, 0.0]
+## Volume inicial da música (uma das opções de [constant VOLUME_LEVELS]).
+const DEFAULT_MUSIC_VOLUME: float = 0.6
 
 static var _config: ConfigFile = null
 
@@ -99,26 +101,34 @@ static func set_effect_size(px: int) -> void:
 	_save()
 
 
-## Volume geral (0..1; padrão 1). Vale para todo som do jogo (barramento Master).
-static func volume() -> float:
-	var value: Variant = _loaded().get_value(_SECTION, _KEY_VOLUME, 1.0)
+## Volume do barramento [param bus_name] ([constant AudioBuses.MASTER], MUSIC, SFX ou NOTIFICATION; 0..1; 0 = mudo).
+## Padrão: 1 (a música começa em 0,6: é pano de fundo).
+static func bus_volume(bus_name: String) -> float:
+	var fallback: float = DEFAULT_MUSIC_VOLUME if bus_name == AudioBuses.MUSIC else 1.0
+	var value: Variant = _loaded().get_value(_SECTION, _volume_key(bus_name), fallback)
 	if value is float or value is int:
 		return clampf(float(value), 0.0, 1.0)
-	return 1.0
+	return fallback
 
 
-## Grava o volume geral (0..1) e já aplica ([method apply_volume]).
-static func set_volume(level: float) -> void:
-	_loaded().set_value(_SECTION, _KEY_VOLUME, clampf(level, 0.0, 1.0))
+## Grava o volume (0..1) do barramento [param bus_name] e já aplica.
+static func set_bus_volume(bus_name: String, level: float) -> void:
+	_loaded().set_value(_SECTION, _volume_key(bus_name), clampf(level, 0.0, 1.0))
 	_save()
-	apply_volume()
+	AudioBuses.set_level(bus_name, bus_volume(bus_name))
 
 
-## Põe o volume guardado no barramento Master (0 = mudo). Chamado pelo [GameBoot] e ao trocar na Configuração.
+## Cria os barramentos ([AudioBuses]) e põe neles os volumes guardados. Chamado pelo [GameBoot].
 static func apply_volume() -> void:
-	var level: float = volume()
-	AudioServer.set_bus_mute(0, level <= 0.0)
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(level, 0.0001)))
+	AudioBuses.ensure()
+	AudioBuses.set_level(AudioBuses.MASTER, bus_volume(AudioBuses.MASTER))
+	for bus_name: String in AudioBuses.CHILDREN:
+		AudioBuses.set_level(bus_name, bus_volume(bus_name))
+
+
+## Chave no arquivo: o Master mantém `volume` (já salvo em aparelhos antigos); os outros `volume_<barramento>`.
+static func _volume_key(bus_name: String) -> String:
+	return _KEY_VOLUME if bus_name == AudioBuses.MASTER else "%s_%s" % [_KEY_VOLUME, bus_name.to_lower()]
 
 
 ## Modo da janela no PC ([WindowSettings.Mode], [CLI-15]); [param fallback] se nunca foi escolhido.

@@ -143,6 +143,7 @@ func clear_tabs() -> void:
 
 
 func _on_pressed(id: String) -> void:
+	SoundPlayer.play("ui_tab")
 	select(id)
 	tab_selected.emit(id)
 
