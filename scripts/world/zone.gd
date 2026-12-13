@@ -902,6 +902,7 @@ func _check_region(own: PlayerState) -> void:
 	var region: ZoneInfo.Region = ZoneInfo.region_at(own.x, own.z)
 	var safe: bool = PvpRules.in_safe_zone(own.x, own.z)
 	var key: String = region.name if region != null else ("square" if safe else "")
+	_hud.set_effects(network.effects)
 	if key == _last_region:
 		return
 	var first: bool = _last_region == "?"

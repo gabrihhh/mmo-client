@@ -29,6 +29,7 @@ const TESTS: PackedStringArray = [
 	"_test_scenes_load",
 	"_test_movement_parity",
 	"_test_combat_feel",
+	"_test_effect_bar",
 	"_test_key_bindings",
 	"_test_tickets_panel",
 	"_test_premium_showcase",
@@ -239,6 +240,42 @@ func _encode_double(value: float) -> String:
 	return bytes.hex_encode()
 
 
+## Barra de efeitos ([EffectBar], [CLI-08]): quem chega entra no fim, quem acaba sai e os outros mantêm a ordem, o número
+## é o dos segundos, passou da largura sobe uma fileira, "Em combate" tem as espadas e o tamanho vem da Configuração.
+func _test_effect_bar() -> bool:
+	var bar: EffectBar = EffectBar.new()
+	bar.set_square_size(32)
+	bar.size = Vector2(150.0, 120.0)
+	var a: Dictionary = {"key": "shield:leather_guard:0", "ability": "leather_guard", "seconds": 4}
+	var b: Dictionary = {"key": "shield:holy_shield:0", "ability": "holy_shield", "seconds": 5}
+	var fight: Dictionary = {"key": EffectBar.COMBAT_KEY, "ability": "", "seconds": 7}
+	bar.set_effects([a, b, fight] as Array[Dictionary])
+	_check(bar.keys() == ["shield:leather_guard:0", "shield:holy_shield:0", EffectBar.COMBAT_KEY], "efeitos na ordem de chegada")
+	_check(bar.text_of(EffectBar.COMBAT_KEY) == "7", "número = segundos que faltam")
+	var squares: Array[Control] = []
+	for key: String in bar.keys():
+		squares.append(bar._squares[key])
+	_check(squares[0].position.x < squares[1].position.x and is_equal_approx(squares[0].position.y, squares[1].position.y), "da esquerda para a direita, na mesma fileira")
+	_check(is_equal_approx(squares[0].size.x, 32.0), "quadrado do tamanho escolhido")
+	# Sai o primeiro: os outros mantêm a ordem; chega um novo: vai para o fim.
+	var c: Dictionary = {"key": "guard:iron_stance:0", "ability": "iron_stance", "seconds": 60}
+	bar.set_effects([b, fight, c] as Array[Dictionary])
+	_check(bar.keys() == ["shield:holy_shield:0", EffectBar.COMBAT_KEY, "guard:iron_stance:0"], "quem acaba sai; novo entra no fim")
+	_check(bar.text_of("guard:iron_stance:0") == "1m", "60 s ou mais vira minutos")
+	# 150 px de largura com quadrado de 32 + 1 = 4 por fileira: o 5º sobe (2 fileiras).
+	var many: Array[Dictionary] = []
+	for i: int in 5:
+		many.append({"key": "k%d" % i, "ability": "", "seconds": i})
+	bar.set_effects(many)
+	_check(bar._squares["k4"].position.y < bar._squares["k0"].position.y and is_equal_approx(bar._squares["k4"].position.x, 0.0), "cheia a fileira, sobe a seguinte")
+	_check(bar.rows() == 2, "5 quadrados em 4 por fileira = 2 fileiras")
+	_check(EffectBar.GAP == 1, "1 px entre os quadrados")
+	_check(EffectBar.seconds_text(0) == "0" and EffectBar.seconds_text(59) == "59", "segundos curtos como estão")
+	_check(LocalSettings.EFFECT_SIZES.has(LocalSettings.effect_size()), "tamanho da Configuração é um dos oferecidos")
+	bar.free()
+	return true
+
+
 ## Sensação do combate ([JOGO-30]): todo efeito volta exatamente ao repouso. Tremor some em até 1/DECAY s mesmo com
 ## dois golpes seguidos (30 ms) e termina com deslocamento zero; recuo começa e termina em zero; número de dano
 ## termina no tamanho final; tremor/pausa só quando a luta é minha.
@@ -284,6 +321,28 @@ func _test_combat_feel() -> bool:
 const UI_SIZES: Array[Vector2i] = [Vector2i(720, 1600), Vector2i(720, 1280), Vector2i(1143, 1829), Vector2i(2276, 1280)]
 
 
+## Barra de efeitos na HUD ([CLI-08]): rente à moldura de baixo (1 px acima), começando no mesmo x dela; o botão de contexto
+## (Ferreiro...) e a barra de lançamento ficam acima da fileira reservada, com a barra vazia ou cheia.
+func _check_effect_bar_layout(hud: Hud, ui_size: Vector2i) -> void:
+	var frame: Rect2 = hud._controls_frame.get_global_rect()
+	var bar: Rect2 = hud._effect_bar.get_global_rect()
+	_check(is_equal_approx(bar.end.y, frame.position.y - Hud.EFFECT_FRAME_GAP), "efeitos: base 1 px acima da moldura (%s)" % ui_size)
+	_check(absf(bar.position.x - frame.position.x) < 1.0 and absf(bar.end.x - frame.end.x) < 1.0, "efeitos: começa no x da moldura e tem a largura dela (%s) barra %s moldura %s" % [ui_size, bar, frame])
+	var row_px: float = float(hud._effect_bar.square_size() + EffectBar.GAP)
+	hud._blacksmith_button.visible = true
+	hud._place_blacksmith_button()
+	_check(hud._blacksmith_button.position.y + hud._blacksmith_button.size.y <= frame.position.y - row_px, "efeitos: botão de contexto acima da fileira reservada (%s)" % ui_size)
+	var many: Array[Dictionary] = []
+	for i: int in 40:
+		many.append({"key": "k%d" % i, "ability": "", "seconds": 1})
+	hud._effect_bar.set_effects(many)
+	_check(hud._effect_bar.rows() >= 2 and hud._effect_reserve() >= row_px * 2.0, "efeitos: 2+ fileiras aumentam a reserva (%s)" % ui_size)
+	hud._place_blacksmith_button()
+	_check(hud._blacksmith_button.position.y + hud._blacksmith_button.size.y <= frame.position.y - row_px * 2.0, "efeitos: botão sobe junto com as fileiras (%s)" % ui_size)
+	hud._effect_bar.set_effects([] as Array[Dictionary])
+	hud._blacksmith_button.visible = false
+
+
 ## Interface no celular ([CLI-08]): a HUD e cada janela do menu, nos tamanhos de [constant UI_SIZES]. Todo botão e
 ## campo de texto à vista tem pelo menos [constant PixelMenuPanel.TOUCH_MIN_PX] no menor lado e fica dentro da tela
 ## (o que está dentro de lista rolável pode passar da lista, não da tela). O "voltar" do Android fecha a janela
@@ -299,6 +358,7 @@ func _test_ui_layout() -> bool:
 		await process_frame
 		await process_frame
 		_check_ui_controls(hud, ui_size, "HUD")
+		_check_effect_bar_layout(hud, ui_size)
 		# Toda tela da HUD precisa estar em _all_panels: fora dela, _open_panel esconde a tela e só escurece o fundo
 		# (aconteceu com a Bancada de alquimia, [JOGO-34]).
 		for child: Node in hud.get_node("Root").get_children():

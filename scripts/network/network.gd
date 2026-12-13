@@ -258,6 +258,9 @@ var gold: int = 0
 ## "Em combate" ([JOGO-33]): segundos que faltam (0 = fora), do `me.combat` do snapshot. A HUD mostra o aviso e não
 ## abre as telas bloqueadas; quem decide é o servidor (COMBAT_SECONDS em mmo-server/src/zones/Zone.ts).
 var combat_seconds: int = 0
+## Efeitos temporários meus ([EffectBar], [CLI-08]), do `me.effects`: lista de { kind: "shield"|"guard", ability: String,
+## seconds: int } na ordem de chegada. ATENÇÃO: espelha ActiveEffect em mmo-server/src/net/protocol.ts.
+var effects: Array[Dictionary] = []
 ## Meu grupo segundo o servidor ([SOC-03]); null = sem grupo. Membros do grupo não se atingem e aparecem com a cor
 ## de aliado ([RemotePlayer]).
 var group: GroupState = null
@@ -332,6 +335,11 @@ var worst_ping_ms: float = 0.0
 var _arrival_offsets: PackedFloat64Array = PackedFloat64Array()
 ## Quando cada passo foi enviado (seq → µs), para medir o ping pelo ack.
 var _input_sent_usec: Dictionary[int, int] = {}
+## Próximo número de passo (`seq`) a enviar. Vive aqui, e não no [LocalPlayer], porque a cena da zona é recriada a cada
+## arco/portão ([MUN-07]): o servidor guarda o maior seq recebido do jogador e ignora os menores ou iguais; se o
+## personagem novo recomeçasse em 1, os passos dele seriam descartados (personagem parado) por causa dos passos da cena
+## antiga que ainda estavam na rede e chegaram na zona nova.
+var _next_input_seq: int = 1
 var _perf_log_left: float = _PERF_LOG_SECONDS
 ## Quando foi o último envio ao servidor (ms, Time.get_ticks_msec): base do sinal de vida.
 var _last_send_ms: int = 0
@@ -506,6 +514,13 @@ func get_player(id: String) -> PlayerState:
 	if not _players.has(id):
 		return null
 	return _players[id]
+
+
+## Entrega o número de sequência do próximo passo/comando de movimento e avança o contador (ver [member _next_input_seq]).
+func take_input_seq() -> int:
+	var seq: int = _next_input_seq
+	_next_input_seq += 1
+	return seq
 
 
 ## Envia o input de UM tick: direção desejada no mundo (comprimento até 1) e o número de sequência.
@@ -1573,6 +1588,8 @@ func _apply_snapshot(data: Dictionary) -> void:
 	xp_next = Protocol.read_float(me, "xpNext", xp_next)
 	gold = Protocol.read_int(me, "gold", gold)
 	combat_seconds = Protocol.read_int(me, "combat", combat_seconds)
+	if me.has("effects"):
+		effects = Protocol.read_dict_array(me, "effects")
 	# O lançamento pode virar null: só muda quando a chave vem.
 	if me.has("casting"):
 		var casting: Dictionary = Protocol.read_dict(me, "casting")

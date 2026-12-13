@@ -196,6 +196,10 @@ const _SOCIAL_OPTIONS: Dictionary[String, Dictionary] = {
 ## (a mesma das laterais). Celular sem entalhe: a HUD fica quase na borda; com entalhe/câmera, desvia só o que o
 ## sistema reservar ([method _safe_insets], [CLI-08]).
 const EDGE_MARGIN: float = 16.0
+## Barra de efeitos ([EffectBar]): folga (px) entre a base dela e o topo da moldura de baixo, e altura da área dela
+## (3 fileiras do tamanho grande; as fileiras sobem a partir da moldura).
+const EFFECT_FRAME_GAP: float = 1.0
+const EFFECT_BAR_HEIGHT: float = 140.0
 ## Margens com que a cena foi desenhada (a moldura de cima a 80 px do topo, a de baixo a 120 px da base): o que é
 ## movido parte delas.
 const SCENE_TOP_MARGIN: float = 80.0
@@ -322,9 +326,13 @@ var _colosseum_result_panel: ColosseumResultPanel = null
 ## Fila do Coliseu ([JOGO-28]): aviso pequeno no topo enquanto espera ("Fila do Coliseu 1x1 · 0:42"); tocar reabre o
 ## painel (onde fica "Sair da fila"). Modo em que está na fila ("" = fora) e desde quando (relógio do aviso).
 var _queue_chip: Button = null
-## "Em combate" ([JOGO-33]): aviso no topo (espadas cruzadas + segundos) e os segundos que faltam (0 = fora).
-var _combat_chip: Button = null
+## "Em combate" ([JOGO-33]): os segundos que faltam (0 = fora); aparece como um quadrado na [EffectBar].
 var _combat_seconds: int = 0
+## Barra de efeitos temporários acima dos controles ([EffectBar], [CLI-08]): escudos, redução de dano e "Em combate".
+var _effect_bar: EffectBar = null
+## Último pedido de efeitos do servidor (sem o "Em combate"): { kind, ability, seconds } (para refazer ao mudar o combate).
+var _server_effects: Array[Dictionary] = []
+var _effect_size_buttons: Dictionary[int, Button] = {}
 var _queued_mode: String = ""
 var _queued_since_ms: int = 0
 ## Ferreiro ([JOGO-16]): tela de melhoria e o botão que aparece perto dele.
@@ -462,22 +470,22 @@ func _apply_safe_margins() -> void:
 		node.offset_top = _top_base[node].x + top_shift
 		node.offset_bottom = _top_base[node].y + top_shift
 	for node: Control in _bottom_base:
-		node.offset_top = _bottom_base[node].x + bottom_shift
-		node.offset_bottom = _bottom_base[node].y + bottom_shift
+		# A barra de lançamento sobe com a barra de efeitos (que fica rente à moldura, [method _effect_reserve]).
+		var lift: float = _effect_reserve() if node == _cast_bar_node else 0.0
+		node.offset_top = _bottom_base[node].x + bottom_shift - lift
+		node.offset_bottom = _bottom_base[node].y + bottom_shift - lift
 	# Lados (cantos muito arredondados, câmera na lateral): afasta só o que o sistema reservar.
 	var sides: Vector2 = _safe_side_insets()
 	for node: Control in _side_base:
 		node.offset_left = _side_base[node].x + sides.x
 		node.offset_right = _side_base[node].y - sides.y
-	if _storage_button != null:
-		_place_storage_button()
-	if _market_button != null:
-		_place_market_button()
 	if _chat_button != null:
 		_place_chat_ui()
+	_place_effect_bar()
+	_place_context_buttons()
 	if _perf_overlay != null:
-		_perf_overlay.offset_bottom = _controls_frame.offset_top - 4.0
-		_perf_overlay.offset_top = _controls_frame.offset_top - 30.0
+		_perf_overlay.offset_bottom = _controls_frame.offset_top - _effect_reserve() - 4.0
+		_perf_overlay.offset_top = _controls_frame.offset_top - _effect_reserve() - 30.0
 	play_area_changed.emit()
 
 
@@ -556,40 +564,97 @@ func set_inventory(inventory: InventoryState) -> void:
 		_open_panel(_inventory_panel)
 
 
-## "Em combate" ([JOGO-33]): aviso no topo, sem toque (não abre nada). Fica logo acima do aviso da fila do Coliseu.
-func _build_combat_chip() -> void:
+## Barra de efeitos ([CLI-08], 2026-12-13): quadrados pequenos da esquerda para a direita, **rente à moldura de baixo**
+## (1 px acima dela), começando no mesmo x da moldura, na largura dela (no PC, a da moldura centrada). Sem toque. O que fica acima dela (botões de contexto,
+## barra de lançamento, medidor) sobe para além da barra: [method _effect_reserve]. O tamanho vem de [LocalSettings.effect_size].
+func _build_effect_bar() -> void:
 	var root: Control = $Root
-	_combat_chip = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(""), "sword_crossed", 28)
-	_combat_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_combat_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_combat_chip.offset_top = 210.0
-	_combat_chip.offset_left = -130.0
-	_combat_chip.offset_right = 130.0
-	_combat_chip.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
-	# Sem corte: com "…" ligado (padrão do make_button) o texto "Em combate · 7s" não cabia e aparecia "Em combate…".
-	# O chip cresce para os dois lados até caber o texto inteiro.
-	_combat_chip.clip_text = false
-	_combat_chip.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	_combat_chip.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
-	_combat_chip.add_theme_color_override("font_disabled_color", Color(1.0, 0.45, 0.4))
-	_combat_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combat_chip.focus_mode = Control.FOCUS_NONE
-	_combat_chip.modulate = Color(1, 1, 1, 0.9)
-	_combat_chip.visible = false
-	root.add_child(_combat_chip)
-	root.move_child(_combat_chip, _menu_dimmer.get_index())
+	_effect_bar = EffectBar.new()
+	_effect_bar.name = "EffectBar"
+	_effect_bar.anchor_top = 1.0
+	_effect_bar.anchor_bottom = 1.0
+	_effect_bar.anchor_left = 0.0
+	_effect_bar.anchor_right = 1.0
+	_effect_bar.set_square_size(LocalSettings.effect_size())
+	_effect_bar.rows_changed.connect(_apply_safe_margins)
+	_controls_frame.resized.connect(_place_effect_bar)
+	root.add_child(_effect_bar)
+	root.move_child(_effect_bar, _menu_dimmer.get_index())
+	_apply_safe_margins()
 
 
-## "Em combate" ([JOGO-33]): segundos que faltam, do servidor (0 = fora). Mostra "Em combate · 7s" no topo (não na
-## arena do Coliseu, onde nada disso vale de qualquer jeito).
+## Põe a barra de efeitos colada em cima da moldura de baixo, do mesmo x dela.
+func _place_effect_bar() -> void:
+	if _effect_bar == null:
+		return
+	# Mesmo x e mesma largura da moldura como ela está de fato na tela (no celular ocupa a largura; no PC é centrada, do
+	# tamanho do conteúdo), em coordenadas do Root. Refeito quando a moldura muda de tamanho.
+	var root: Control = $Root
+	var to_local: Transform2D = root.get_global_transform().affine_inverse()
+	var frame_rect: Rect2 = _controls_frame.get_global_rect()
+	_effect_bar.offset_left = (to_local * frame_rect.position).x
+	_effect_bar.offset_right = (to_local * frame_rect.end).x - root.size.x
+	_effect_bar.offset_bottom = _controls_frame.offset_top - EFFECT_FRAME_GAP
+	_effect_bar.offset_top = _effect_bar.offset_bottom - EFFECT_BAR_HEIGHT
+
+
+## Altura (px) que a barra de efeitos ocupa em cima da moldura: sempre pelo menos **1 fileira** (mesmo vazia, para os
+## botões não pularem), e mais quando há mais fileiras. Botões de contexto, barra de lançamento e medidor ficam acima.
+func _effect_reserve() -> float:
+	var size_px: int = _effect_bar.square_size() if _effect_bar != null else LocalSettings.effect_size()
+	var rows: int = maxi(1, _effect_bar.rows() if _effect_bar != null else 1)
+	return EFFECT_FRAME_GAP + float(rows * (size_px + EffectBar.GAP))
+
+
+## Y (px) do topo da área livre logo acima da barra de efeitos: onde os botões de contexto se apoiam.
+func _above_controls() -> float:
+	return _controls_frame.position.y - _effect_reserve()
+
+
+## Refaz a posição dos botões de contexto (Ferreiro, Mercado, Armazém, Baú, Coletar, estações do lobby).
+func _place_context_buttons() -> void:
+	if _blacksmith_button != null:
+		_place_blacksmith_button()
+	if _market_button != null:
+		_place_market_button()
+	if _alchemy_button != null:
+		_place_lobby_station_buttons()
+	if _gather_button != null:
+		_place_gather_button()
+	if _storage_button != null:
+		_place_storage_button()
+	if _chest_button != null:
+		_place_chest_button()
+
+
+## Efeitos temporários do servidor (`me.effects`: { kind, ability, seconds } na ordem de chegada) mais o "Em combate":
+## monta os quadrados da [EffectBar]. Escudos da mesma habilidade ganham chave própria pela ordem (o 1º, o 2º...).
+func set_effects(effects: Array[Dictionary]) -> void:
+	_server_effects = effects
+	_refresh_effect_bar()
+
+
+func _refresh_effect_bar() -> void:
+	if _effect_bar == null:
+		return
+	var list: Array[Dictionary] = []
+	var seen: Dictionary[String, int] = {}
+	for effect: Dictionary in _server_effects:
+		var base: String = "%s:%s" % [str(effect.get("kind", "")), str(effect.get("ability", ""))]
+		var n: int = seen.get(base, 0)
+		seen[base] = n + 1
+		list.append({"key": "%s:%d" % [base, n], "ability": str(effect.get("ability", "")), "seconds": int(effect.get("seconds", 0))})
+	# "Em combate" ([JOGO-33]): entra como um quadrado de espadas (não vale na arena do Coliseu).
+	if _combat_seconds > 0 and not _arena_mode:
+		list.append({"key": EffectBar.COMBAT_KEY, "ability": "", "seconds": _combat_seconds})
+	_effect_bar.set_effects(list)
+
+
+## "Em combate" ([JOGO-33]): segundos que faltam, do servidor (0 = fora). Vira um quadrado de espadas na [EffectBar]
+## (não na arena do Coliseu, onde nada disso vale de qualquer jeito).
 func set_combat(seconds: int) -> void:
 	_combat_seconds = maxi(seconds, 0)
-	var showing: bool = _combat_seconds > 0 and not _arena_mode
-	_combat_chip.visible = showing
-	if showing:
-		var text: String = I18n.t("hud.in_combat", {"n": _combat_seconds})
-		if _combat_chip.text != text:
-			_combat_chip.text = text
+	_refresh_effect_bar()
 
 
 ## Telas que não abrem "Em combate" ([JOGO-33]): inventário (trocar de item) e serviços. A troca e o baú
@@ -812,7 +877,7 @@ func _build_social_panels() -> void:
 	_build_premium_ui()
 	_build_colosseum_ui()
 	_build_tickets_ui()
-	_build_combat_chip()
+	_build_effect_bar()
 	_build_language_setting()
 	_build_social_settings()
 	_build_perf_setting()
@@ -861,7 +926,7 @@ func _build_blacksmith_ui() -> void:
 func _place_blacksmith_button() -> void:
 	var view: Vector2 = ($Root as Control).size
 	_blacksmith_button.size = _blacksmith_button.custom_minimum_size
-	_blacksmith_button.position = Vector2((view.x - _blacksmith_button.size.x) / 2.0, _controls_frame.position.y - _blacksmith_button.size.y - 16.0)
+	_blacksmith_button.position = Vector2((view.x - _blacksmith_button.size.x) / 2.0, _above_controls() - _blacksmith_button.size.y - 16.0)
 
 
 ## Perto (ou longe) de um ferreiro vivo ([JOGO-16]): mostra/esconde o botão "Ferreiro"; longe, fecha a tela dele.
@@ -900,7 +965,7 @@ func _build_market_ui() -> void:
 func _place_market_button() -> void:
 	var view: Vector2 = ($Root as Control).size
 	_market_button.size = _market_button.custom_minimum_size
-	_market_button.position = Vector2((view.x - _market_button.size.x) / 2.0, _controls_frame.position.y - _market_button.size.y - 16.0)
+	_market_button.position = Vector2((view.x - _market_button.size.x) / 2.0, _above_controls() - _market_button.size.y - 16.0)
 
 
 ## Perto (ou longe) da tenda do Mercador ([JOGO-25]): mostra/esconde o botão; longe, fecha a tela.
@@ -947,7 +1012,7 @@ func _place_lobby_station_buttons() -> void:
 	var view: Vector2 = ($Root as Control).size
 	for button: Button in [_alchemy_button, _premium_station_button, _colosseum_station_button]:
 		button.size = button.custom_minimum_size
-		button.position = Vector2((view.x - button.size.x) / 2.0, _controls_frame.position.y - button.size.y - 16.0)
+		button.position = Vector2((view.x - button.size.x) / 2.0, _above_controls() - button.size.y - 16.0)
 
 
 ## Perto (ou longe) do estande do Coliseu ([MUN-06]): mostra/esconde o botão "Coliseu" (a janela continua no Menu).
@@ -1014,7 +1079,7 @@ func _build_alchemy_ui() -> void:
 func _place_gather_button() -> void:
 	var view: Vector2 = ($Root as Control).size
 	_gather_button.size = _gather_button.custom_minimum_size
-	_gather_button.position = Vector2((view.x - _gather_button.size.x) / 2.0, _controls_frame.position.y - _gather_button.size.y - 16.0)
+	_gather_button.position = Vector2((view.x - _gather_button.size.x) / 2.0, _above_controls() - _gather_button.size.y - 16.0)
 
 
 ## As cartas de consumível mostram a poção posta e quantas há; vazia = "Poção / vazia". No Coliseu ficam apagadas
@@ -1260,7 +1325,7 @@ func _build_storage_ui() -> void:
 func _place_storage_button() -> void:
 	var view: Vector2 = ($Root as Control).size
 	_storage_button.size = _storage_button.custom_minimum_size
-	_storage_button.position = Vector2((view.x - _storage_button.size.x) / 2.0, _controls_frame.position.y - _storage_button.size.y - 16.0)
+	_storage_button.position = Vector2((view.x - _storage_button.size.x) / 2.0, _above_controls() - _storage_button.size.y - 16.0)
 
 
 ## Perto (ou longe) do baú do Armazém ([JOGO-26]): mostra/esconde o botão; longe, fecha a tela.
@@ -1297,7 +1362,7 @@ func _build_chest_ui() -> void:
 func _place_chest_button() -> void:
 	var view: Vector2 = ($Root as Control).size
 	_chest_button.size = _chest_button.custom_minimum_size
-	_chest_button.position = Vector2((view.x - _chest_button.size.x) / 2.0, _controls_frame.position.y - _chest_button.size.y - 16.0)
+	_chest_button.position = Vector2((view.x - _chest_button.size.x) / 2.0, _above_controls() - _chest_button.size.y - 16.0)
 
 
 ## Perto (ou longe) de um baú ABERTO ([param chest_id]; "" = nenhum): mostra/esconde "Abrir baú"; longe, fecha a janela.
@@ -1719,6 +1784,7 @@ func set_arena_mode(on: bool) -> void:
 		_queued_mode = ""
 	_refresh_queue_chip()
 	_refresh_arena_bar()
+	_refresh_effect_bar()
 
 
 ## Coliseu: tela do Coliseu chegou. Acabou de entrar na fila → fecha o painel e deixa só o aviso pequeno no topo
@@ -2038,6 +2104,7 @@ func _on_language_changed() -> void:
 	_refresh_social_buttons()
 	_refresh_perf_buttons()
 	_refresh_combat_feel_buttons()
+	_refresh_effect_size_buttons()
 	_refresh_consumable_cards()
 	if _window_buttons.size() > 0:
 		_refresh_window_buttons()
@@ -2104,6 +2171,32 @@ func _build_combat_feel_settings() -> void:
 		flash_row.add_child(button)
 		_flash_buttons[value] = button
 	_refresh_combat_feel_buttons()
+	var effect_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.effect_size")
+	for px: int in LocalSettings.EFFECT_SIZES:
+		var size_button: Button = PixelMenuPanel.make_button("")
+		size_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_button.pressed.connect(_on_effect_size_option.bind(px))
+		effect_row.add_child(size_button)
+		_effect_size_buttons[px] = size_button
+	_refresh_effect_size_buttons()
+
+
+## Configuração → Vídeo → "Efeitos na tela": tamanho do quadrado da [EffectBar] (pequeno/médio/grande).
+func _on_effect_size_option(px: int) -> void:
+	LocalSettings.set_effect_size(px)
+	_effect_bar.set_square_size(px)
+	_apply_safe_margins()
+	_refresh_effect_size_buttons()
+
+
+func _refresh_effect_size_buttons() -> void:
+	var current: int = LocalSettings.effect_size()
+	var keys: Array[String] = ["settings.size_small", "settings.size_medium", "settings.size_large"]
+	for i: int in LocalSettings.EFFECT_SIZES.size():
+		var px: int = LocalSettings.EFFECT_SIZES[i]
+		var button: Button = _effect_size_buttons[px]
+		button.text = I18n.t(keys[i])
+		PixelMenuPanel.mark_tab(button, px == current)
 
 
 ## Linha da Configuração: título [param title] + linha de botões vazia (devolvida), no fim da aba [param tab]

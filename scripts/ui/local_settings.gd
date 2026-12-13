@@ -10,6 +10,8 @@ const _KEY_PERF: String = "show_perf"
 const _KEY_SHAKE: String = "shake_strength"
 const _KEY_REDUCE_FLASH: String = "reduce_flash"
 const _KEY_VOLUME: String = "volume"
+## Tamanho (px) do quadrado da barra de efeitos ([EffectBar], [CLI-08]).
+const _KEY_EFFECT_SIZE: String = "effect_size"
 ## PC ([CLI-15]): modo da janela e as teclas trocadas pelo jogador ([KeyBindings]).
 const _SECTION_WINDOW: String = "window"
 const _KEY_WINDOW_MODE: String = "mode"
@@ -20,6 +22,9 @@ const _KEY_LANGUAGE: String = "language"
 
 ## Forças de tremor oferecidas na Configuração (0 = desligado, 0,5 = fraco, 1 = normal).
 const SHAKE_LEVELS: Array[float] = [1.0, 0.5, 0.0]
+## Tamanhos (px) do quadrado da barra de efeitos oferecidos na Configuração → Vídeo: pequeno, médio (padrão), grande.
+const EFFECT_SIZES: Array[int] = [24, 32, 44]
+const DEFAULT_EFFECT_SIZE: int = 32
 ## Volumes oferecidos na Configuração → Áudio (fração do volume cheio; 0 = mudo).
 const VOLUME_LEVELS: Array[float] = [1.0, 0.6, 0.3, 0.0]
 
@@ -77,6 +82,20 @@ static func reduce_flash() -> bool:
 ## Grava "Reduzir clarões".
 static func set_reduce_flash(enabled: bool) -> void:
 	_loaded().set_value(_SECTION, _KEY_REDUCE_FLASH, enabled)
+	_save()
+
+
+## Tamanho (px) do quadrado da barra de efeitos; um dos [constant EFFECT_SIZES] (padrão [constant DEFAULT_EFFECT_SIZE]).
+static func effect_size() -> int:
+	var value: Variant = _loaded().get_value(_SECTION, _KEY_EFFECT_SIZE, DEFAULT_EFFECT_SIZE)
+	if value is int and EFFECT_SIZES.has(value):
+		return value
+	return DEFAULT_EFFECT_SIZE
+
+
+## Grava o tamanho do quadrado da barra de efeitos.
+static func set_effect_size(px: int) -> void:
+	_loaded().set_value(_SECTION, _KEY_EFFECT_SIZE, px)
 	_save()
 
 
