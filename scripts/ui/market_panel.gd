@@ -6,8 +6,8 @@ extends PanelContainer
 ##
 ## Abas:
 ## - **Comprar:** busca (nome do item ou do conjunto), filtro por slot, ordem (menor preço / mais novos), páginas de
-##   20. Cada linha: ícone, nome +N com os atributos, vendedor e quando vence, e o botão do preço (1º toque pede
-##   confirmação, 2º compra).
+##   20. Cada linha: ícone, nome +N com os atributos, vendedor e quando vence, e o botão do preço (toque abre "Tem certeza?" com
+##   Sim/Não; só o Sim compra).
 ## - **Vender:** escolher um item da mochila, digitar o preço; mostra a taxa de 5% (paga agora, volta se cancelar ou
 ##   vencer); "Anunciar" desliga sem moedas para a taxa.
 ## - **Meus anúncios:** ativos (Cancelar), vencidos (Retirar) e vendidos (para quem), com o contador N/10.
@@ -43,7 +43,12 @@ var _slot: String = ""
 var _sort: String = "price"
 var _page: int = 0
 var _pages: int = 1
+## Anúncio que o jogador tocou e espera o "Sim" do diálogo de confirmação (vazio = nenhum).
 var _confirm_id: String = ""
+## Aviso "Tem certeza que deseja comprar?" (Sim/Não), desenhado por cima do painel (não é janela do sistema: no
+## celular a janela pop-up do Godot não é confiável). Só o Sim envia `buy_requested`.
+var _confirm_overlay: Control = null
+var _confirm_text: Label = null
 var _sell_uid: String = ""
 var _page_listings: Array[MarketListing] = []
 var _mine: Array[MarketListing] = []
@@ -78,6 +83,9 @@ func _init() -> void:
 func _ready() -> void:
 	I18n.changed().connect(_on_language_changed)
 	visibility_changed.connect(func() -> void:
+		if _confirm_overlay != null:
+			_confirm_overlay.visible = false
+			_confirm_id = ""
 		if visible:
 			_message.text = ""
 			_request_page()
@@ -280,9 +288,13 @@ func show_inventory(inventory: InventoryState) -> void:
 		_refresh_sell()
 
 
+## Ouro do jogador. Chamado a cada atualização do servidor (~20x por segundo) com o mesmo valor: só refaz as telas se
+## o ouro mudou. Refazer a lista de compra apaga os botões de preço, e o botão sob o mouse/dedo piscava e perdia o
+## clique (a compra "não ia").
 func set_gold(amount: int) -> void:
+	var changed: bool = amount != _gold
 	_gold = amount
-	if is_node_ready():
+	if is_node_ready() and (changed or _gold_label.text.is_empty()):
 		_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(amount)})
 		_refresh_sell_button()
 		_refresh_buy_list()
@@ -369,23 +381,80 @@ func _refresh_buy_list() -> void:
 		return
 	for listing: MarketListing in _page_listings:
 		var subtitle: String = I18n.t("market.seller_expires", {"name": listing.seller_name, "time": _duration(listing.expires_in)})
-		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t("market.confirm") if _confirm_id == listing.id else _fmt(listing.price)), "icon_coin", 32)
+		var button: Button = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(_fmt(listing.price)), "icon_coin", 32)
 		button.custom_minimum_size = Vector2(220.0, PixelMenuPanel.TOUCH_MIN_PX)
 		button.disabled = _gold < listing.price or listing.seller_name == Network.instance.username
-		if _confirm_id == listing.id:
-			# Nasce no lugar do preço: o 2º toque de um toque duplo não pode confirmar a compra.
-			UiFx.hold_off(button)
 		button.pressed.connect(_on_buy_pressed.bind(listing.id))
 		_buy_list.add_child(_row(listing.item, subtitle, button))
 
 
+## Toque no preço: abre "Tem certeza que deseja comprar?". Nada é comprado até o jogador tocar em Sim.
 func _on_buy_pressed(listing_id: String) -> void:
-	if _confirm_id != listing_id:
-		_confirm_id = listing_id
-		_refresh_buy_list()
+	var listing: MarketListing = null
+	for candidate: MarketListing in _page_listings:
+		if candidate.id == listing_id:
+			listing = candidate
+			break
+	if listing == null:
 		return
+	_confirm_id = listing_id
+	if _confirm_overlay == null:
+		_build_confirm_overlay()
+	_confirm_text.text = I18n.t("market.confirm_text", {"item": listing.item.display_name(), "n": _fmt(listing.price)})
+	_confirm_overlay.visible = true
+
+
+## Monta (uma vez) o aviso de confirmação por cima de tudo: fundo escuro que bloqueia o toque + caixa com texto e Sim/Não.
+func _build_confirm_overlay() -> void:
+	_confirm_overlay = Control.new()
+	_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_confirm_overlay.visible = false
+	add_child(_confirm_overlay)
+	var dim: ColorRect = ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.65)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_confirm_overlay.add_child(dim)
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_confirm_overlay.add_child(center)
+	var box: PanelContainer = PanelContainer.new()
+	center.add_child(box)
+	var margin: MarginContainer = MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	box.add_child(margin)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.custom_minimum_size = Vector2(520.0, 0.0)
+	column.add_theme_constant_override("separation", 20)
+	margin.add_child(column)
+	_confirm_text = _label("", 28, Color.WHITE)
+	_confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_confirm_text)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	column.add_child(row)
+	var yes: Button = PixelMenuPanel.make_button(I18n.t("market.confirm_yes"))
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	yes.pressed.connect(_on_buy_confirmed)
+	row.add_child(yes)
+	var no: Button = PixelMenuPanel.make_button(I18n.t("market.confirm_no"))
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	no.pressed.connect(func() -> void:
+		_confirm_id = ""
+		_confirm_overlay.visible = false)
+	row.add_child(no)
+
+
+## "Sim" no aviso: só agora o pedido de compra vai ao servidor. Se o anúncio já foi vendido, o servidor recusa
+## (`listing_gone`) e [method show_notice] avisa o jogador.
+func _on_buy_confirmed() -> void:
+	_confirm_overlay.visible = false
+	var listing_id: String = _confirm_id
 	_confirm_id = ""
-	buy_requested.emit(listing_id)
+	if not listing_id.is_empty():
+		buy_requested.emit(listing_id)
 
 
 func _refresh_sell() -> void:
@@ -513,7 +582,7 @@ static func _fmt(amount: int) -> String:
 func _on_language_changed() -> void:
 	if not is_node_ready():
 		return
-	set_gold(_gold)
+	_gold_label.text = I18n.t("common.coins", {"n": InventoryView.format_gold(_gold)})
 	_refresh_filters()
 	_refresh_buy_list()
 	_refresh_sell()
