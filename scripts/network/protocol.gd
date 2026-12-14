@@ -92,7 +92,7 @@ extends RefCounted
 ## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
-const VERSION: int = 57
+const VERSION: int = 58
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -245,6 +245,8 @@ const MSG_CHEST_OPEN: String = "chest_open"
 const MSG_FUSE: String = "fuse"
 ## Tela de morte → "Renascer": renasce no spawn agora (sem payload). [JOGO-21]
 const MSG_RESPAWN: String = "respawn"
+## Voltar ao lobby (tecla B, [MUN-08]): começa o ritual de 8 s. Espelho: ClientMessageType.Recall no servidor.
+const MSG_RECALL: String = "recall"
 ## Pega um item/moedas do baú: {chestId, lootId}. Resposta: [constant MSG_CHEST_LOOT] atualizado (+ inventário se item).
 const MSG_CHEST_TAKE: String = "chest_take"
 ## "Pegar tudo" do baú: {chestId}. Pega as moedas e os itens que couberem; resposta: um [constant MSG_CHEST_LOOT] com o

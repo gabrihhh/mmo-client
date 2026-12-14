@@ -34,6 +34,8 @@ const CARDS: Array[StringName] = [&"card_1", &"card_2", &"card_3", &"card_4", &"
 const CONSUMABLES: Array[StringName] = [&"consumable_1", &"consumable_2"]
 ## Abre o chat ([SOC-09]).
 const OPEN_CHAT: StringName = &"open_chat"
+## Voltar ao lobby ([MUN-08]).
+const RECALL: StringName = &"recall_lobby"
 ## Atalhos das janelas do Menu ([Hud.toggle_shortcut]).
 const OPEN_INVENTORY: StringName = &"open_inventory"
 const OPEN_MAP: StringName = &"open_map"
@@ -67,6 +69,7 @@ static func all() -> Array[Binding]:
 		Binding.new(OPEN_PLAYERS, "", KEY_P),
 		Binding.new(OPEN_FRIENDS, "Amigos", KEY_O),
 		Binding.new(OPEN_GUILD, "Guilda", KEY_G),
+		Binding.new(RECALL, "", KEY_B),
 	]
 
 

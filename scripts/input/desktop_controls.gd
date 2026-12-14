@@ -93,6 +93,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hud.open_chat()
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed(KeyBindings.RECALL, false, true):
+		if not _hud.is_any_panel_open():
+			_cancel()
+			_hud.press_recall()
+		get_viewport().set_input_as_handled()
+		return
 	for action: StringName in KeyBindings.SHORTCUTS:
 		if event.is_action_pressed(action, false, true):
 			_cancel()

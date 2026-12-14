@@ -883,6 +883,12 @@ func send_fuse(target_uid: String, material_uid: String) -> void:
 		_send(Protocol.MSG_FUSE, {"targetUid": target_uid, "materialUid": material_uid})
 
 
+## Tecla B / botão do Menu → "Voltar ao lobby": o servidor começa o ritual (8 s parado e fora de combate, [MUN-08]).
+func send_recall() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_RECALL, {})
+
+
 ## Tela de morte → "Renascer": renasce no spawn agora ([JOGO-21]).
 func send_respawn() -> void:
 	if is_in_zone():

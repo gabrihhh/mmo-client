@@ -38,6 +38,7 @@ const TESTS: PackedStringArray = [
 	"_test_wardrobe_view",
 	"_test_player_cosmetics",
 	"_test_rename_panel",
+	"_test_trade_panel",
 	"_test_i18n_keys",
 	"_test_i18n_t",
 	"_test_i18n_format",
@@ -744,6 +745,29 @@ func _test_rename_panel() -> bool:
 	_check(waiting._wait_label.text.contains("Você poderá trocar em"), "na espera mostra a data")
 	panel.free()
 	waiting.free()
+	return true
+
+
+## Tela de troca ([SOC-05]): moedas digitadas valem depois de aplicadas; "Aplicar valor" não confirma; "Tudo"/"Zerar".
+func _test_trade_panel() -> bool:
+	var panel: TradePanel = TradePanel.new()
+	panel.set_gold(500)
+	var state: TradeState = TradeState.from_dict({"partnerId": "b", "partnerName": "Fulano", "mine": {"items": [], "gold": 0}, "theirs": {"items": [], "gold": 30}, "myConfirmed": false, "theirConfirmed": true, "confirmIn": 0.0})
+	panel.show_state(state)
+	var offers: Array = []
+	var confirms: Array = []
+	panel.offer_changed.connect(func(uids: Array[String], gold: int) -> void: offers.append([uids.size(), gold]))
+	panel.confirm_pressed.connect(func() -> void: confirms.append(1))
+	panel._gold_field.text = "9x9"
+	panel._on_gold_text_changed("9x9")
+	_check(panel._gold_field.text == "99" and offers.is_empty(), "só dígitos e nada é enviado a cada tecla")
+	_check(panel._confirm_button.text == "Aplicar valor" and not panel._confirm_button.disabled, "valor novo: botão vira Aplicar")
+	panel._on_confirm_pressed()
+	_check(offers == [[0, 99]] and confirms.is_empty(), "Aplicar manda a oferta e não confirma")
+	panel._gold_field.text = "9999"
+	panel._commit_gold()
+	_check(offers.back() == [0, 500] and panel._gold_field.text == "500", "passou do que tem: limita às moedas")
+	panel.free()
 	return true
 
 

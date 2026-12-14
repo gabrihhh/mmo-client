@@ -834,6 +834,26 @@
    "params": [],
    "pt": "Ranking indisponível agora. Tente de novo."
   },
+  "srv.recall.busy": {
+   "params": [],
+   "pt": "Termine o que está fazendo primeiro."
+  },
+  "srv.recall.cancelled": {
+   "params": [],
+   "pt": "Ritual de retorno cancelado."
+  },
+  "srv.recall.combat": {
+   "params": [],
+   "pt": "Não dá para voltar ao lobby em combate."
+  },
+  "srv.recall.dead": {
+   "params": [],
+   "pt": "Você está morto."
+  },
+  "srv.recall.here": {
+   "params": [],
+   "pt": "Aqui você não pode usar o retorno ao lobby."
+  },
   "srv.rename.blocked": {
    "params": [],
    "pt": "Não dá para trocar de nome agora (em troca ou no Coliseu)."
@@ -1015,6 +1035,10 @@
   "srv.trade.not_in_trade": {
    "params": [],
    "pt": "Você não está numa troca."
+  },
+  "srv.trade.nothing": {
+   "params": [],
+   "pt": "Ninguém ofereceu nada ainda."
   },
   "srv.trade.rejected": {
    "params": [

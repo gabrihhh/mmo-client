@@ -37,6 +37,8 @@ var _projectiles: Dictionary[int, ProjectileVisual] = {}
 var _cast_serial: Dictionary[String, int] = {}
 ## Aviso no chão do lançamento atual de cada personagem (some na hora se for cancelado).
 var _cast_warnings: Dictionary[String, GroundWarning] = {}
+## Rituais de voltar ao lobby em andamento, por id de quem os faz ([MUN-08]).
+var _recalls: Dictionary[String, RecallFx] = {}
 ## Nível e XP do último snapshot (para mostrar "+20 XP" quando a XP sobe; −1 = ainda não recebeu).
 var _last_level: int = -1
 var _last_xp: float = 0.0
@@ -186,6 +188,7 @@ func _ready() -> void:
 	Network.instance.ticket_answered.connect(_on_ticket_answered)
 	_on_ticket_answered("")
 	# Loja premium ([JOGO-27]): a HUD pede/compra; estado, resultado e histórico voltam para ela.
+	_hud.recall_requested.connect(Network.instance.send_recall)
 	_hud.premium_open_requested.connect(Network.instance.send_premium_open)
 	_hud.premium_buy_requested.connect(Network.instance.send_premium_buy)
 	_hud.premium_pack_requested.connect(Network.instance.send_premium_pack)
@@ -548,6 +551,10 @@ func _on_combat_event(event: Dictionary) -> void:
 			_on_cast_start(event)
 		"cast_cancel":
 			_on_cast_cancel(Protocol.read_string(event, "source"))
+		"recall_start":
+			_on_recall_start(Protocol.read_string(event, "source"), Protocol.read_float(event, "duration"))
+		"recall_cancel":
+			_on_recall_cancel(Protocol.read_string(event, "source"))
 		"projectile":
 			_on_projectile(event)
 		"projectile_end":
@@ -749,6 +756,27 @@ func _on_cast_start(event: Dictionary) -> void:
 		# Sai antes do fim do lançamento para chegar junto com o dano.
 		var delay: float = maxf(duration - flight, 0.0)
 		get_tree().create_timer(delay).timeout.connect(_launch_homing.bind(source_id, serial, model, target, minf(flight, duration), color))
+
+
+## Ritual de voltar ao lobby ([MUN-08]): brilho azul no personagem por [param seconds] s; no jogador local, também a barra de carregamento.
+func _on_recall_start(source_id: String, seconds: float) -> void:
+	_on_recall_cancel(source_id)
+	var node: Node3D = get_entity_node(source_id)
+	if node == null:
+		return
+	_recalls[source_id] = RecallFx.start(node, seconds)
+	if source_id == Network.instance.player_id:
+		_hud.cast_bar.start(PixelMenuPanel.icon_texture("icon_exit", 40), seconds)
+
+
+## O ritual de [param source_id] acabou antes do fim (andou, atacou, entrou em combate ou morreu): some o brilho.
+func _on_recall_cancel(source_id: String) -> void:
+	var entry: Variant = _recalls.get(source_id, null)
+	if is_instance_valid(entry):
+		(entry as RecallFx).stop()
+	_recalls.erase(source_id)
+	if source_id == Network.instance.player_id:
+		_hud.cast_bar.stop()
 
 
 ## [param source_id] andou durante o lançamento e o servidor cancelou ([JOGO-06]): para a animação e o brilho,

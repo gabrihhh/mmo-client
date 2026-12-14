@@ -48,6 +48,8 @@ signal gather_requested(node_id: String)
 ## Ferreiro ([JOGO-16]): apertou "Melhorar" no item [param uid] com o atributo [param attribute]; [param stone] = itemId do
 ## rubi no encaixe da pedra ([JOGO-39]; "" = sem pedra).
 signal upgrade_requested(uid: String, attribute: String, stone: String)
+## Voltar ao lobby ([MUN-08]): tecla B ou botão do Menu.
+signal recall_requested
 ## Loja premium ([JOGO-27]): abriu (pede saldo/catálogo), comprar produto, comprar pacote, pedir o histórico.
 signal premium_open_requested
 ## [param expected_price] = o preço que a Loja mostrou (o servidor recusa com price_changed se mudou).
@@ -1565,6 +1567,14 @@ func _build_premium_ui() -> void:
 	I18n.bind(_premium_button, "hud.shop")
 	PixelMenuPanel.set_icon(_premium_button, "icon_diamond")
 	_ranking_button.add_sibling(_premium_button)
+	var recall_button: Button = _ranking_button.duplicate() as Button
+	recall_button.name = "RecallButton"
+	I18n.bind(recall_button, "hud.recall")
+	PixelMenuPanel.set_icon(recall_button, "icon_exit")
+	_premium_button.add_sibling(recall_button)
+	recall_button.pressed.connect(func() -> void:
+		_open_panel(null)
+		recall_requested.emit())
 	_premium_button.pressed.connect(_open_panel.bind(_premium_panel))
 	_refresh_menu_height()
 	# Trocar o nome ([JOGO-38]): "Voltar" volta para a Loja.
@@ -2764,6 +2774,13 @@ func toggle_shortcut(action: StringName) -> void:
 		_open_panel(null)
 	else:
 		button.pressed.emit()
+
+
+## Tecla B no PC ([MUN-08]): começa o ritual de voltar ao lobby (morto, nada).
+func press_recall() -> void:
+	if _death_screen != null and _death_screen.visible:
+		return
+	recall_requested.emit()
 
 
 ## Tecla do consumível [param card] no PC: igual a tocar na carta (vazia avisa; no Coliseu, nada).
