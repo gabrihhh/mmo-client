@@ -9,6 +9,7 @@ const _SECTION: String = "hud"
 const _KEY_PERF: String = "show_perf"
 const _KEY_SHAKE: String = "shake_strength"
 const _KEY_REDUCE_FLASH: String = "reduce_flash"
+const _KEY_SMITH_ANIMATION: String = "smith_animation"
 const _KEY_VOLUME: String = "volume"
 ## Tamanho (px) do quadrado da barra de efeitos ([EffectBar], [CLI-08]).
 const _KEY_EFFECT_SIZE: String = "effect_size"
@@ -84,6 +85,19 @@ static func reduce_flash() -> bool:
 ## Grava "Reduzir clarões".
 static func set_reduce_flash(enabled: bool) -> void:
 	_loaded().set_value(_SECTION, _KEY_REDUCE_FLASH, enabled)
+	_save()
+
+
+## "Animação do ferreiro": mostra a forja carregando ao melhorar/fundir ([UpgradeForge], [BlacksmithPanel]). Desligada,
+## o Ferreiro mostra só o resultado assim que o servidor responde. Padrão: sim.
+static func smith_animation() -> bool:
+	var value: Variant = _loaded().get_value(_SECTION, _KEY_SMITH_ANIMATION, true)
+	return not (value is bool and value == false)
+
+
+## Grava "Animação do ferreiro".
+static func set_smith_animation(enabled: bool) -> void:
+	_loaded().set_value(_SECTION, _KEY_SMITH_ANIMATION, enabled)
 	_save()
 
 

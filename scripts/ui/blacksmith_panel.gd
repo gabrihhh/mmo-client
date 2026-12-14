@@ -720,7 +720,8 @@ func _on_upgrade_pressed() -> void:
 	_pending_message = ""
 	_refresh_button()
 	var item: InventoryState.Item = _find(_selected_uid)
-	_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
+	if LocalSettings.smith_animation():
+		_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
 	upgrade_requested.emit(_selected_uid, _selected_attribute, _stone_id)
 	_stone_id = ""
 
@@ -947,7 +948,8 @@ func _on_fuse_pressed() -> void:
 	_pending_message = ""
 	_fuse_button.disabled = true
 	var item: InventoryState.Item = _find(_selected_uid)
-	_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
+	if LocalSettings.smith_animation():
+		_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
 	fuse_requested.emit(_selected_uid, _material_uid)
 
 

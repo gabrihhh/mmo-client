@@ -244,6 +244,8 @@ const SETTINGS_TAB_GAME: String = "game"
 const SETTINGS_TAB_CONTROLS: String = "controls"
 const _SETTINGS_TABS: Array[String] = [SETTINGS_TAB_VIDEO, SETTINGS_TAB_AUDIO, SETTINGS_TAB_GAME, SETTINGS_TAB_CONTROLS]
 var _flash_buttons: Dictionary[bool, Button] = {}
+## Botões Sim/Não de "Animação do ferreiro" ([LocalSettings.smith_animation]).
+var _smith_anim_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
 ## Margens laterais (offset_left, offset_right) da cena dos mesmos nós: a área segura dos lados soma a elas.
 var _side_base: Dictionary[Control, Vector2] = {}
@@ -2174,6 +2176,13 @@ func _build_combat_feel_settings() -> void:
 		button.pressed.connect(_on_flash_option.bind(value))
 		flash_row.add_child(button)
 		_flash_buttons[value] = button
+	var smith_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "settings.smith_animation")
+	for value: bool in [true, false]:
+		var smith_button: Button = PixelMenuPanel.make_button("")
+		smith_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		smith_button.pressed.connect(_on_smith_animation_option.bind(value))
+		smith_row.add_child(smith_button)
+		_smith_anim_buttons[value] = smith_button
 	_refresh_combat_feel_buttons()
 	var effect_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.effect_size")
 	for px: int in LocalSettings.EFFECT_SIZES:
@@ -2302,6 +2311,12 @@ func _on_flash_option(enabled: bool) -> void:
 	_refresh_combat_feel_buttons()
 
 
+## "Animação do ferreiro": Sim mostra a forja carregando; Não mostra só o resultado.
+func _on_smith_animation_option(enabled: bool) -> void:
+	LocalSettings.set_smith_animation(enabled)
+	_refresh_combat_feel_buttons()
+
+
 func _refresh_combat_feel_buttons() -> void:
 	var strength: float = LocalSettings.shake_strength()
 	for level: float in _shake_buttons.keys():
@@ -2313,6 +2328,11 @@ func _refresh_combat_feel_buttons() -> void:
 		var flash_button: Button = _flash_buttons[value]
 		flash_button.text = I18n.t("common.yes") if value else I18n.t("common.no")
 		PixelMenuPanel.mark_tab(flash_button, reduced == value)
+	var smith_on: bool = LocalSettings.smith_animation()
+	for value: bool in _smith_anim_buttons.keys():
+		var smith_button: Button = _smith_anim_buttons[value]
+		smith_button.text = I18n.t("common.yes") if value else I18n.t("common.no")
+		PixelMenuPanel.mark_tab(smith_button, smith_on == value)
 
 
 ## Tocou em Sempre/Ocultar: manda a Configuração nova ao servidor (a tela muda quando ele confirmar).
