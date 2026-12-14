@@ -32,6 +32,9 @@ signal close_pressed
 const TAB_SIZE: int = 20
 ## Lado (px) de cada espaço das grades.
 const SLOT_PX: float = 104.0
+## PC: colunas da mochila (metade da direita da janela larga) e espaço (px) entre as duas metades.
+const DESKTOP_BAG_COLUMNS: int = 6
+const DESKTOP_COLUMN_GAP: int = 28
 const GOLD_COLOR: Color = Color(1.0, 0.84, 0.3)
 const FAIL_COLOR: Color = Color(1.0, 0.45, 0.4)
 const HINT_COLOR: Color = Color(1, 1, 1, 0.6)
@@ -94,23 +97,39 @@ func _ready() -> void:
 	gold_row.add_child(_gold_label)
 	column.add_child(gold_row)
 
+	# Celular: armazém em cima e mochila embaixo. PC: janela larga, armazém à esquerda e mochila à direita.
+	var left: BoxContainer = column
+	var right: BoxContainer = column
+	if InputActions.is_desktop():
+		var columns: HBoxContainer = HBoxContainer.new()
+		columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		columns.add_theme_constant_override("separation", DESKTOP_COLUMN_GAP)
+		column.add_child(columns)
+		left = VBoxContainer.new()
+		right = VBoxContainer.new()
+		for half: BoxContainer in [left, right]:
+			half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			half.add_theme_constant_override("separation", 12)
+			columns.add_child(half)
 	_storage_label = _label(I18n.t("hud.storage"), 24, Color.WHITE)
-	column.add_child(_storage_label)
+	left.add_child(_storage_label)
 	_tab_bar = PixelTabBar.new()
 	_tab_bar.tab_selected.connect(func(id: String) -> void: _open_tab(int(id)))
-	column.add_child(_tab_bar)
+	left.add_child(_tab_bar)
 	_storage_grid = _grid()
-	column.add_child(_storage_grid)
+	left.add_child(_storage_grid)
 
 	_bag_label = _label(I18n.t("inventory.tab_bag"), 24, Color.WHITE)
-	column.add_child(_bag_label)
+	right.add_child(_bag_label)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	# Toque um pouco torto não vira rolagem ([constant PixelMenuPanel.SCROLL_DEADZONE_PX]).
 	scroll.scroll_deadzone = PixelMenuPanel.SCROLL_DEADZONE_PX
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	right.add_child(scroll)
 	_bag_grid = _grid()
+	if InputActions.is_desktop():
+		_bag_grid.columns = DESKTOP_BAG_COLUMNS
 	scroll.add_child(_bag_grid)
 
 	_message = _label("", 24, HINT_COLOR)

@@ -33,6 +33,7 @@ const TESTS: PackedStringArray = [
 	"_test_key_bindings",
 	"_test_audio",
 	"_test_protocol_version",
+	"_test_tutorial_guide",
 	"_test_tickets_panel",
 	"_test_premium_showcase",
 	"_test_wardrobe_view",
@@ -545,6 +546,98 @@ func _test_protocol_version() -> bool:
 	return true
 
 
+## Tutorial da primeira entrada ([JOGO-40]): zona de cada passo, alvo da linha-guia e textos dos passos nos dois idiomas.
+func _test_tutorial_guide() -> bool:
+	var smith: PlayerState = PlayerState.new()
+	smith.id = "blacksmith"
+	smith.service = "blacksmith"
+	smith.x = -10.0
+	smith.z = 0.0
+	var bench: PlayerState = PlayerState.new()
+	bench.id = "alchemy"
+	bench.service = "alchemy"
+	bench.x = 10.0
+	bench.z = 0.0
+	var near_zombie: PlayerState = PlayerState.new()
+	near_zombie.id = "z1"
+	near_zombie.x = 5.0
+	near_zombie.z = 5.0
+	var far_zombie: PlayerState = PlayerState.new()
+	far_zombie.id = "z2"
+	far_zombie.x = 30.0
+	far_zombie.z = 0.0
+	var dead_zombie: PlayerState = PlayerState.new()
+	dead_zombie.id = "z3"
+	dead_zombie.x = 1.0
+	dead_zombie.z = 1.0
+	dead_zombie.dead = true
+	var gate: ZoneExit = ZoneExit.new()
+	gate.to = "campina"
+	gate.x = 0.0
+	gate.z = 20.0
+	var back: ZoneExit = ZoneExit.new()
+	back.to = "lobby"
+	back.x = 0.0
+	back.z = -70.0
+	var npcs: Array[PlayerState] = [smith, bench, near_zombie, far_zombie, dead_zombie]
+	var lobby_exits: Array[ZoneExit] = [gate]
+	var field_exits: Array[ZoneExit] = [back]
+	var own: Vector2 = Vector2.ZERO
+	_check(TutorialGuide.is_active(0) and TutorialGuide.is_active(8) and not TutorialGuide.is_active(9), "passos ativos: 0 a 8")
+	_check(TutorialGuide.zone_for(4) == "lobby" and TutorialGuide.zone_for(5) == "campina", "zona do passo")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_WALK, "lobby", own, npcs, lobby_exits) == Vector2(-10.0, 0.0), "andar: a linha já aponta o Ferreiro")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_SMITH, "lobby", own, npcs, lobby_exits) == Vector2(-10.0, 0.0), "Ferreiro: a linha vai nele")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_UPGRADE, "lobby", own, npcs, lobby_exits) == Vector2(-10.0, 0.0), "melhoria: volta ao Ferreiro")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_ALCHEMY, "lobby", own, npcs, lobby_exits) == Vector2(10.0, 0.0), "Alquimia: a linha vai nela")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_CRAFT, "lobby", Vector2(9.0, 0.0), npcs, lobby_exits) == null, "já na Bancada: sem linha")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_FIELD, "lobby", own, npcs, lobby_exits) == Vector2(0.0, 20.0), "Campina: o portão do lobby")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_FIELD, "bosque", own, npcs, field_exits) == Vector2(0.0, -70.0), "mapa errado: o portão de volta ao lobby")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_ATTACK, "campina", own, npcs, field_exits) == Vector2(5.0, 5.0), "ataque: o monstro vivo mais perto")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_HUNT, "lobby", own, npcs, lobby_exits) == Vector2(0.0, 20.0), "caçar no lobby: o portão da Campina")
+	var camp_chest: ChestInfo = ChestInfo.new()
+	camp_chest.x = 5.0
+	camp_chest.z = 5.0
+	var chest_list: Array[ChestInfo] = [camp_chest]
+	TutorialGuide.locked_monster_id = ""
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_ATTACK, "campina", own, npcs, field_exits, chest_list) != Vector2(5.0, 5.0), "caçar: monstro dentro do acampamento não vira alvo")
+	_check(TutorialGuide.is_solo(Vector2(40.0, 5.0), chest_list) and not TutorialGuide.is_solo(Vector2(10.0, 5.0), chest_list), "monstro solto = longe do baú")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_DONE, "lobby", own, npcs, lobby_exits) == null, "concluído: sem linha")
+	# Foco da missão: segue o mesmo monstro até ele morrer, mesmo que outro fique mais perto.
+	TutorialGuide.locked_monster_id = ""
+	var lock_first: PlayerState = PlayerState.new()
+	lock_first.id = "m1"
+	lock_first.targetable = true
+	lock_first.x = 30.0
+	var lock_second: PlayerState = PlayerState.new()
+	lock_second.id = "m2"
+	lock_second.targetable = true
+	lock_second.x = 40.0
+	var lock_npcs: Array[PlayerState] = [lock_first, lock_second]
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_HUNT, "campina", Vector2.ZERO, lock_npcs, field_exits) == Vector2(30.0, 0.0), "foco: o mais perto no começo")
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_HUNT, "campina", Vector2(45.0, 0.0), lock_npcs, field_exits) == Vector2(30.0, 0.0), "foco: não troca por outro mais perto")
+	# Perseguindo o jogador ele pode ficar perto de um acampamento: continua sendo o foco.
+	var lock_chest: ChestInfo = ChestInfo.new()
+	lock_chest.x = 30.0
+	var lock_chests: Array[ChestInfo] = [lock_chest]
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_HUNT, "campina", Vector2(45.0, 0.0), lock_npcs, field_exits, lock_chests) == Vector2(30.0, 0.0), "foco: perto de acampamento continua o foco")
+	lock_first.dead = true
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_HUNT, "campina", Vector2(45.0, 0.0), lock_npcs, field_exits) == Vector2(40.0, 0.0), "foco: morreu, vai para o próximo")
+	TutorialGuide.locked_monster_id = ""
+	var no_monsters: Array[PlayerState] = [smith]
+	_check(TutorialGuide.target_of(TutorialGuide.STEP_SKILL, "campina", own, no_monsters, field_exits) == null, "sem monstro à vista: sem linha")
+	for language: String in ["pt", "en"]:
+		I18n.set_language(language, false)
+		for step: int in range(TutorialGuide.STEP_SMITH, TutorialGuide.STEP_DONE):
+			var key: String = TutorialOverlay.text_key(step)
+			_check(I18n.t(key) != key, "texto do passo %d (%s)" % [step, language])
+		for key: String in TutorialGuide.SMITH_HINTS:
+			_check(I18n.t(key) != key, "dica do Ferreiro %s (%s)" % [key, language])
+		_check(I18n.t("tutorial.hint_title") != "tutorial.hint_title" and I18n.t("tutorial.next") != "tutorial.next" and I18n.t("tutorial.got_it") != "tutorial.got_it", "botões do quadrado (%s)" % language)
+		_check(I18n.t("tutorial.step_1_pc") != "tutorial.step_1_pc" and I18n.t("tutorial.done") != "tutorial.done", "textos do PC e do fim (%s)" % language)
+	I18n.set_language("pt", false)
+	return true
+
+
 ## Áudio ([CLI-17]): os 4 barramentos existem com o Master limitado; o volume de cada um é guardado à parte; música e
 ## som sem arquivo não fazem nada (silêncio, sem erro).
 func _test_audio() -> bool:
@@ -653,10 +746,15 @@ func _test_premium_showcase() -> bool:
 	var shop: PremiumShopPanel = PremiumShopPanel.new()
 	shop.show_state(state)
 	var cards: int = 0
-	for child: Node in shop._list.get_children():
-		if not child.is_queued_for_deletion() and String(child.name).begins_with("Card_"):
+	for child: Node in shop._list.find_children("Card_*", "PanelContainer", true, false):
+		if not child.is_queued_for_deletion():
 			cards += 1
 	_check(cards == 4, "vitrine: banner + 3 ofertas em cartões (%d)" % cards)
+	# PC ([CLI-15]): janela larga põe os cartões em 2 colunas; estreita, em 1.
+	shop.fit_width(1100.0)
+	_check(shop._columns == 2 and shop.custom_minimum_size.x == 1100.0, "loja larga: cartões em 2 colunas")
+	shop.fit_width(0.0)
+	_check(shop._columns == 1 and shop.custom_minimum_size.x == PixelMenuPanel.PANEL_WIDTH_PX, "loja estreita: 1 coluna")
 	var texts: String = ", ".join(_visible_texts(shop._list))
 	_check(texts.contains("acaba em"), "oferta mostra o contador")
 	_check(texts.contains("Adquirido") and texts.contains("Usar"), "cosmético que tem: Adquirido + Usar")

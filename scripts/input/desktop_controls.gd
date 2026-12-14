@@ -5,7 +5,9 @@ extends Node
 ##
 ## - **Ataque simples**: clique esquerdo no mundo (fora da HUD). Cartas: teclas de [KeyBindings] (1, 2, 3, Q, E, F).
 ##   A mira é o **mouse** (o chão debaixo dele). Apertar e soltar rápido (até [constant HOLD_SECONDS]) = sai na hora,
-##   sem prévia; **segurar** = mostra a prévia seguindo o mouse e **soltar** lança ([CombatController]).
+##   sem prévia; **segurar** = mostra a prévia seguindo o mouse e **soltar** lança ([CombatController]). Com
+##   Configuração → Jogo → "Segurar habilidade" = Repetir ([method LocalSettings.hold_repeat]): sem prévia; sai na
+##   hora ao apertar e, **enquanto segurar**, repete assim que a anterior acaba ([method CombatController.can_repeat]).
 ## - Consumíveis (C, V), chat (Enter), atalhos de janela (I, M, P, O, G) e **Esc** (fecha a janela aberta; sem nada
 ##   aberto, abre o Menu).
 ## Com uma janela aberta, o mundo não recebe clique nem tecla de combate (o Esc continua valendo). Digitando num campo
@@ -15,6 +17,8 @@ extends Node
 const HOLD_SECONDS: float = 0.2
 ## Nada apertado.
 const NONE: int = -2
+## Repetindo uma CARTA: espera mínima (ms) entre duas tentativas (recusa do servidor, "sem alvo"... não vira rajada de avisos).
+const REPEAT_CARD_GAP_MS: int = 300
 
 var _player: LocalPlayer = null
 var _hud: Hud = null
@@ -26,6 +30,8 @@ var _held_slot: int = NONE
 var _held_since_ms: int = 0
 ## true depois de passar de [constant HOLD_SECONDS]: a prévia está na tela.
 var _aiming: bool = false
+## "Segurar habilidade" = Repetir: instante (ms) a partir do qual a próxima carta pode ser repetida.
+var _next_repeat_ms: int = 0
 
 
 ## Liga no jogador, na HUD e no combate. Chamar uma vez, depois de adicionar à árvore.
@@ -113,6 +119,9 @@ func _process(_delta: float) -> void:
 	if not _can_fight():
 		_cancel()
 		return
+	if LocalSettings.hold_repeat():
+		_repeat_held()
+		return
 	if not _aiming and Time.get_ticks_msec() - _held_since_ms >= int(HOLD_SECONDS * 1000.0):
 		_aiming = true
 	if _aiming:
@@ -136,6 +145,20 @@ func _press(slot: int) -> void:
 	_held_slot = slot
 	_held_since_ms = Time.get_ticks_msec()
 	_aiming = false
+	_next_repeat_ms = 0
+	# Repetir: sai já ao apertar (o resto é o [method _process]).
+	if LocalSettings.hold_repeat():
+		_repeat_held()
+
+
+## "Segurar habilidade" = Repetir: lança de novo o que está apertado, mirando no mouse, assim que a anterior acaba.
+func _repeat_held() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now < _next_repeat_ms or not _combat.can_repeat(_held_slot):
+		return
+	if _held_slot != CombatController.ATTACK_SLOT:
+		_next_repeat_ms = now + REPEAT_CARD_GAP_MS
+	_combat.tap_at_point(_held_slot, mouse_ground_point())
 
 
 ## Soltou: segurando = lança onde a prévia está; rápido = sai na hora na direção do mouse.
@@ -144,6 +167,9 @@ func _release() -> void:
 	var was_aiming: bool = _aiming
 	_held_slot = NONE
 	_aiming = false
+	# Repetir: já lançou enquanto segurava; soltar não lança mais nada.
+	if LocalSettings.hold_repeat():
+		return
 	if was_aiming:
 		_combat.release_at_point(slot, mouse_ground_point())
 	else:

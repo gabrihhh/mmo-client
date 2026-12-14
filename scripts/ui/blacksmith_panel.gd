@@ -150,6 +150,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	visibility_changed.connect(_on_visibility_changed)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
@@ -671,6 +672,19 @@ func _choose_attribute(id: String) -> void:
 	_refresh_selected()
 
 
+## Passo da melhoria guiada do tutorial ([JOGO-40]): ao abrir o Ferreiro, o quadrado de dicas explica a chance e o rubi (uma vez).
+func _on_visibility_changed() -> void:
+	if visible and Network.instance != null and Network.instance.tutorial_step == TutorialGuide.STEP_SMITH:
+		var intro: TutorialDialog = TutorialDialog.open_smith_intro(self)
+		intro.finished.connect(func() -> void:
+			Network.instance.send_tutorial_ack(TutorialGuide.STEP_SMITH)
+			close_pressed.emit())
+		return
+	if visible and TutorialGuide.simulated_chance() >= 0.0 and not TutorialGuide.smith_hint_seen:
+		TutorialGuide.smith_hint_seen = true
+		TutorialDialog.open_smith(self)
+
+
 ## Texto e estado do "Melhorar": preço e chance do item escolhido; desligado sem item/atributo, sem moedas ou esperando.
 func _refresh_button() -> void:
 	var item: InventoryState.Item = _find(_selected_uid)
@@ -678,24 +692,34 @@ func _refresh_button() -> void:
 	if _stone_count(_stone_id) <= 0:
 		_stone_id = ""
 	_refresh_stone_slot()
-	var bonus: float = STONE_BONUS.get(_stone_id, 0.0) if item != null and item.upgrade_chance < 1.0 else 0.0
+	# Chance do item: no passo da melhoria guiada do tutorial ([JOGO-40]) vale a chance simulada (59%) com ou sem rubi, e o
+	# rubi vermelho soma +10% em cima (o rubi só tem efeito acima do +5; o servidor usa a mesma conta). Sem o rubi o
+	# servidor recusa a melhoria guiada: o botão fica desligado com a dica.
+	var chance: float = item.upgrade_chance if item != null else 1.0
+	var simulated: float = TutorialGuide.simulated_chance()
+	var needs_ruby: bool = simulated >= 0.0 and _stone_id != TutorialGuide.STONE
+	if simulated >= 0.0:
+		chance = simulated
+	var bonus: float = STONE_BONUS.get(_stone_id, 0.0) if item != null and chance < 1.0 else 0.0
 	_upgrade_button.text = I18n.t("smith.upgrade")
 	if item == null:
 		_upgrade_info.text = ""
 		_upgrade_button.disabled = true
 		return
-	var base_pct: int = maxi(1, roundi(item.upgrade_chance * 100.0))
-	var total_pct: int = maxi(1, roundi(minf(1.0, item.upgrade_chance + bonus) * 100.0))
+	var base_pct: int = maxi(1, roundi(chance * 100.0))
+	var total_pct: int = maxi(1, roundi(minf(1.0, chance + bonus) * 100.0))
 	var success: String = "%d%%" % total_pct
 	if bonus > 0.0:
 		success = I18n.t("smith.info_stone", {"base": base_pct, "bonus": roundi(bonus * 100.0), "total": total_pct})
 	_upgrade_info.text = I18n.t("smith.info", {"success": success, "fail": 100 - total_pct, "n": InventoryView.format_gold(item.upgrade_cost)})
-	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost
+	_upgrade_button.disabled = _waiting or _selected_attribute.is_empty() or _gold < item.upgrade_cost or needs_ruby
 	if not _waiting and _selected_attribute.is_empty() and _result_label.text.is_empty():
 		_show_message(I18n.t("smith.pick_attr"), Color(1, 1, 1, 0.55))
+	elif not _waiting and needs_ruby and _result_label.text.is_empty():
+		_show_message(I18n.t("smith.tutorial_ruby"), Color(1.0, 0.82, 0.25))
 	elif not _waiting and _gold < item.upgrade_cost and _result_label.text.is_empty():
 		_show_message(I18n.t("common.not_enough_gold"), FAIL_COLOR)
-	elif not _waiting and bonus <= 0.0 and item.upgrade_chance < 1.0 and _result_label.text.is_empty():
+	elif not _waiting and bonus <= 0.0 and chance < 1.0 and _result_label.text.is_empty():
 		_show_message(I18n.t("smith.fail_warning", {"level": item.level}), Color(1, 1, 1, 0.55))
 
 

@@ -32,6 +32,8 @@ signal rename_requested
 
 ## Altura do painel (px).
 const HEIGHT_PX: float = 1180.0
+## PC: largura (px) da janela a partir da qual os cartões ficam em 2 colunas.
+const DESKTOP_TWO_COLUMNS_PX: float = 1000.0
 const NAME_COLOR: Color = Color(1.0, 0.84, 0.3)
 const DIM_COLOR: Color = Color(1, 1, 1, 0.7)
 const DIAMOND_COLOR: Color = Color(0.55, 0.9, 1.0)
@@ -99,6 +101,8 @@ var _balance: Button = null
 var _status: Label = null
 var _message: Label = null
 var _list: VBoxContainer = null
+## Cartões por linha (1 no celular; 2 quando a janela está larga no PC, [method fit_width]).
+var _columns: int = 1
 
 
 func _init() -> void:
@@ -272,8 +276,9 @@ func _refresh() -> void:
 			var products: Array[PremiumState.Product] = _state.products_in(_tab)
 			if products.is_empty():
 				_list.add_child(PixelMenuPanel.make_empty_state(I18n.t("shop.coming_soon"), "icon_diamond"))
+			var grid: GridContainer = _card_grid()
 			for product: PremiumState.Product in products:
-				_list.add_child(_make_card(product, null))
+				grid.add_child(_make_card(product, null))
 
 
 ## "VIP: 29 d 23 h · XP ×2: 45 min · 2 pedras · 1 proteção" (ou "Nada ativo").
@@ -304,10 +309,11 @@ func _fill_showcase() -> void:
 			_list.add_child(_make_card(product, _state.banner, true))
 	if not _state.daily.is_empty():
 		_list.add_child(PixelMenuPanel.make_section(I18n.t("shop.daily")))
+	var offers: GridContainer = _card_grid()
 	for offer: PremiumState.Offer in _state.daily:
 		var product: PremiumState.Product = _state.product(offer.product_id)
 		if product != null:
-			_list.add_child(_make_card(product, offer))
+			offers.add_child(_make_card(product, offer))
 
 
 ## Cartão de um produto: miniatura (3D ou ícone), nome, preço (com o cheio riscado se há desconto), contador da oferta
@@ -315,6 +321,7 @@ func _fill_showcase() -> void:
 func _make_card(product: PremiumState.Product, offer: PremiumState.Offer, banner: bool = false) -> Control:
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "Card_%s" % product.id
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_theme_stylebox_override("panel", _card_style(BANNER_COLOR if banner else CARD_COLOR))
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.gui_input.connect(_on_card_input.bind(product.id))
@@ -605,3 +612,25 @@ func _add_text(text: String, color: Color) -> void:
 	var label: Label = PixelMenuPanel.make_label(text, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_list.add_child(label)
+
+
+## PC: abre a janela com [param width_px] de largura (a da coluna do celular, no mínimo) e, se couber, põe os cartões
+## de produto em 2 colunas ([method Hud._apply_desktop_column]).
+func fit_width(width_px: float) -> void:
+	custom_minimum_size.x = maxf(PixelMenuPanel.PANEL_WIDTH_PX, width_px)
+	var columns: int = 2 if width_px >= DESKTOP_TWO_COLUMNS_PX else 1
+	if columns != _columns:
+		_columns = columns
+		if _list != null:
+			_refresh()
+
+
+## Grade dos cartões ([member _columns] por linha) dentro da lista; devolve a grade para receber os cartões.
+func _card_grid() -> GridContainer:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = _columns
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 18)
+	_list.add_child(grid)
+	return grid

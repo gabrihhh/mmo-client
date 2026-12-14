@@ -78,6 +78,9 @@ signal gather_event(node_id: String, state: String, seconds: float, respawn_in: 
 signal gather_nodes_changed()
 ## Craft feito ([JOGO-34]): [param made] unidades de [param item_name].
 signal craft_result(recipe: String, item_name: String, made: int)
+## O passo do tutorial mudou ([JOGO-40], [member tutorial_step] já é o novo). [param fresh] = acabou de concluir o passo
+## anterior (toca o aviso); `false` = retomada ao entrar na zona.
+signal tutorial_changed(step: int, fresh: bool)
 ## Bebeu a poção da carta [param card] ([JOGO-34]): começa a recarga ([param cooldown] s) do tipo [param resource].
 signal consumable_used(card: int, resource: String, cooldown: float)
 ## Chegou o que sobrou para você no baú [param chest_id] (resposta a abrir/pegar): itens e moedas.
@@ -303,6 +306,9 @@ var chests: Dictionary[String, ChestInfo] = {}
 ## Pontos de coleta no chão da zona agora ([JOGO-34], do welcome e do [constant Protocol.MSG_GATHER_NODES]): areia e
 ## cogumelos. ATENÇÃO: GatherNodeView em mmo-server/src/net/protocol.ts.
 var gather_nodes: Array[GatherNode] = []
+## Passo do tutorial da primeira entrada ([JOGO-40], do [constant Protocol.MSG_TUTORIAL]); 9 = concluído (padrão: quem
+## não recebeu nada, como contas antigas, não vê tutorial). ATENÇÃO: TutorialStep em mmo-server/src/progression/tutorial.ts.
+var tutorial_step: int = 9
 ## Receitas da Fornalha e da Bancada ([JOGO-34], do welcome).
 var recipes: Array[CraftRecipe] = []
 
@@ -1083,6 +1089,13 @@ func send_gather_start(node_id: String) -> void:
 		_send(Protocol.MSG_GATHER_START, {"nodeId": node_id})
 
 
+## Avisa o servidor que terminou o passo [param step] do tutorial ([JOGO-40]): andar ou chegar numa estação. Ele só aceita
+## o passo atual e ainda confere a distância. ATENÇÃO: espelha `tutorial_ack` em mmo-server/src/net/protocol.ts.
+func send_tutorial_ack(step: int) -> void:
+	if _authenticated:
+		_send(Protocol.MSG_TUTORIAL_ACK, {"step": step})
+
+
 ## Faz a receita [param recipe] [param times] vezes na estação perto ([JOGO-34]). Resposta: [signal craft_result].
 ## ATENÇÃO: espelha `craft` em mmo-server/src/net/protocol.ts.
 func send_craft(recipe: String, times: int) -> void:
@@ -1245,6 +1258,11 @@ func _handle_message(text: String) -> void:
 	match type:
 		Protocol.MSG_AUTH_OK:
 			_authenticated = true
+			# Outra conta pode ter entrado: sem tutorial até o servidor mandar o passo (vem depois do welcome).
+			tutorial_step = 9
+			# Conta nova no mesmo aparelho: as dicas do tutorial voltam a abrir.
+			TutorialGuide.map_hint_seen = false
+			TutorialGuide.smith_hint_seen = false
 			player_id = Protocol.read_string(data, "playerId")
 			username = Protocol.read_string(data, "username")
 			var token: String = Protocol.read_string(data, "sessionToken")
@@ -1374,6 +1392,10 @@ func _handle_message(text: String) -> void:
 		Protocol.MSG_GATHER_NODES:
 			_read_gather_nodes(Protocol.read_dict_array(data, "nodes"))
 			gather_nodes_changed.emit()
+		Protocol.MSG_TUTORIAL:
+			tutorial_step = Protocol.read_int(data, "step", 9)
+			var tutorial_fresh: Variant = data.get("fresh")
+			tutorial_changed.emit(tutorial_step, tutorial_fresh is bool and tutorial_fresh == true)
 		Protocol.MSG_CRAFT_RESULT:
 			craft_result.emit(Protocol.read_string(data, "recipe"), Protocol.read_string(data, "itemName"), Protocol.read_int(data, "made"))
 		Protocol.MSG_CONSUMABLE_USED:

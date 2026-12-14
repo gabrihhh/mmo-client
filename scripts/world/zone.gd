@@ -265,6 +265,7 @@ func _ready() -> void:
 	signs.setup(Network.instance.exits)
 	Network.instance.combat_event.connect(_on_combat_event)
 	Network.instance.snapshot_received.connect(_on_snapshot)
+	_setup_tutorial()
 	_update_online_status()
 
 
@@ -983,6 +984,7 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 	_hud.set_premium_near(not own.dead and _near_service(network, own, "premium"))
 	_hud.set_chest_near("" if own.dead else _near_open_chest(network, own))
 	_update_gather_button(own)
+	_update_tutorial(own)
 	# Jogadores Próximos aberto: a lista acompanha quem chega, sai ou sobe de nível ([SOC-02]).
 	if _hud.is_nearby_open():
 		_hud.set_nearby_players(network.get_nearby_players())
@@ -990,6 +992,82 @@ func _on_snapshot(_tick: int, _ack: int) -> void:
 	_hud.set_dead(own.dead, network.respawn_in)
 	if not own.dead:
 		_check_region(own)
+
+
+# --- Tutorial da primeira entrada ([JOGO-40]) ---
+
+## Caixa do objetivo (topo da tela) e linha-guia no chão; só existem enquanto a conta está no tutorial.
+var _tutorial_overlay: TutorialOverlay = null
+var _tutorial_path: TutorialPath = null
+## Último passo avisado ao servidor e quando (ms): reenvia se o passo não andar (o servidor também confere a distância).
+var _tutorial_ack_step: int = -1
+var _tutorial_ack_msec: int = 0
+
+
+## Monta a caixa do objetivo na HUD (atrás das janelas, logo antes do aviso do topo) e liga o passo do servidor.
+func _setup_tutorial() -> void:
+	var root: Control = _hud.get_node("Root")
+	_tutorial_overlay = TutorialOverlay.new()
+	root.add_child(_tutorial_overlay)
+	root.move_child(_tutorial_overlay, root.get_node("Toast").get_index())
+	Network.instance.tutorial_changed.connect(_on_tutorial_changed)
+	_tutorial_overlay.show_step(Network.instance.tutorial_step, false)
+
+
+## O servidor mandou outro passo: troca o texto; concluído, avisa e apaga a linha.
+func _on_tutorial_changed(step: int, fresh: bool) -> void:
+	_tutorial_overlay.show_step(step, fresh)
+	_tutorial_ack_step = -1
+	if not TutorialGuide.is_active(step) and _tutorial_path != null:
+		_tutorial_path.set_target(null)
+	if step == TutorialGuide.STEP_DONE and fresh:
+		TutorialDialog.open_done(_hud)
+
+
+## A cada snapshot: avisa o servidor dos passos que só o cliente vê (andar, chegar no Ferreiro/na Bancada) e aponta a
+## linha-guia para onde o passo pede.
+func _update_tutorial(own: PlayerState) -> void:
+	var network: Network = Network.instance
+	var step: int = network.tutorial_step
+	if not TutorialGuide.is_active(step) or own.dead or network.is_arena():
+		if _tutorial_path != null:
+			_tutorial_path.set_target(null)
+		return
+	if _tutorial_path == null and _local_player != null:
+		_tutorial_path = TutorialPath.new()
+		add_child(_tutorial_path)
+		_tutorial_path.setup(_local_player)
+	var here: Vector2 = Vector2(own.x, own.z)
+	var reached: bool = false
+	match step:
+		TutorialGuide.STEP_WALK:
+			# O passo "andar" foi fundido com o do Ferreiro: contas que ainda estão nele seguem direto.
+			reached = true
+		TutorialGuide.STEP_ALCHEMY:
+			reached = _near_service(network, own, TutorialGuide.service_for(step))
+	if reached and (_tutorial_ack_step != step or Time.get_ticks_msec() - _tutorial_ack_msec > 1500):
+		_tutorial_ack_step = step
+		_tutorial_ack_msec = Time.get_ticks_msec()
+		network.send_tutorial_ack(step)
+	if _tutorial_path != null:
+		# Na Campina o quadrado explica monstros soltos, acampamentos e baús (no mundo, não em cima do mapa) até o jogador ler
+		# tudo (só então conta como visto; se a cena for refeita no meio, ele abre de novo); a linha e o texto do topo esperam.
+		var in_hunt: bool = step >= TutorialGuide.STEP_ATTACK and step <= TutorialGuide.STEP_HUNT and network.zone_id == TutorialGuide.FIELD_ZONE
+		if in_hunt and not TutorialGuide.map_hint_seen:
+			if _hud.get_node_or_null("TutorialDialog") == null:
+				_tutorial_overlay.visible = false
+				TutorialDialog.open_map(_hud).finished.connect(_on_map_hint_finished)
+			_tutorial_path.set_target(null)
+			return
+		var chest_list: Array[ChestInfo] = []
+		chest_list.assign(network.chests.values())
+		_tutorial_path.set_target(TutorialGuide.target_of(step, network.zone_id, here, network.get_npcs(), network.exits, chest_list))
+
+
+## O jogador leu as dicas do mapa: a caixa do topo (com o pedido de abrir o mapa) e a linha-guia voltam.
+func _on_map_hint_finished() -> void:
+	TutorialGuide.map_hint_seen = true
+	_tutorial_overlay.visible = true
 
 
 ## Trocou de zona de nível ([JOGO-18]): aviso "Entrando em Nome (nv a-b)"; subiu nas pedras da praça: "área segura"

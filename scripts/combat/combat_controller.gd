@@ -430,6 +430,21 @@ func tap_at_point(slot: int, mouse_point: Vector3) -> void:
 	_release_card_at(ability, _clamped_aim(ability, mouse_point))
 
 
+## Pode repetir [param slot] agora ("Segurar habilidade" = Repetir, [DesktopControls])? Só quando a anterior acabou: ataque
+## simples fora da execução do golpe; carta existente, sem recarga, sem outro lançamento em andamento e com mana. Em
+## silêncio (sem aviso na tela), porque é perguntado a cada quadro.
+func can_repeat(slot: int) -> bool:
+	var own: PlayerState = Network.instance.get_player(Network.instance.player_id)
+	if own != null and own.dead:
+		return false
+	if slot == ATTACK_SLOT:
+		return Time.get_ticks_msec() >= _attack_ready_ms
+	var ability: AbilityView = _ability_at(slot)
+	if ability == null or _cooldown_left(slot) > 0.0 or _hud.cast_bar.visible:
+		return false
+	return Network.instance.mana >= ability.mana_cost
+
+
 ## Desistiu de mirar (janela abriu, foco saiu da janela do jogo).
 func cancel_aim() -> void:
 	_end_aim()

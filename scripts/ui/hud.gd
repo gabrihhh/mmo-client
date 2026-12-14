@@ -248,6 +248,8 @@ const _SETTINGS_TABS: Array[String] = [SETTINGS_TAB_VIDEO, SETTINGS_TAB_AUDIO, S
 var _flash_buttons: Dictionary[bool, Button] = {}
 ## Botões Sim/Não de "Animação do ferreiro" ([LocalSettings.smith_animation]).
 var _smith_anim_buttons: Dictionary[bool, Button] = {}
+## Botões Mostrar área / Repetir de "Segurar habilidade" ([LocalSettings.hold_repeat]; só no PC).
+var _hold_buttons: Dictionary[bool, Button] = {}
 var _bottom_base: Dictionary[Control, Vector2] = {}
 ## Margens laterais (offset_left, offset_right) da cena dos mesmos nós: a área segura dos lados soma a elas.
 var _side_base: Dictionary[Control, Vector2] = {}
@@ -2193,6 +2195,14 @@ func _build_combat_feel_settings() -> void:
 		smith_button.pressed.connect(_on_smith_animation_option.bind(value))
 		smith_row.add_child(smith_button)
 		_smith_anim_buttons[value] = smith_button
+	if InputActions.is_desktop():
+		var hold_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_GAME, "settings.hold_ability")
+		for value: bool in [false, true]:
+			var hold_button: Button = PixelMenuPanel.make_button("")
+			hold_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			hold_button.pressed.connect(_on_hold_option.bind(value))
+			hold_row.add_child(hold_button)
+			_hold_buttons[value] = hold_button
 	_refresh_combat_feel_buttons()
 	var effect_row: HBoxContainer = _add_setting_row(SETTINGS_TAB_VIDEO, "settings.effect_size")
 	for px: int in LocalSettings.EFFECT_SIZES:
@@ -2327,6 +2337,12 @@ func _on_smith_animation_option(enabled: bool) -> void:
 	_refresh_combat_feel_buttons()
 
 
+## "Segurar habilidade": Mostrar área (padrão) ou Repetir enquanto segura ([DesktopControls]).
+func _on_hold_option(repeat: bool) -> void:
+	LocalSettings.set_hold_repeat(repeat)
+	_refresh_combat_feel_buttons()
+
+
 func _refresh_combat_feel_buttons() -> void:
 	var strength: float = LocalSettings.shake_strength()
 	for level: float in _shake_buttons.keys():
@@ -2343,6 +2359,11 @@ func _refresh_combat_feel_buttons() -> void:
 		var smith_button: Button = _smith_anim_buttons[value]
 		smith_button.text = I18n.t("common.yes") if value else I18n.t("common.no")
 		PixelMenuPanel.mark_tab(smith_button, smith_on == value)
+	var hold_on: bool = LocalSettings.hold_repeat()
+	for value: bool in _hold_buttons.keys():
+		var hold_button: Button = _hold_buttons[value]
+		hold_button.text = I18n.t("settings.hold_repeat") if value else I18n.t("settings.hold_show")
+		PixelMenuPanel.mark_tab(hold_button, hold_on == value)
 
 
 ## Tocou em Sempre/Ocultar: manda a Configuração nova ao servidor (a tela muda quando ele confirmar).
@@ -2615,6 +2636,8 @@ const DESKTOP_PANEL_MARGIN: float = 56.0
 const TOUCH_INVENTORY_MARGIN: float = 32.0
 ## PC: largura máxima (px) do Inventário, que abre largo com boneco e mochila lado a lado ([InventoryView]).
 const DESKTOP_WIDE_PANEL_MAX: float = 1500.0
+## PC: largura máxima (px) da Loja premium (cartões em 2 colunas, [PremiumShopPanel]).
+const DESKTOP_SHOP_MAX: float = 1100.0
 ## PC: folga (px) entre as duas colunas do Ferreiro largo (a da direita é a lista de itens, [BlacksmithPanel]).
 const DESKTOP_PAIR_GAP: float = 24.0
 
@@ -2682,6 +2705,14 @@ func _apply_desktop_column() -> void:
 	var wide: float = maxf(width, minf(view.x - DESKTOP_PANEL_MARGIN * 2.0, DESKTOP_WIDE_PANEL_MAX))
 	_inventory_panel.offset_left = -(wide - width) / 2.0
 	_inventory_panel.offset_right = (wide - width) / 2.0
+	# Armazém e Mercado: largos como o Inventário (duas colunas / listas em 2 colunas); a Loja premium (janela centrada)
+	# abre mais larga, com os cartões em 2 colunas.
+	for panel: PanelContainer in [_storage_panel, _market_panel]:
+		if panel != null:
+			panel.offset_left = -(wide - width) / 2.0
+			panel.offset_right = (wide - width) / 2.0
+	if _premium_panel != null:
+		_premium_panel.fit_width(minf(wide, DESKTOP_SHOP_MAX) if InputActions.is_desktop() else 0.0)
 	# Ferreiro: com espaço, largo (duas colunas) e a lista de itens à direita; senão, na coluna como no celular.
 	if _blacksmith_panel != null:
 		var side: bool = _smith_wide_fits()

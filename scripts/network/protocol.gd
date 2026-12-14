@@ -92,7 +92,8 @@ extends RefCounted
 ## [constant MSG_RENAME_RESULT]; [code]cosmetics[/code] no PlayerInfo e no evento look; previousNames no ticket da equipe.
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
-const VERSION: int = 58
+## v59: tutorial da primeira entrada ([JOGO-40]): [constant MSG_TUTORIAL] (servidor: passo atual) e [constant MSG_TUTORIAL_ACK] (cliente).
+const VERSION: int = 59
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -382,6 +383,11 @@ const MSG_GATHER: String = "gather"
 const MSG_GATHER_NODES: String = "gather_nodes"
 ## Craft feito: { recipe, itemId, itemName, made }.
 const MSG_CRAFT_RESULT: String = "craft_result"
+## Passo atual do tutorial da primeira entrada ([JOGO-40]): { step, fresh }. Passo 9 = concluído.
+## ATENÇÃO: ServerMessageType.Tutorial em mmo-server/src/net/protocol.ts.
+const MSG_TUTORIAL: String = "tutorial"
+## Terminou um passo que só o cliente vê (andar, chegar nas estações): { step }. ATENÇÃO: ClientMessageType.TutorialAck no servidor.
+const MSG_TUTORIAL_ACK: String = "tutorial_ack"
 ## Bebeu a poção: { card, itemId, resource: "hp" | "mana", cooldown } (recarga em s).
 const MSG_CONSUMABLE_USED: String = "consumable_used"
 ## Lista da Loja do Ferreiro: { offers: [{ item, price }] } ([JOGO-23]).

@@ -10,6 +10,7 @@ const _KEY_PERF: String = "show_perf"
 const _KEY_SHAKE: String = "shake_strength"
 const _KEY_REDUCE_FLASH: String = "reduce_flash"
 const _KEY_SMITH_ANIMATION: String = "smith_animation"
+const _KEY_HOLD_REPEAT: String = "hold_repeat"
 const _KEY_VOLUME: String = "volume"
 ## Tamanho (px) do quadrado da barra de efeitos ([EffectBar], [CLI-08]).
 const _KEY_EFFECT_SIZE: String = "effect_size"
@@ -98,6 +99,18 @@ static func smith_animation() -> bool:
 ## Grava "Animação do ferreiro".
 static func set_smith_animation(enabled: bool) -> void:
 	_loaded().set_value(_SECTION, _KEY_SMITH_ANIMATION, enabled)
+	_save()
+
+
+## "Segurar habilidade" (PC, Configuração → Jogo): false (padrão) = segurar o clique/tecla mostra a área da habilidade e
+## soltar lança; true = segurar **repete** a habilidade, uma depois da outra, assim que a anterior acaba ([DesktopControls]).
+static func hold_repeat() -> bool:
+	return _bool(_KEY_HOLD_REPEAT, false)
+
+
+## Grava "Segurar habilidade".
+static func set_hold_repeat(enabled: bool) -> void:
+	_loaded().set_value(_SECTION, _KEY_HOLD_REPEAT, enabled)
 	_save()
 
 

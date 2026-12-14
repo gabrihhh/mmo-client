@@ -23,6 +23,9 @@ signal close_pressed
 const FEE_RATE: float = 0.05
 const MAX_PRICE: int = 1000000000
 const SLOT_PX: float = 96.0
+## PC: colunas das listas (comprar, meus anúncios) e da grade de vender — a janela fica larga ([method Hud._apply_desktop_column]).
+const DESKTOP_LIST_COLUMNS: int = 2
+const DESKTOP_SELL_COLUMNS: int = 9
 const GOLD_COLOR: Color = Color(1.0, 0.84, 0.3)
 const FAIL_COLOR: Color = Color(1.0, 0.45, 0.4)
 const OK_COLOR: Color = Color(0.5, 1.0, 0.5)
@@ -61,7 +64,7 @@ var _sections: Dictionary[String, Control] = {}
 var _search: LineEdit = null
 var _slot_buttons: Dictionary[String, Button] = {}
 var _sort_button: Button = null
-var _buy_list: VBoxContainer = null
+var _buy_list: GridContainer = null
 var _page_label: Label = null
 var _sell_grid: GridContainer = null
 var _sell_selected: Label = null
@@ -69,7 +72,7 @@ var _price_field: LineEdit = null
 var _fee_label: Label = null
 var _sell_button: Button = null
 var _mine_label: Label = null
-var _mine_list: VBoxContainer = null
+var _mine_list: GridContainer = null
 var _message: Label = null
 
 
@@ -196,8 +199,7 @@ func _build_buy() -> Control:
 		_refresh_filters()
 		_request_page())
 	filters.add_child(_sort_button)
-	_buy_list = VBoxContainer.new()
-	_buy_list.add_theme_constant_override("separation", 8)
+	_buy_list = _make_list()
 	box.add_child(_scroll(_buy_list))
 	var pager: HBoxContainer = HBoxContainer.new()
 	pager.add_theme_constant_override("separation", 8)
@@ -232,7 +234,7 @@ func _build_sell() -> Control:
 	I18n.bind(pick_hint, "market.pick_item")
 	box.add_child(pick_hint)
 	_sell_grid = GridContainer.new()
-	_sell_grid.columns = 5
+	_sell_grid.columns = DESKTOP_SELL_COLUMNS if InputActions.is_desktop() else 5
 	_sell_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
 	_sell_grid.add_theme_constant_override("h_separation", 12)
 	_sell_grid.add_theme_constant_override("v_separation", 12)
@@ -273,8 +275,7 @@ func _build_mine() -> Control:
 	box.add_theme_constant_override("separation", 8)
 	_mine_label = _label("", 22, HINT_COLOR)
 	box.add_child(_mine_label)
-	_mine_list = VBoxContainer.new()
-	_mine_list.add_theme_constant_override("separation", 8)
+	_mine_list = _make_list()
 	box.add_child(_scroll(_mine_list))
 	return box
 
@@ -527,6 +528,7 @@ func _refresh_mine() -> void:
 func _row(item: InventoryState.Item, subtitle: String, action: Button) -> Control:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.theme_type_variation = &"PixelCard"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -618,3 +620,13 @@ static func _label(text: String, font_size: int, color: Color) -> Label:
 	label.add_theme_color_override("font_color", color)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
+
+
+## Lista de anúncios: uma coluna no celular, [constant DESKTOP_LIST_COLUMNS] no PC (janela larga). Cada cartão enche a
+## célula ([method _row]).
+static func _make_list() -> GridContainer:
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = DESKTOP_LIST_COLUMNS if InputActions.is_desktop() else 1
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	return grid
