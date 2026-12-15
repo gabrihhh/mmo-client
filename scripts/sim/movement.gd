@@ -107,7 +107,7 @@ static func constrain_arena(state: State, radius: float, side: int, barrier_gap:
 
 
 ## Paredes dos acampamentos ([JOGO-18]): empurra [param state] para fora da faixa da paliçada (menos a abertura) e das
-## torres, depois de cada [method step]/[method dash]. Sai para o lado de onde veio (o mais perto), então anda-se
+## torres e das paredes retas do castelo ([JOGO-29]), depois de cada [method step]/[method dash]. Sai para o lado de onde veio (o mais perto), então anda-se
 ## deslizando na parede. Fora de tudo devolve uma cópia igual (sem quantizar de novo).
 ## ATENÇÃO: mesma conta e ordem de constrainWalls em mmo-server/src/sim/movement.ts ([INFRA-09]).
 static func constrain_walls(state: State, walls: CampWalls) -> State:
@@ -139,6 +139,23 @@ static func constrain_walls(state: State, walls: CampWalls) -> State:
 			continue
 		x = post.x + (px / post_distance) * post.radius
 		z = post.z + (pz / post_distance) * post.radius
+	for box: CampWalls.Box in walls.boxes:
+		if x <= box.x0 or x >= box.x1 or z <= box.z0 or z >= box.z1:
+			continue
+		# Sai pela face mais perto; empate: esquerda (x0), direita (x1), norte (z0), sul (z1).
+		var to_left: float = x - box.x0
+		var to_right: float = box.x1 - x
+		var to_north: float = z - box.z0
+		var to_south: float = box.z1 - z
+		var nearest: float = minf(minf(to_left, to_right), minf(to_north, to_south))
+		if to_left == nearest:
+			x = box.x0
+		elif to_right == nearest:
+			x = box.x1
+		elif to_north == nearest:
+			z = box.z0
+		else:
+			z = box.z1
 	if x == state.x and z == state.z:
 		return state.duplicate_state()
 	return State.new(quantize(x), state.y, quantize(z), state.rot_y)

@@ -118,6 +118,12 @@ signal guild_invited(from_id: String, from_name: String, guild_title: String, ex
 signal guild_notice(code: String, message: String)
 ## A guilda do jogador [param id] da zona mudou (tag no nome e cor de guildeiro).
 signal player_guild_changed(id: String)
+## O estado do castelo do mapa mudou ([JOGO-29]; também em [member castle]).
+signal castle_state_changed(state: CastleState)
+## O estado das bolsas do castelo na zona mudou ([JOGO-29]; também em [member bags]).
+signal bag_state_changed(state: CastleState.BagState)
+## Aviso da bolsa ([param kind] "dropped", "delivered" ou "attacked" (atacam o castelo da minha guilda, qualquer mapa)), texto já traduzido.
+signal bag_notice(kind: String, message: String)
 ## Chegou a lista do Procurar guilda ([SOC-06]) da busca [param query] (vazia = lista normal).
 signal guild_list_received(query: String, guilds: Array[GuildState.Summary])
 ## Chegou a ficha de uma guilda (Procurar guilda).
@@ -244,6 +250,10 @@ var zone_half_size: float = 150.0
 var wall_radius: float = 0.0
 ## Paredes e torres dos acampamentos do mapa ([JOGO-18]); null = zona sem paredes. ATENÇÃO: `sim.walls` do welcome (mmo-server SimParams.walls).
 var camp_walls: CampWalls = null
+## Castelo do mapa em que estou ([JOGO-29]); null = zona sem castelo (o lobby) ou ainda não chegou.
+var castle: CastleState = null
+## Bolsas do castelo na zona ([JOGO-29]); null = ainda não chegou.
+var bags: CastleState.BagState = null
 ## Zona atual (id do welcome: "lobby", "campina", "bosque"...; arena = id da partida). Vazio antes do primeiro welcome.
 var zone_id: String = ""
 ## Saídas desta zona ([MUN-07], do welcome): arcos na borda dos mapas e portões do lobby; vazio = nenhuma (arena).
@@ -895,6 +905,36 @@ func send_recall() -> void:
 		_send(Protocol.MSG_RECALL, {})
 
 
+## Castelo ([JOGO-29]): clique na bandeira → começa a capturar (30 s perto dela, sem dano). O servidor decide.
+func send_castle_capture() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_CASTLE_CAPTURE, {})
+
+
+## Castelo: desiste da captura.
+func send_castle_capture_cancel() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_CASTLE_CAPTURE_CANCEL, {})
+
+
+## Castelo: clique no baú → leva a bolsa mais antiga (só a guilda dona, perto do baú).
+func send_castle_take_bag() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_CASTLE_TAKE_BAG, {})
+
+
+## Bolsa: começa a pegar a bolsa do chão mais perto (10 s parado, sem dano).
+func send_bag_pickup() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_BAG_PICKUP, {})
+
+
+## Bolsa: desiste de pegar a bolsa do chão.
+func send_bag_pickup_cancel() -> void:
+	if is_in_zone():
+		_send(Protocol.MSG_BAG_PICKUP_CANCEL, {})
+
+
 ## Tela de morte → "Renascer": renasce no spawn agora ([JOGO-21]).
 func send_respawn() -> void:
 	if is_in_zone():
@@ -1488,6 +1528,14 @@ func _handle_message(text: String) -> void:
 				_players[guild_player_id].guild_id = Protocol.read_string(data, "guildId")
 				_players[guild_player_id].guild_tag = Protocol.read_string(data, "guildTag")
 				player_guild_changed.emit(guild_player_id)
+		Protocol.MSG_CASTLE_STATE:
+			castle = CastleState.from_dict(data)
+			castle_state_changed.emit(castle)
+		Protocol.MSG_BAG_STATE:
+			bags = CastleState.BagState.from_dict(data)
+			bag_state_changed.emit(bags)
+		Protocol.MSG_BAG_NOTICE:
+			bag_notice.emit(Protocol.read_string(data, "kind"), ServerText.resolve(data))
 		Protocol.MSG_COLOSSEUM_INFO:
 			colosseum_info_received.emit(ColosseumData.Info.from_dict(data))
 		Protocol.MSG_COLOSSEUM_FOUND:
@@ -1718,6 +1766,8 @@ func _reset_zone_state() -> void:
 	chests.clear()
 	gather_nodes.clear()
 	_group_far.clear()
+	castle = null
+	bags = null
 	casting_target = ""
 	casting_remaining = 0.0
 	_arrival_offsets.clear()

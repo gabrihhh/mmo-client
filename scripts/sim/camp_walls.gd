@@ -41,8 +41,26 @@ class Post:
 		radius = pradius
 
 
+## Parede reta do castelo ([JOGO-29]): retângulo alinhado aos eixos (m), já com o corpo do jogador. Ninguém fica dentro.
+## ATENÇÃO: espelha WallBox em mmo-server/src/sim/movement.ts.
+class Box:
+	extends RefCounted
+	var x0: float
+	var x1: float
+	var z0: float
+	var z1: float
+
+	func _init(px0: float, pz0: float, px1: float, pz1: float) -> void:
+		x0 = px0
+		z0 = pz0
+		x1 = px1
+		z1 = pz1
+
+
 var rings: Array[Ring] = []
 var posts: Array[Post] = []
+## Paredes retas do castelo; checadas depois dos anéis e das torres.
+var boxes: Array[Box] = []
 
 
 ## Lê o `walls` do welcome; null se não há (zona sem paredes) ou está fora do formato.
@@ -56,4 +74,7 @@ static func from_dict(data: Dictionary) -> CampWalls:
 			Protocol.read_float(ring, "gapX"), Protocol.read_float(ring, "gapZ"), Protocol.read_float(ring, "gapHalf")))
 	for post: Dictionary in Protocol.read_dict_array(data, "posts"):
 		result.posts.append(Post.new(Protocol.read_float(post, "x"), Protocol.read_float(post, "z"), Protocol.read_float(post, "radius")))
+	for box: Dictionary in Protocol.read_dict_array(data, "boxes"):
+		result.boxes.append(Box.new(
+			Protocol.read_float(box, "x0"), Protocol.read_float(box, "z0"), Protocol.read_float(box, "x1"), Protocol.read_float(box, "z1")))
 	return result

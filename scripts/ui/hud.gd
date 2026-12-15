@@ -50,6 +50,8 @@ signal gather_requested(node_id: String)
 signal upgrade_requested(uid: String, attribute: String, stone: String)
 ## Voltar ao lobby ([MUN-08]): tecla B ou botão do Menu.
 signal recall_requested
+## Botão de ação do castelo ([JOGO-29]): "capture", "take_bag", "pickup", "cancel_capture" ou "cancel_pickup".
+signal castle_action_requested(action: String)
 ## Loja premium ([JOGO-27]): abriu (pede saldo/catálogo), comprar produto, comprar pacote, pedir o histórico.
 signal premium_open_requested
 ## [param expected_price] = o preço que a Loja mostrou (o servidor recusa com price_changed se mudou).
@@ -349,6 +351,9 @@ var _blacksmith_panel: BlacksmithPanel = null
 ## Baú do acampamento ([JOGO-19]): botão "Abrir baú" (perto de um baú aberto), a janela e o baú de perto ("" = nenhum).
 var _chest_panel: ChestPanel = null
 var _chest_button: Button = null
+## Botão de ação do castelo das guildas e a ação que ele faz agora ([JOGO-29]); "" = escondido.
+var _castle_button: Button = null
+var _castle_action: String = ""
 var _near_chest: String = ""
 ## Tela de morte ([JOGO-21]), por cima de tudo.
 var _death_screen: DeathScreen = null
@@ -635,6 +640,8 @@ func _place_context_buttons() -> void:
 		_place_storage_button()
 	if _chest_button != null:
 		_place_chest_button()
+	if _castle_button != null:
+		_place_castle_button()
 
 
 ## Efeitos temporários do servidor (`me.effects`: { kind, ability, seconds } na ordem de chegada) mais o "Em combate":
@@ -1387,6 +1394,52 @@ func _build_chest_ui() -> void:
 	root.move_child(_chest_button, _menu_dimmer.get_index())
 	_controls_frame.resized.connect(_place_chest_button)
 	_place_chest_button()
+
+
+## Botão de ação do castelo ([JOGO-29]): Capturar, Pegar bolsa (do baú ou do chão) ou Cancelar. Criado na primeira vez.
+func _ensure_castle_button() -> void:
+	if _castle_button != null:
+		return
+	var root: Control = $Root
+	_castle_button = PixelMenuPanel.make_button("")
+	_castle_button.custom_minimum_size = Vector2(300.0, 92.0)
+	_castle_button.visible = false
+	_castle_button.pressed.connect(func() -> void: castle_action_requested.emit(_castle_action))
+	root.add_child(_castle_button)
+	root.move_child(_castle_button, _menu_dimmer.get_index())
+	_controls_frame.resized.connect(_place_castle_button)
+	_place_castle_button()
+
+
+func _place_castle_button() -> void:
+	var view: Vector2 = ($Root as Control).size
+	_castle_button.size = _castle_button.custom_minimum_size
+	# Mesmo lugar do "Abrir baú" e da mão de coletar, um pouco acima (o castelo e os baús dos acampamentos nunca se encontram).
+	_castle_button.position = Vector2((view.x - _castle_button.size.x) / 2.0, _above_controls() - _castle_button.size.y - 16.0 - 100.0)
+
+
+## Mostra o botão da ação [param action] do castelo ("" = esconde): "capture", "take_bag", "pickup", "cancel_capture", "cancel_pickup".
+func set_castle_action(action: String) -> void:
+	_ensure_castle_button()
+	if action == _castle_action:
+		return
+	_castle_action = action
+	_castle_button.visible = not action.is_empty()
+	if not action.is_empty():
+		_castle_button.text = I18n.t("hud.castle_" + action)
+	_place_castle_button()
+
+
+## Barra de captura da bandeira ([param kind] "capture", 30 s) ou de pegar a bolsa do chão ("pickup", 10 s) por
+## [param seconds] s, com o ícone do que se faz. Some em [method hide_castle_bar].
+func show_castle_bar(kind: String, seconds: float) -> void:
+	var icon: String = "icon_guild" if kind == "capture" else "icon_coin"
+	cast_bar.start(PixelMenuPanel.icon_texture(icon, 40), seconds)
+
+
+## Esconde a barra do castelo (cancelou, terminou ou perdeu a captura).
+func hide_castle_bar() -> void:
+	cast_bar.stop()
 
 
 func _place_chest_button() -> void:

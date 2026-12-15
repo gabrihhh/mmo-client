@@ -72,6 +72,8 @@ const _DEFAULT_NAME_COLOR: Color = Color(1, 1, 1)
 var _ally: bool = false
 ## É da minha guilda agora (ver [method set_guildmate]).
 var _guildmate: bool = false
+## É cavaleiro do castelo da MINHA guilda ([JOGO-29], ver [method set_castle_ally]).
+var _castle_ally: bool = false
 ## Cor da vida antes de virar aliado (a da cena).
 var _health_color: Color = Color(0.85, 0.2, 0.2)
 
@@ -111,7 +113,7 @@ func _ready() -> void:
 		if _state.boss:
 			_name_label.modulate = BOSS_NAME_COLOR
 	_health_color = _health_bar.fill_color
-	if _ally or _guildmate:
+	if _ally or _guildmate or _castle_ally:
 		_apply_ally_color()
 	if _state != null:
 		_ground_y = ZoneTerrain.height_at(_state.position.x, _state.position.z)
@@ -186,6 +188,16 @@ func set_ally(ally: bool) -> void:
 		_apply_ally_color()
 
 
+## Liga/desliga a vida verde do cavaleiro do castelo ([JOGO-29]): [param ally] = o castelo é da minha guilda, então
+## ele não me ataca nem eu a ele. Só a barra de vida muda (o nome fica como está).
+func set_castle_ally(ally: bool) -> void:
+	if ally == _castle_ally:
+		return
+	_castle_ally = ally
+	if is_node_ready():
+		_apply_ally_color()
+
+
 ## Liga/desliga a cor de guildeiro ([param mate] = é da minha guilda, [SOC-06]): nome e barra de vida em azul. Do
 ## mesmo grupo também, o verde vence.
 func set_guildmate(mate: bool) -> void:
@@ -199,6 +211,9 @@ func set_guildmate(mate: bool) -> void:
 func _apply_ally_color() -> void:
 	if _ally:
 		_name_label.modulate = ALLY_NAME_COLOR
+		_health_bar.set_fill_color(ALLY_HEALTH_COLOR)
+	elif _castle_ally:
+		_name_label.modulate = _DEFAULT_NAME_COLOR
 		_health_bar.set_fill_color(ALLY_HEALTH_COLOR)
 	elif _guildmate:
 		_name_label.modulate = GUILD_NAME_COLOR
@@ -223,6 +238,11 @@ func _apply_scale(factor: float) -> void:
 
 
 ## true se é monstro (zumbi, [JOGO-13]).
+## É cavaleiro ou capitão do castelo ([JOGO-29])?
+func is_castle_knight() -> bool:
+	return _state != null and (_state.kind == "knight" or _state.kind == "knight_boss")
+
+
 func is_monster() -> bool:
 	return _state != null and _state.monster
 

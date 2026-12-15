@@ -4,6 +4,55 @@
    "params": [],
    "pt": "falha ao acessar as contas"
   },
+  "srv.admin.bad_attribute": {
+   "params": [],
+   "pt": "Admin: esse item não aceita esse atributo."
+  },
+  "srv.admin.bag_full": {
+   "params": [
+    "name"
+   ],
+   "pt": "Admin: a mochila de {name} está cheia."
+  },
+  "srv.admin.give_ok": {
+   "params": [
+    "n",
+    "item",
+    "name"
+   ],
+   "pt": "Admin: {n}x {item} para {name}."
+  },
+  "srv.admin.give_usage": {
+   "params": [],
+   "pt": "Admin: /give <nome> <item> [quantidade]."
+  },
+  "srv.admin.no_item": {
+   "params": [
+    "item"
+   ],
+   "pt": "Admin: item \"{item}\" não existe."
+  },
+  "srv.admin.no_player": {
+   "params": [
+    "name"
+   ],
+   "pt": "Admin: {name} não está online."
+  },
+  "srv.admin.slot_empty": {
+   "params": [],
+   "pt": "Admin: você não está vestindo nada nesse espaço."
+  },
+  "srv.admin.upgrade_ok": {
+   "params": [
+    "item",
+    "level"
+   ],
+   "pt": "Admin: {item} agora está no +{level}."
+  },
+  "srv.admin.upgrade_usage": {
+   "params": [],
+   "pt": "Admin: /upgrade <head|chest|hand|feet> <níveis de 1 a 1000> <dano|defesa|...>."
+  },
   "srv.already_authenticated": {
    "params": [],
    "pt": "já autenticado"
@@ -51,6 +100,36 @@
   "srv.bad_message": {
    "params": [],
    "pt": "mensagem inválida"
+  },
+  "srv.bag.busy": {
+   "params": [],
+   "pt": "Você já carrega ou está pegando uma bolsa."
+  },
+  "srv.bag.dead": {
+   "params": [],
+   "pt": "Você está morto."
+  },
+  "srv.bag.delivered": {
+   "params": [
+    "n"
+   ],
+   "pt": "Bolsa entregue no lobby: +{n} moedas."
+  },
+  "srv.bag.dropped": {
+   "params": [],
+   "pt": "Você soltou a bolsa do castelo! Quem pegar leva."
+  },
+  "srv.bag.far": {
+   "params": [],
+   "pt": "Chegue mais perto da bolsa."
+  },
+  "srv.bag.no_teleport": {
+   "params": [],
+   "pt": "Com a bolsa do castelo você não pode usar o Teleporte."
+  },
+  "srv.bag.none": {
+   "params": [],
+   "pt": "Não há bolsa por perto."
   },
   "srv.bag_full": {
    "params": [],
@@ -116,6 +195,76 @@
   "srv.cast.wait_round": {
    "params": [],
    "pt": "Espere o round começar."
+  },
+  "srv.castle.busy": {
+   "params": [],
+   "pt": "Você já está capturando."
+  },
+  "srv.castle.chest_empty": {
+   "params": [],
+   "pt": "O baú está vazio."
+  },
+  "srv.castle.chest_far": {
+   "params": [],
+   "pt": "Chegue mais perto do baú."
+  },
+  "srv.castle.dead": {
+   "params": [],
+   "pt": "Você está morto."
+  },
+  "srv.castle.far": {
+   "params": [],
+   "pt": "Chegue mais perto da bandeira."
+  },
+  "srv.castle.gm_bag": {
+   "params": [
+    "n",
+    "map"
+   ],
+   "pt": "Admin: bolsa de {n} moedas no baú de {map}."
+  },
+  "srv.castle.gm_empty": {
+   "params": [
+    "map"
+   ],
+   "pt": "Admin: o cofre de {map} está vazio."
+  },
+  "srv.castle.gm_gold": {
+   "params": [
+    "map",
+    "n"
+   ],
+   "pt": "Admin: cofre de {map} com {n} moedas."
+  },
+  "srv.castle.gm_usage": {
+   "params": [],
+   "pt": "Admin: /castelo ouro <mapa> <valor> ou /castelo bolsa <mapa>."
+  },
+  "srv.castle.no_flag": {
+   "params": [],
+   "pt": "Derrote todos os cavaleiros para a bandeira aparecer."
+  },
+  "srv.castle.no_guild": {
+   "params": [],
+   "pt": "Só quem tem guilda captura o castelo."
+  },
+  "srv.castle.none": {
+   "params": [],
+   "pt": "Aqui não há castelo."
+  },
+  "srv.castle.not_owner": {
+   "params": [],
+   "pt": "Só a guilda dona abre o baú do castelo."
+  },
+  "srv.castle.owner": {
+   "params": [],
+   "pt": "O castelo já é da sua guilda."
+  },
+  "srv.castle.under_attack": {
+   "params": [
+    "map"
+   ],
+   "pt": "Estão atacando o castelo de {map}!"
   },
   "srv.chest.bag_full": {
    "params": [],
@@ -833,6 +982,10 @@
   "srv.ranking_unavailable": {
    "params": [],
    "pt": "Ranking indisponível agora. Tente de novo."
+  },
+  "srv.recall.bag": {
+   "params": [],
+   "pt": "Com a bolsa do castelo você precisa ir a pé até o lobby."
   },
   "srv.recall.busy": {
    "params": [],

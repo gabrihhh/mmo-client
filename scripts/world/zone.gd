@@ -188,7 +188,7 @@ func _ready() -> void:
 	Network.instance.ticket_answered.connect(_on_ticket_answered)
 	_on_ticket_answered("")
 	# Loja premium ([JOGO-27]): a HUD pede/compra; estado, resultado e histórico voltam para ela.
-	_hud.recall_requested.connect(Network.instance.send_recall)
+	_hud.recall_requested.connect(_on_recall_requested)
 	_hud.premium_open_requested.connect(Network.instance.send_premium_open)
 	_hud.premium_buy_requested.connect(Network.instance.send_premium_buy)
 	_hud.premium_pack_requested.connect(Network.instance.send_premium_pack)
@@ -263,10 +263,26 @@ func _ready() -> void:
 	signs.name = "ExitSigns"
 	add_child(signs)
 	signs.setup(Network.instance.exits)
+	# Castelo das guildas e bolsas do mapa ([JOGO-29]): bandeira, baú, bolsas, círculos e o botão de ação.
+	if not Network.instance.is_arena():
+		var castle: CastleController = CastleController.new()
+		castle.name = "Castle"
+		add_child(castle)
+		castle.setup(self, _hud)
+		Network.instance.castle_state_changed.connect(_on_castle_owner_check)
 	Network.instance.combat_event.connect(_on_combat_event)
 	Network.instance.snapshot_received.connect(_on_snapshot)
 	_setup_tutorial()
 	_update_online_status()
+
+
+## Voltar ao lobby (tecla B ou botão do Menu, [MUN-08]): com a bolsa do castelo é a pé ([JOGO-29]); o servidor também recusa.
+func _on_recall_requested() -> void:
+	var bags: CastleState.BagState = Network.instance.bags
+	if bags != null and bags.carrying():
+		_hud.show_toast(I18n.t("castle.bag_no_recall"))
+		return
+	Network.instance.send_recall()
 
 
 ## Quem pode ser alvo agora: bonecos/monstros vivos (menos os que o servidor marca como não-alvo: atirador de teste
@@ -540,6 +556,7 @@ func _spawn_npc(state: PlayerState) -> void:
 	npc.name = "Npc_%s" % state.id
 	_players_root.add_child(npc)
 	_npcs[state.id] = npc
+	npc.set_castle_ally(npc.is_castle_knight() and _is_castle_allied())
 
 
 ## Eventos de combate: animações, projéteis, avisos no chão ([JOGO-08]), números de dano e mortes ([JOGO-05]), "!" do
@@ -895,8 +912,29 @@ func _on_group_changed(group: GroupState) -> void:
 		remote.set_ally(Network.instance.is_group_member(remote.session_id))
 
 
+## O castelo do mapa é da MINHA guilda ([JOGO-29])? Então a vida dos cavaleiros fica verde.
+func _is_castle_allied() -> bool:
+	var castle: CastleState = Network.instance.castle
+	var guild: GuildState = Network.instance.guild
+	return castle != null and guild != null and castle.has_owner() and castle.owner_guild_id == guild.id
+
+
+## O castelo mudou ([signal Network.castle_state_changed]): o dono pode ter mudado.
+func _on_castle_owner_check(_state: CastleState) -> void:
+	_refresh_knight_allies()
+
+
+## Dono ou minha guilda mudou: refaz a cor da vida de cada cavaleiro já na tela.
+func _refresh_knight_allies() -> void:
+	var allied: bool = _is_castle_allied()
+	for npc: RemotePlayer in _npcs.values():
+		if npc.is_castle_knight():
+			npc.set_castle_ally(allied)
+
+
 ## Minha guilda mudou ([SOC-06]): o painel da HUD e a cor azul de cada guildeiro.
 func _on_guild_changed(guild: GuildState) -> void:
+	_refresh_knight_allies()
 	_hud.set_guild(guild, Network.instance.player_id)
 	for remote: RemotePlayer in _remote_players.values():
 		remote.set_guildmate(Network.instance.is_guild_member(remote.session_id))

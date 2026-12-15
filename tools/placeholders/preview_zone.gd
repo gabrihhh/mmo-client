@@ -62,8 +62,24 @@ func _build() -> void:
 		var station: VoxelStation = VoxelStation.new()
 		station.setup(state)
 		world.add_child(station)
+	# Castelo das guildas ([JOGO-29]) com estado de mentira: `--castle` no fim dos argumentos (bandeira de pé, pano de uma guilda,
+	# baú com bolsa, uma bolsa no chão e o círculo dela).
+	if "--castle" in args:
+		var castle: CastleController = CastleController.new()
+		castle._ring_material = ShaderMaterial.new()
+		castle._ring_material.shader = load("res://assets/shaders/bag_ring.gdshader") as Shader
+		world.add_child(castle)
+		castle._build()
+		castle._flag.visible = true
+		castle._cloth_material.albedo_color = CastleController._owner_color(CastleState.from_dict({"ownerGuildId": "g1"}))
+		castle._chest_light.visible = true
+		castle._chest_light.light_energy = 1.5
+		var drop: Node3D = castle._make_bag(1.0)
+		drop.position = CastleController._ground(Vector2(-3.0, 3.0))
+		world.add_child(drop)
+		castle._make_ring(Vector2(-3.0, 3.0), 40.0)
 	# Pontos de coleta ([JOGO-34]), se veio o JSON.
-	if args.size() > 5:
+	if args.size() > 5 and args[5] != "--castle":
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[5]))
 		var nodes: Array[GatherNode] = []
 		if parsed is Array:

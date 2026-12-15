@@ -505,6 +505,11 @@ func _cast(ability: AbilityView, target_id: String = "", point: Vector3 = Vector
 	# Investida/Disparada: predição local na fila de passos ([JOGO-07]). Confere recarga e mana antes,
 	# para não prever algo que o servidor vai recusar.
 	if ability.is_movement():
+		# Teleporte com a bolsa do castelo: o servidor recusa ([JOGO-29]); aqui nem prevê (senão puxaria de volta).
+		var bags: CastleState.BagState = Network.instance.bags
+		if bags != null and bags.carrying() and AbilityVisuals.is_teleport(ability.id):
+			_hud.show_toast(I18n.t("castle.bag_no_teleport"))
+			return
 		if _is_cooling(_index_of(ability.id)):
 			return
 		if Network.instance.mana < ability.mana_cost:

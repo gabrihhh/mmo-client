@@ -93,7 +93,12 @@ extends RefCounted
 ## v54: idiomas ([CLI-16], [INFRA-15]): error e avisos com key + params ([ServerText]); pacotes com prices por moeda;
 ## itemId/count nos avisos do Mercado; id no histórico da Loja; kind no NPC; killerKind na tela de morte.
 ## v59: tutorial da primeira entrada ([JOGO-40]): [constant MSG_TUTORIAL] (servidor: passo atual) e [constant MSG_TUTORIAL_ACK] (cliente).
-const VERSION: int = 59
+## v60: castelos das guildas ([JOGO-29]): [constant MSG_CASTLE_CAPTURE], [constant MSG_CASTLE_CAPTURE_CANCEL],
+## [constant MSG_CASTLE_TAKE_BAG], [constant MSG_BAG_PICKUP], [constant MSG_BAG_PICKUP_CANCEL] (cliente);
+## [constant MSG_CASTLE_STATE], [constant MSG_BAG_STATE], [constant MSG_BAG_NOTICE] (servidor); [code]boxes[/code] no
+## [code]sim.walls[/code] do welcome; erros [constant ERR_CASTLE_NO_GUILD] etc.
+## v61: [code]nextPayoutIn[/code] no [constant MSG_CASTLE_STATE] (segundos até a próxima bolsa de 3 h do castelo; null = parado).
+const VERSION: int = 61
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -248,6 +253,16 @@ const MSG_FUSE: String = "fuse"
 const MSG_RESPAWN: String = "respawn"
 ## Voltar ao lobby (tecla B, [MUN-08]): começa o ritual de 8 s. Espelho: ClientMessageType.Recall no servidor.
 const MSG_RECALL: String = "recall"
+## Começa a capturar a bandeira do castelo do mapa ([JOGO-29]): 30 s perto dela, sem dano. Sem payload.
+const MSG_CASTLE_CAPTURE: String = "castle_capture"
+## Desiste da captura. Sem payload.
+const MSG_CASTLE_CAPTURE_CANCEL: String = "castle_capture_cancel"
+## Abre o baú do castelo (guilda dona, perto dele) e leva a bolsa mais antiga. Sem payload.
+const MSG_CASTLE_TAKE_BAG: String = "castle_take_bag"
+## Começa a pegar a bolsa do chão mais perto (10 s parado, sem dano). Sem payload.
+const MSG_BAG_PICKUP: String = "bag_pickup"
+## Desiste de pegar a bolsa do chão. Sem payload.
+const MSG_BAG_PICKUP_CANCEL: String = "bag_pickup_cancel"
 ## Pega um item/moedas do baú: {chestId, lootId}. Resposta: [constant MSG_CHEST_LOOT] atualizado (+ inventário se item).
 const MSG_CHEST_TAKE: String = "chest_take"
 ## "Pegar tudo" do baú: {chestId}. Pega as moedas e os itens que couberem; resposta: um [constant MSG_CHEST_LOOT] com o
@@ -463,6 +478,12 @@ const MSG_GUILD_INVITED: String = "guild_invited"
 const MSG_GUILD_NOTICE: String = "guild_notice"
 ## A guilda de um jogador da zona mudou (tag no nome, cor de guildeiro). data: { id, guildId, guildTag } (null = sem).
 const MSG_PLAYER_GUILD: String = "player_guild"
+## Estado do castelo do mapa em que estou ([JOGO-29]): ao entrar e a cada mudança. Lido por [CastleState].
+const MSG_CASTLE_STATE: String = "castle_state"
+## Bolsas do castelo na zona: quem carrega, as do chão, o círculo, a minha bolsa e a barra de pegar. Lido por [CastleState.BagState].
+const MSG_BAG_STATE: String = "bag_state"
+## Aviso da bolsa (soltou, entregou), pronto para mostrar. data: { kind, key, params, message }.
+const MSG_BAG_NOTICE: String = "bag_notice"
 ## Uma tabela de ranking ([SOC-07]). data: { category, period, rows: Array[{ rank, id, name, value }], me (ou null),
 ## resetsIn (s), age (s) }. Lido por [RankingData].
 const MSG_RANKING: String = "ranking"
@@ -520,6 +541,12 @@ const ERR_PLAYER_NOT_FOUND: String = "player_not_found"
 ## Erro: o arco/portão não deixou passar ([MUN-07]): bateu em alguém há pouco ou o mapa do outro lado é "Em breve". A
 ## mensagem vem pronta e vira aviso no topo. ATENÇÃO: ErrorCode.ExitBlocked em mmo-server/src/net/protocol.ts.
 const ERR_EXIT_BLOCKED: String = "exit_blocked"
+## Erros do castelo e da bolsa ([JOGO-29]); viram aviso na tela (mensagem pronta). ATENÇÃO: ErrorCode.Castle*/Bag* no servidor.
+const ERR_CASTLE_NO_GUILD: String = "castle_no_guild"
+const ERR_CASTLE_NOT_OWNER: String = "castle_not_owner"
+const ERR_CASTLE_DENIED: String = "castle_denied"
+const ERR_BAG_BUSY: String = "bag_busy"
+const ERR_BAG_BLOCKED: String = "bag_blocked"
 ## Erros dos pedidos de grupo ([SOC-03]); viram aviso na tela (a mensagem vem pronta do servidor).
 const ERR_NOT_GROUP_LEADER: String = "not_group_leader"
 const ERR_GROUP_FULL: String = "group_full"

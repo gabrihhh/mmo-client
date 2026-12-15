@@ -33,6 +33,8 @@ const TESTS: PackedStringArray = [
 	"_test_key_bindings",
 	"_test_audio",
 	"_test_protocol_version",
+	"_test_castle_state",
+	"_test_castle_controller",
 	"_test_tutorial_guide",
 	"_test_tickets_panel",
 	"_test_premium_showcase",
@@ -188,6 +190,12 @@ func _check_movement_case(entry: Dictionary) -> void:
 				walls.rings.append(CampWalls.Ring.new(args[4], args[5], args[6], args[7], args[8], args[9]))
 				walls.posts.append(CampWalls.Post.new(args[10], args[11], args[12]))
 				actual = _state_values(Movement.constrain_walls(_state_from(args), walls))
+		"boxes":
+			if args.size() >= 8 and (args.size() - 4) % 4 == 0:
+				var box_walls: CampWalls = CampWalls.new()
+				for b: int in range(4, args.size(), 4):
+					box_walls.boxes.append(CampWalls.Box.new(args[b], args[b + 1], args[b + 2], args[b + 3]))
+				actual = _state_values(Movement.constrain_walls(_state_from(args), box_walls))
 		"walk":
 			if args.size() == 10:
 				var state: Movement.State = _state_from(args)
@@ -333,6 +341,23 @@ const UI_SIZES: Array[Vector2i] = [Vector2i(720, 1600), Vector2i(720, 1280), Vec
 
 ## Barra de efeitos na HUD ([CLI-08]): rente à moldura de baixo (1 px acima), começando no mesmo x dela; o botão de contexto
 ## (Ferreiro...) e a barra de lançamento ficam acima da fileira reservada, com a barra vazia ou cheia.
+## Botão de ação e barra do castelo das guildas ([JOGO-29]): aparecem, cabem na tela, têm tamanho de toque e somem.
+func _check_castle_hud(hud: Hud, ui_size: Vector2i) -> void:
+	for action: String in ["capture", "take_bag", "pickup", "cancel_capture", "cancel_pickup"]:
+		hud.set_castle_action(action)
+		var button: Button = hud._castle_button
+		_check(button != null and button.visible and button.text == I18n.t("hud.castle_" + action), "castelo: botão %s (%s)" % [action, ui_size])
+		var rect: Rect2 = button.get_global_rect()
+		_check(Rect2(Vector2.ZERO, Vector2(ui_size)).encloses(rect), "castelo: botão %s dentro da tela (%s): %s" % [action, ui_size, rect])
+		_check(minf(button.size.x, button.size.y) >= PixelMenuPanel.TOUCH_MIN_PX, "castelo: botão %s com tamanho de toque (%s)" % [action, ui_size])
+	hud.set_castle_action("")
+	_check(not hud._castle_button.visible, "castelo: botão some sem ação (%s)" % ui_size)
+	hud.show_castle_bar("capture", 30.0)
+	_check(hud.cast_bar.visible, "castelo: barra de captura aparece (%s)" % ui_size)
+	hud.hide_castle_bar()
+	_check(not hud.cast_bar.visible, "castelo: barra some (%s)" % ui_size)
+
+
 func _check_effect_bar_layout(hud: Hud, ui_size: Vector2i) -> void:
 	var frame: Rect2 = hud._controls_frame.get_global_rect()
 	var bar: Rect2 = hud._effect_bar.get_global_rect()
@@ -369,6 +394,7 @@ func _test_ui_layout() -> bool:
 		await process_frame
 		_check_ui_controls(hud, ui_size, "HUD")
 		_check_effect_bar_layout(hud, ui_size)
+		_check_castle_hud(hud, ui_size)
 		# Toda tela da HUD precisa estar em _all_panels: fora dela, _open_panel esconde a tela e só escurece o fundo
 		# (aconteceu com a Bancada de alquimia, [JOGO-34]).
 		for child: Node in hud.get_node("Root").get_children():
@@ -543,6 +569,70 @@ func _test_protocol_version() -> bool:
 	var regex: RegEx = RegEx.create_from_string("export const PROTOCOL_VERSION = (\\d+);")
 	var found: RegExMatch = regex.search(text)
 	_check(found != null and int(found.get_string(1)) == Protocol.VERSION, "protocolo do cliente (%d) = o do servidor" % Protocol.VERSION)
+	return true
+
+
+## Castelo das guildas ([JOGO-29]): leitura do [code]castle_state[/code], do [code]bag_state[/code] e das paredes retas
+## ([code]boxes[/code]) do [code]sim.walls[/code] do welcome.
+func _test_castle_state() -> bool:
+	var castle: CastleState = CastleState.from_dict({
+		"mapId": "campina", "ownerGuildId": "g1", "ownerTag": "UMA", "ownerName": "Guilda Um", "knightsAlive": 3, "knightsTotal": 12,
+		"flagActive": false, "capturers": ["a", "b"], "captureEndsIn": null, "chestBags": 2, "treasury": 40,
+	})
+	_check(castle.map_id == "campina" and castle.has_owner() and castle.owner_tag == "UMA", "castle_state: dono e tag")
+	_check(castle.knights_alive == 3 and castle.knights_total == 12 and not castle.flag_active, "castle_state: cavaleiros")
+	_check(castle.capturers.size() == 2 and not castle.is_capturing(), "castle_state: capturando os outros, não eu")
+	_check(castle.chest_bags == 2 and castle.treasury == 40, "castle_state: baú e cofre")
+	var clock: CastleState = CastleState.from_dict({"mapId": "campina", "nextPayoutIn": 600})
+	_check(is_equal_approx(clock.payout_seconds_left(clock.received_msec), 600.0), "castle_state: relógio da bolsa na chegada")
+	_check(is_equal_approx(clock.payout_seconds_left(clock.received_msec + 90000), 510.0), "castle_state: relógio conta no aparelho")
+	_check(clock.payout_seconds_left(clock.received_msec + 700000) == 0.0, "castle_state: relógio não passa de zero")
+	_check(CastleState.from_dict({"mapId": "campina", "nextPayoutIn": null}).payout_seconds_left() == -1.0, "castle_state: relógio parado")
+	var mine: CastleState = CastleState.from_dict({"mapId": "bosque", "flagActive": true, "captureEndsIn": 12.5, "treasury": null})
+	_check(mine.is_capturing() and is_equal_approx(mine.capture_ends_in, 12.5) and mine.flag_active, "castle_state: minha captura")
+	_check(not mine.has_owner() and mine.treasury == -1, "castle_state: sem dono e sem cofre para quem não é dono")
+	var bags: CastleState.BagState = CastleState.BagState.from_dict({
+		"carriers": ["a"], "drops": [{"id": "bag_2", "x": 3.5, "z": -4.0}], "radius": 40, "myGold": 700, "pickupEndsIn": null,
+	})
+	_check(bags.carrying() and bags.my_gold == 700 and not bags.is_picking_up(), "bag_state: eu carrego")
+	_check(bags.carriers == ["a"] and bags.drops.size() == 1 and is_equal_approx(bags.drops[0].x, 3.5), "bag_state: carregadores e chão")
+	_check(is_equal_approx(bags.radius, 40.0), "bag_state: raio do círculo")
+	var picking: CastleState.BagState = CastleState.BagState.from_dict({"carriers": [], "drops": [], "myGold": null, "pickupEndsIn": 7.5})
+	_check(picking.is_picking_up() and not picking.carrying(), "bag_state: pegando do chão")
+	var walls: CampWalls = CampWalls.from_dict({"rings": [], "posts": [], "boxes": [{"x0": 1.0, "z0": 2.0, "x1": 3.0, "z1": 4.0}]})
+	_check(walls != null and walls.boxes.size() == 1 and is_equal_approx(walls.boxes[0].z1, 4.0), "welcome: paredes retas do castelo")
+	for message: String in [Protocol.MSG_CASTLE_CAPTURE, Protocol.MSG_CASTLE_CAPTURE_CANCEL, Protocol.MSG_CASTLE_TAKE_BAG, Protocol.MSG_BAG_PICKUP, Protocol.MSG_BAG_PICKUP_CANCEL]:
+		_check(not message.is_empty(), "mensagem do cliente definida: " + message)
+	return true
+
+
+## Castelo e bolsa no mapa ([JOGO-29]): círculo de PvP no chão, bolsa, cor do pano e textos de chegada.
+func _test_castle_controller() -> bool:
+	var controller: CastleController = CastleController.new()
+	controller._ring_material = ShaderMaterial.new()
+	var ring: MeshInstance3D = controller._make_ring(Vector2(10.0, -5.0), 40.0)
+	_check(ring.mesh != null and ring.mesh.get_surface_count() == 1, "círculo: uma malha")
+	var vertices: int = (ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	_check(vertices >= 24 * 6, "círculo: faixa em volta inteira (%d vértices)" % vertices)
+	# Todos os pontos do anel a ~40 m do centro (a faixa tem 0,7 m de largura).
+	var arrays: Array = ring.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var worst: float = 0.0
+	for point: Vector3 in points:
+		worst = maxf(worst, absf(Vector2(point.x - 10.0, point.z + 5.0).length() - 40.0))
+	_check(worst <= CastleController.RING_WIDTH / 2.0 + 0.01, "círculo: raio de 40 m (desvio %.2f)" % worst)
+	var bag: Node3D = controller._make_bag(CastleController.BAG_BACK_SCALE)
+	_check(is_equal_approx(bag.scale.x, 0.6) and bag.get_child_count() == 1, "bolsa: modelo na escala das costas")
+	var none: CastleState = CastleState.new()
+	var owned: CastleState = CastleState.from_dict({"ownerGuildId": "g1", "ownerTag": "UMA", "ownerName": "Guilda Um"})
+	var other: CastleState = CastleState.from_dict({"ownerGuildId": "g2", "ownerTag": "DOIS", "ownerName": "Guilda Dois"})
+	_check(CastleController._owner_color(none) == CastleController.NEUTRAL_CLOTH, "pano: sem dono é neutro")
+	_check(CastleController._owner_color(owned) != CastleController._owner_color(other), "pano: cor por guilda")
+	_check(CastleController._owner_color(owned) == CastleController._owner_color(owned), "pano: a cor da guilda é estável")
+	_check(CastleController._arrival_text(owned) == "Castelo da guilda [UMA] Guilda Um", "chegada: castelo com dono: " + CastleController._arrival_text(owned))
+	_check(CastleController._arrival_text(none).begins_with("Castelo sem dono"), "chegada: castelo sem dono")
+	_check(CastleController.CHEST_POS == Vector2(3.9, -3.9) and CastleController.FLAG_POS == Vector2.ZERO, "bandeira e baú nos lugares do servidor")
+	controller.free()
 	return true
 
 

@@ -395,9 +395,53 @@ func _draw_markers() -> void:
 		elif not player.dead and player.in_view and not network.is_group_member(player.id):
 			_draw_square(world_to_map(player.x, player.z), COLOR_PLAYER)
 	_draw_group(network)
+	_draw_castle(network)
 	# Você por cima de todos.
 	if me != null:
 		_draw_arrow(world_to_map(me.x, me.z), me.rot_y)
+
+
+## Castelo das guildas ([JOGO-29]): a coroa dourada no centro quando a bandeira está de pé (quem tem guilda pode capturar) e
+## um quadrado dourado em cada bolsa de gold no chão e em quem a carrega (a bolsa é a razão do PvP livre, então todos veem).
+func _draw_castle(network: Network) -> void:
+	if network.castle != null and network.castle.flag_active:
+		_draw_crown(world_to_map(0.0, 0.0) + Vector2(0.0, -MARKER_PX))
+	if network.castle != null:
+		_draw_castle_label(network.castle)
+	var bags: CastleState.BagState = network.bags
+	if bags == null:
+		return
+	for drop: CastleState.BagState.Drop in bags.drops:
+		_draw_square(world_to_map(drop.x, drop.z), COLOR_CROWN)
+	for id: String in bags.carriers:
+		var carrier: PlayerState = network.get_player(id)
+		if carrier != null and not carrier.dead and id != network.player_id:
+			_draw_square(world_to_map(carrier.x, carrier.z), COLOR_CROWN)
+
+
+## Placa do castelo no centro do mapa ([JOGO-29]): [TAG] e nome da guilda dona (ou "sem dono") e, com dono, quanto falta
+## para a próxima bolsa de 3 h (relógio global do servidor, contado aqui entre as mensagens).
+func _draw_castle_label(castle: CastleState) -> void:
+	var font: Font = get_theme_default_font()
+	var font_size: int = clampi(int(13.0 + 3.0 * _zoom), 15, 28)
+	var at: Vector2 = world_to_map(0.0, 0.0) + Vector2(0.0, MARKER_PX + font_size * 1.2)
+	if not castle.has_owner():
+		_draw_centered(font, at, I18n.t("castle.map_free"), font_size, COLOR_CAMP_IDLE)
+		return
+	_draw_centered(font, at, "[%s] %s" % [castle.owner_tag, castle.owner_name], font_size, COLOR_CROWN)
+	var left: float = castle.payout_seconds_left()
+	if left >= 0.0:
+		_draw_centered(font, at + Vector2(0.0, font_size * 1.15), I18n.t("castle.map_payout", {"time": _format_clock(ceili(left))}), font_size, COLOR_CAMP_IDLE)
+
+
+## Segundos como H:MM:SS (ou M:SS abaixo de 1 h).
+static func _format_clock(total_seconds: int) -> String:
+	var hours: int = total_seconds / 3600
+	var minutes: int = (total_seconds % 3600) / 60
+	var seconds: int = total_seconds % 60
+	if hours > 0:
+		return "%d:%02d:%02d" % [hours, minutes, seconds]
+	return "%d:%02d" % [minutes, seconds]
 
 
 ## Relógio de cada acampamento com volta marcada ([JOGO-19]): baú aberto = baú dourado + tempo dourado; pela metade e
