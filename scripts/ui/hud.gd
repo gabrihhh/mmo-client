@@ -67,7 +67,7 @@ signal chest_open_requested(chest_id: String)
 ## Tela de morte → "Renascer" ([JOGO-21]).
 signal respawn_requested
 ## Ferreiro → Fundir ([JOGO-20]): sacrificar [param material_uid] em [param target_uid].
-signal fuse_requested(target_uid: String, material_uid: String)
+signal fuse_requested(target_uid: String, material_uids: Array[String])
 ## Loja do Ferreiro ([JOGO-23]): pedir a lista, comprar a peça [param item_id], vender o item [param uid].
 signal shop_open_requested
 signal shop_buy_requested(item_id: String)

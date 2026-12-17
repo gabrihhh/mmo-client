@@ -47,7 +47,7 @@ extends PanelContainer
 ## Apertou "Melhorar": item [param uid] com o atributo [param attribute]; [param stone] = itemId do rubi no encaixe ("" = nenhum).
 signal upgrade_requested(uid: String, attribute: String, stone: String)
 ## Apertou "Fundir": sacrificar [param material_uid] (da mochila) em [param target_uid] (o mesmo item). [JOGO-20]
-signal fuse_requested(target_uid: String, material_uid: String)
+signal fuse_requested(target_uid: String, material_uids: Array[String])
 ## Abriu a aba Loja sem a lista ainda: pedir ao servidor ([JOGO-23]).
 signal shop_open_requested
 ## Apertou "Comprar" na Loja: a peça [param item_id] (+0).
@@ -108,7 +108,7 @@ var _pick_grid: GridContainer = null
 var _forge: UpgradeForge = null
 ## Aba aberta ("upgrade" = Melhorar, "fuse" = Fundir) e, na Fundir, o item igual escolhido para sacrificar.
 var _mode: String = "upgrade"
-var _material_uid: String = ""
+var _material_uids: Array[String] = []
 ## Abas de pasta Melhorar / Fundir / Loja / Fornalha ([PixelTabBar]).
 var _tab_bar: PixelTabBar = null
 var _upgrade_section: VBoxContainer = null
@@ -403,7 +403,7 @@ func _follow_worn_slot() -> void:
 func _select_quietly(uid: String) -> void:
 	_sell_confirm_uid = ""
 	_selected_attribute = ""
-	_material_uid = ""
+	_material_uids.clear()
 	_selected_uid = uid
 
 
@@ -586,7 +586,7 @@ func _select(uid: String) -> void:
 	if uid != _selected_uid:
 		_sell_confirm_uid = ""
 		_selected_attribute = ""
-		_material_uid = ""
+		_material_uids.clear()
 		_result_label.text = ""
 	_selected_uid = uid
 	_refresh()
@@ -752,10 +752,16 @@ func _on_upgrade_pressed() -> void:
 
 # --- Fundir ([JOGO-20]) ---
 
+## Maior experiência (xp) que [method level_xp] devolve: acima disso o inteiro estouraria.
+const LEVEL_XP_CAP: float = 1.0e15
+## Quantos níveis a prévia da fusão calcula no máximo (a conta real é do servidor).
+const PREVIEW_MAX_LEVELS: int = 5000
+
 ## Experiência para ir do nível [param level] ao seguinte (50 no +0, 10% a mais por nível, inteiro).
 ## ATENÇÃO: = levelXp/upgradeCost em mmo-server/src/items/fusion.ts e upgrade.ts (só para a prévia; o servidor decide).
 static func level_xp(level: int) -> int:
-	return roundi(50.0 * pow(1.1, maxi(level, 0)))
+	# Teto: nível muito alto estoura o inteiro (pow vira infinito) e a prévia travava o jogo.
+	return roundi(minf(50.0 * pow(1.1, maxi(level, 0)), LEVEL_XP_CAP))
 
 
 ## Onde [param item] fica depois de receber [param xp]: [nível, experiência guardada, níveis ganhos].
@@ -763,7 +769,8 @@ static func preview_fusion(item: InventoryState.Item, xp: float) -> Array[float]
 	var level: int = item.level
 	var banked: float = item.xp + xp
 	var gained: int = 0
-	while banked >= float(level_xp(level)):
+	# PREVIEW_MAX_LEVELS: peça de admin (/upgrade 1000) carrega experiência astronômica; sem teto o laço não acabava.
+	while gained < PREVIEW_MAX_LEVELS and banked >= float(level_xp(level)):
 		banked -= float(level_xp(level))
 		level += 1
 		gained += 1
@@ -772,7 +779,7 @@ static func preview_fusion(item: InventoryState.Item, xp: float) -> Array[float]
 
 func _set_mode(mode: String) -> void:
 	_mode = mode
-	_material_uid = ""
+	_material_uids.clear()
 	_result_label.text = ""
 	_tab_bar.select(mode)
 	_upgrade_section.visible = mode == "upgrade"
@@ -928,13 +935,16 @@ func _refresh_fuse() -> void:
 		child.queue_free()
 	var item: InventoryState.Item = _find(_selected_uid)
 	var materials: Array[InventoryState.Item] = _materials(item)
-	if _find(_material_uid) == null:
-		_material_uid = ""
+	var still_there: Array[String] = []
+	for chosen: String in _material_uids:
+		if _find(chosen) != null:
+			still_there.append(chosen)
+	_material_uids = still_there
 	for other: InventoryState.Item in materials:
 		var view: ItemSlot = ItemSlot.new()
 		view.custom_minimum_size = Vector2(PICK_SLOT_PX, PICK_SLOT_PX)
 		view.show_item(other)
-		view.drop_highlight = 1 if other.uid == _material_uid else 0
+		view.drop_highlight = 1 if _material_uids.has(other.uid) else 0
 		view.pressed.connect(_choose_material.bind(other.uid))
 		_material_grid.add_child(view)
 	_fuse_button.disabled = true
@@ -945,27 +955,35 @@ func _refresh_fuse() -> void:
 	if materials.is_empty():
 		_fuse_hint.text = I18n.t("smith.fuse_none", {"item": item.name})
 		return
-	var material: InventoryState.Item = _find(_material_uid)
-	if material == null:
+	if _material_uids.is_empty():
 		_fuse_hint.text = I18n.t("smith.fuse_pick_material")
 		return
-	var after: Array[float] = preview_fusion(item, material.fusion_xp)
+	var total_xp: float = 0.0
+	for chosen: String in _material_uids:
+		var piece: InventoryState.Item = _find(chosen)
+		if piece != null:
+			total_xp += piece.fusion_xp
+	var after: Array[float] = preview_fusion(item, total_xp)
 	var level_after: int = int(after[0])
 	var percent: int = roundi(after[1] / float(level_xp(level_after)) * 100.0)
-	_fuse_hint.text = I18n.t("smith.fuse_preview", {"material": material.display_name(), "xp": roundi(material.fusion_xp),
+	_fuse_hint.text = I18n.t("smith.fuse_preview", {"count": _material_uids.size(), "xp": roundi(total_xp),
 		"item": item.name, "level": item.level, "after": level_after, "percent": percent, "next": level_after + 1})
-	_fuse_button.text = I18n.t("smith.fuse_with", {"item": material.display_name()})
+	_fuse_button.text = I18n.t("smith.fuse_with", {"count": _material_uids.size()})
 	_fuse_button.disabled = _waiting
 
 
+## Marca ou desmarca [param uid] como sacrificado (dá para escolher vários de uma vez).
 func _choose_material(uid: String) -> void:
-	_material_uid = uid
+	if _material_uids.has(uid):
+		_material_uids.erase(uid)
+	else:
+		_material_uids.append(uid)
 	_result_label.text = ""
 	_refresh_fuse()
 
 
 func _on_fuse_pressed() -> void:
-	if _selected_uid.is_empty() or _material_uid.is_empty() or _waiting:
+	if _selected_uid.is_empty() or _material_uids.is_empty() or _waiting:
 		return
 	_waiting = true
 	_result_label.text = ""
@@ -974,7 +992,7 @@ func _on_fuse_pressed() -> void:
 	var item: InventoryState.Item = _find(_selected_uid)
 	if LocalSettings.smith_animation():
 		_forge.start(ItemIcons.item(item.item_id) if item != null else null, ItemIcons.set_color(item.set_name) if item != null else GOLD_COLOR)
-	fuse_requested.emit(_selected_uid, _material_uid)
+	fuse_requested.emit(_selected_uid, _material_uids.duplicate())
 
 
 ## Resposta do servidor a uma fusão ([signal Network.fuse_result]).
@@ -984,7 +1002,7 @@ func show_fuse_result(uid: String, levels_gained: int, xp_gained: float, level: 
 	var detail: String = I18n.t("smith.fuse_detail", {"item": item_name, "level": level, "xp": roundi(xp), "next": roundi(xp_next)})
 	var big: String = ("+%d!" % level) if levels_gained > 0 else I18n.t("smith.exp_gain", {"n": roundi(xp_gained)})
 	var message: String = I18n.tn("smith.fused_levels", levels_gained, {"detail": detail}) if levels_gained > 0 else I18n.t("smith.fused", {"detail": detail})
-	_material_uid = ""
+	_material_uids.clear()
 	if _forge.is_running():
 		_forge.set_result(true, big, detail)
 		_pending_message = message

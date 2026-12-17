@@ -1236,6 +1236,11 @@ func _test_player_text_nodes() -> bool:
 	root.add_child(chat)
 	await process_frame
 	_check(chat._log.auto_translate_mode == Node.AUTO_TRANSLATE_MODE_DISABLED, "chat: log sem auto-translate")
+	await _check_admin_hint(chat)
+	var huge: InventoryState.Item = InventoryState.Item.new()
+	var started: int = Time.get_ticks_msec()
+	BlacksmithPanel.preview_fusion(huge, 1.0e43)
+	_check(Time.get_ticks_msec() - started < 1000, "fusão: prévia com experiência astronômica (peça do /upgrade 1000) não trava")
 	chat.queue_free()
 	var holder: Node3D = Node3D.new()
 	root.add_child(holder)
@@ -1259,6 +1264,35 @@ func _test_player_text_nodes() -> bool:
 	_check(player_labels == 2, "ticket: título e texto do jogador mostrados crus")
 	tickets.queue_free()
 	return true
+
+
+## Ajuda dos comandos do admin no chat ([JOGO-43]): Tab completa só a parte atual, setas trocam a sugestão, Enter completa
+## enquanto falta terminar a parte e envia quando já está completo.
+func _check_admin_hint(chat: ChatPanel) -> void:
+	chat.visible = true
+	chat._text_field.size = Vector2(800.0, 88.0)
+	chat._text_field.text = "/give An"
+	chat._text_field.caret_column = chat._text_field.text.length()
+	chat._on_admin_hint({"text": "/give An", "params": ["/give", "<jogador>", "<item>", "[quantidade]"], "active": 1, "example": "/give Ana knight_helm 1", "start": 6,
+		"options": [{"value": "Ana", "label": "online"}, {"value": "Anselmo", "label": "online"}]})
+	_check(chat._hint_popup.visible and chat._hint_rows.get_child_count() == 2, "admin hint: lista com 2 sugestões")
+	_check(chat._ghost.visible and chat._ghost.text == "a", "admin hint: sugestão apagada mostra só o que falta")
+	var down: InputEventKey = InputEventKey.new()
+	down.keycode = KEY_DOWN
+	down.pressed = true
+	chat._on_field_input(down)
+	_check(chat._hint_selected == 1 and chat._ghost.text == "selmo", "admin hint: seta para baixo troca a sugestão")
+	var tab: InputEventKey = InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	chat._on_field_input(tab)
+	_check(chat._text_field.text == "/give Anselmo ", "admin hint: Tab completa só a parte atual, nunca o comando todo")
+	chat._on_admin_hint({"text": "/give Anselmo ", "params": ["/give", "<jogador>", "<item>", "[quantidade]"], "active": 2, "example": "", "start": 14, "options": []})
+	_check(not chat._hint_options.is_empty() or chat._hint_rows.get_child_count() == 0, "admin hint: sem sugestões a lista fica só com o uso")
+	chat._clear_hint()
+	_check(not chat._hint_popup.visible, "admin hint: limpar esconde a lista")
+	chat.visible = false
+	chat._text_field.text = ""
 
 
 ## Nenhum texto com acento escrito direto em scripts/ (fora de comentário, print/push_warning e dos atualizadores, que

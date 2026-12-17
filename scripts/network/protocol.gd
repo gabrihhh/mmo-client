@@ -98,11 +98,13 @@ extends RefCounted
 ## [constant MSG_CASTLE_STATE], [constant MSG_BAG_STATE], [constant MSG_BAG_NOTICE] (servidor); [code]boxes[/code] no
 ## [code]sim.walls[/code] do welcome; erros [constant ERR_CASTLE_NO_GUILD] etc.
 ## v61: [code]nextPayoutIn[/code] no [constant MSG_CASTLE_STATE] (segundos até a próxima bolsa de 3 h do castelo; null = parado).
+## v63: ajuda dos comandos do admin ([JOGO-43]): [constant MSG_ADMIN_HINT] nos dois sentidos ([code]text[/code] → partes, exemplo e
+## sugestões); [code]admin[/code] no auth_ok.
 ## v62: Modo Horda ([JOGO-42]): horde_open/queue/leave/accept/decline/ready/vote/bag_open → horde_info/found/accept_status/
 ## cancelled/state/result/bag_result; [code]kind[/code] "horde" com [code]horde: { radius }[/code] no welcome; item
 ## [code]kind[/code] "bag" (Sacola de horda +N); categoria [code]horde[/code] no ranking; erros in_horde e horde_*; o grupo
 ## não tem mais limite de membros.
-const VERSION: int = 62
+const VERSION: int = 63
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -191,6 +193,9 @@ const MSG_STORAGE_TAKE: String = "storage_take"
 const MSG_STORAGE_BUY_TAB: String = "storage_buy_tab"
 ## Manda uma mensagem no chat: { channel, text, to? } ([SOC-09]). Resposta: [constant MSG_CHAT] ou [constant MSG_CHAT_REFUSED].
 const MSG_CHAT_SEND: String = "chat_send"
+## Ajuda de digitação dos comandos do admin ([JOGO-43]), nos dois sentidos. Cliente: { text } (o campo do chat); servidor:
+## { text, params, active, example, start, options: [{ value, label }] } ([signal Network.admin_hint_received]).
+const MSG_ADMIN_HINT: String = "admin_hint"
 ## Mercado ([JOGO-25]): busca { query, slot, sort: "price"|"new", page } → [constant MSG_MARKET_PAGE].
 const MSG_MARKET_LIST: String = "market_list"
 ## Meus anúncios (sem payload) → [constant MSG_MARKET_MINE_LIST].

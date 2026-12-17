@@ -69,6 +69,8 @@ signal ticket_result(action: String, title: String)
 signal ticket_answered(title: String)
 ## Sua mensagem do chat foi recusada: [param reason] ("spam", "cooldown"…) e [param seconds] de espera.
 signal chat_refused(channel: String, reason: String, seconds: int)
+## Chegou a ajuda de digitação de um comando do admin ([JOGO-43]); [param hint] = o payload de [constant Protocol.MSG_ADMIN_HINT].
+signal admin_hint_received(hint: Dictionary)
 ## Compra ([param action] "buy") ou venda ("sell") feita na Loja do Ferreiro, por [param gold] moedas.
 signal shop_result(action: String, item_id: String, gold: int)
 ## Coleta ([JOGO-34]): [param state] = "started" (barrinha de [param seconds] s), "done" (o ponto some e volta em outro
@@ -238,6 +240,8 @@ var username: String = ""
 var body: String = ""
 ## Da equipe dos tickets (moderador ou admin, veio no auth_ok; [SOC-10]): Menu → Tickets ganha a aba "Todos".
 var is_staff: bool = false
+## Conta admin (veio no auth_ok, [JOGO-43]): o campo do chat mostra a ajuda dos comandos "/".
+var is_admin: bool = false
 ## Títulos dos meus tickets respondidos que ainda não viraram aviso na tela ([signal ticket_answered]). Quem mostra
 ## o aviso esvazia.
 var pending_ticket_answers: Array[String] = []
@@ -914,10 +918,10 @@ func send_chest_take_all(chest_id: String) -> void:
 		_send(Protocol.MSG_CHEST_TAKE_ALL, {"chestId": chest_id})
 
 
-## Pede para fundir [param material_uid] (da mochila) em [param target_uid] (o mesmo item), perto do ferreiro.
-func send_fuse(target_uid: String, material_uid: String) -> void:
+## Pede para fundir [param material_uids] (da mochila, vários de uma vez) em [param target_uid] (o mesmo item), perto do ferreiro.
+func send_fuse(target_uid: String, material_uids: Array[String]) -> void:
 	if _authenticated:
-		_send(Protocol.MSG_FUSE, {"targetUid": target_uid, "materialUid": material_uid})
+		_send(Protocol.MSG_FUSE, {"targetUid": target_uid, "materialUids": material_uids})
 
 
 ## Tecla B / botão do Menu → "Voltar ao lobby": o servidor começa o ritual (8 s parado e fora de combate, [MUN-08]).
@@ -1086,6 +1090,12 @@ func send_ticket_progress(ticket_id: String) -> void:
 func send_ticket_close(ticket_id: String, reply: String) -> void:
 	if _authenticated:
 		_send(Protocol.MSG_TICKET_CLOSE, {"ticketId": ticket_id, "reply": reply})
+
+
+## Pede a ajuda de digitação de um comando do admin ([JOGO-43]). Resposta: [signal admin_hint_received]. Só admin.
+func send_admin_hint(text: String) -> void:
+	if is_admin and is_in_zone():
+		_send(Protocol.MSG_ADMIN_HINT, {"text": text})
 
 
 ## Chat ([SOC-09]): manda [param text] no [param channel] ("zone", "group", "guild", "private", "global"); no privado,
@@ -1337,6 +1347,7 @@ func _handle_message(text: String) -> void:
 				AccountStorage.save_session_token(token)
 			body = Protocol.read_string(data, "body")
 			is_staff = data.get("staff", false) == true
+			is_admin = data.get("admin", false) == true
 			_apply_social_settings(Protocol.read_dict(data, "social"))
 			should_reconnect = false
 			authenticated.emit(username)
@@ -1451,6 +1462,8 @@ func _handle_message(text: String) -> void:
 			ticket_answered.emit(answered_title)
 		Protocol.MSG_CHAT:
 			chat_received.emit(ChatMessage.from_dict(data))
+		Protocol.MSG_ADMIN_HINT:
+			admin_hint_received.emit(data)
 		Protocol.MSG_CHAT_REFUSED:
 			chat_refused.emit(Protocol.read_string(data, "channel"), Protocol.read_string(data, "reason"), Protocol.read_int(data, "seconds"))
 		Protocol.MSG_SHOP_RESULT:
@@ -1834,6 +1847,7 @@ func _on_closed() -> void:
 	username = ""
 	body = ""
 	is_staff = false
+	is_admin = false
 	inventory = null
 	group = null
 	_group_far.clear()

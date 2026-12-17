@@ -12,6 +12,11 @@ extends PanelContainer
 ## │ [Privado] para Beto: segredo                       │
 ## └────────────────────────────────────────────────────┘
 ## ```
+## **Admin** ([JOGO-43]): quem tem a flag admin, ao digitar "/", vê acima do campo a lista de comandos e, em cada parte
+## do comando, o exemplo e as sugestões (jogador, item...). Setas escolhem, **Tab** completa SÓ a parte atual (a sugestão
+## aparece apagada no fim do texto), Enter completa quando falta terminar a parte, Esc fecha; no celular, tocar na linha.
+## Quem sabe o que existe é o servidor ([constant Protocol.MSG_ADMIN_HINT]); aqui só se desenha.
+##
 ## Na aba **Tudo** o envio vai para o Geral. O servidor limpa o texto, confere os limites (anti-spam, Global a cada
 ## 10 min) e devolve a própria mensagem (é ela que aparece aqui) ou a recusa ([method show_refused]).
 
@@ -40,6 +45,13 @@ const MAX_LENGTH: int = 200
 ## Folga de linhas no log antes de redesenhar só as últimas [constant MAX_MESSAGES] (redesenhar a cada mensagem
 ## custaria mais que deixar crescer um pouco).
 const LOG_SLACK: int = 25
+## Linhas de sugestão que a lista do admin mostra ([JOGO-43]). ATENÇÃO: o servidor manda no máximo ADMIN_HINT_MAX_OPTIONS
+## (mmo-server/src/items/adminHints.ts).
+const HINT_ROWS: int = 8
+## Altura (px) de cada linha da lista do admin.
+const HINT_ROW_PX: float = 44.0
+## Cor da parte do comando que está sendo digitada, na linha de uso.
+const HINT_ACTIVE_COLOR: Color = Color(1.0, 0.84, 0.3)
 
 var _messages: Array[ChatMessage] = []
 var _tab: String = "all"
@@ -50,6 +62,17 @@ var _text_field: LineEdit = null
 var _notice: Label = null
 ## Quantas linhas o log mostra agora (ver [constant LOG_SLACK]).
 var _log_count: int = 0
+## Lista do admin (acima do campo): linha de uso + sugestões. Solta da hierarquia ([member Control.top_level]).
+var _hint_popup: PanelContainer = null
+var _hint_usage: RichTextLabel = null
+var _hint_rows: VBoxContainer = null
+## Sugestão apagada no fim do texto (o que o Tab completaria).
+var _ghost: Label = null
+## Última ajuda do servidor ([constant Protocol.MSG_ADMIN_HINT]) para o texto atual do campo; vazio = sem ajuda.
+var _hint: Dictionary = {}
+## Sugestões da ajuda atual ({ value, label }) e qual está marcada.
+var _hint_options: Array[Dictionary] = []
+var _hint_selected: int = 0
 
 
 func _init() -> void:
@@ -114,6 +137,9 @@ func _ready() -> void:
 	_text_field.custom_minimum_size = Vector2(0.0, PixelMenuPanel.TOUCH_MIN_PX)
 	_text_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text_field.text_submitted.connect(func(_text: String) -> void: _send())
+	_text_field.text_changed.connect(_on_text_changed)
+	_text_field.gui_input.connect(_on_field_input)
+	_build_hint_ui()
 	input.add_child(_text_field)
 	var send: Button = PixelMenuPanel.make_button(I18n.t("tickets.send"))
 	I18n.bind(send, "tickets.send")
@@ -131,6 +157,9 @@ func _ready() -> void:
 	_log.meta_clicked.connect(_on_name_clicked)
 	column.add_child(_log)
 	_set_tab("all")
+	visibility_changed.connect(_clear_hint)
+	if Network.instance != null:
+		Network.instance.admin_hint_received.connect(_on_admin_hint)
 
 
 ## Chegou uma mensagem (inclusive a sua de volta). Guarda as últimas [constant MAX_MESSAGES].
@@ -221,6 +250,7 @@ func _send() -> void:
 	_notice.text = ""
 	send_requested.emit(channel, text, to)
 	_text_field.text = ""
+	_clear_hint()
 
 
 ## "[Geral] [TAG][nível] Nome: texto" na cor do canal; o nome é um link (tocar = privado para ele).
@@ -245,3 +275,198 @@ func _on_name_clicked(meta: Variant) -> void:
 ## Tira o poder de BBCode do texto do jogador ("[" vira o caractere literal).
 static func _escape(text: String) -> String:
 	return text.replace("[", "[lb]")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ajuda dos comandos do admin ([JOGO-43])
+# ---------------------------------------------------------------------------------------------------------------------
+
+## Monta a lista (acima do campo) e a sugestão apagada. Ficam escondidas até o servidor mandar a ajuda.
+func _build_hint_ui() -> void:
+	_ghost = Label.new()
+	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ghost.modulate = Color(1.0, 1.0, 1.0, 0.4)
+	_ghost.visible = false
+	_text_field.add_child(_ghost)
+
+	_hint_popup = PanelContainer.new()
+	_hint_popup.theme_type_variation = &"PixelPanel"
+	_hint_popup.top_level = true
+	_hint_popup.visible = false
+	_hint_popup.z_index = 50
+	add_child(_hint_popup)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	_hint_popup.add_child(column)
+	_hint_usage = RichTextLabel.new()
+	I18n.player_text(_hint_usage)
+	_hint_usage.bbcode_enabled = true
+	_hint_usage.fit_content = true
+	_hint_usage.scroll_active = false
+	_hint_usage.add_theme_font_size_override("normal_font_size", 24)
+	column.add_child(_hint_usage)
+	_hint_rows = VBoxContainer.new()
+	_hint_rows.add_theme_constant_override("separation", 2)
+	column.add_child(_hint_rows)
+	set_process(false)
+
+
+## O texto mudou: admin que começou com "/" pede a ajuda ao servidor; senão some tudo.
+func _on_text_changed(text: String) -> void:
+	if Network.instance != null and Network.instance.is_admin and text.begins_with("/"):
+		Network.instance.send_admin_hint(text)
+	else:
+		_clear_hint()
+
+
+## Chegou a ajuda. Descarta se o campo já mudou (a resposta demora um pouco) ou se o painel está fechado.
+func _on_admin_hint(hint: Dictionary) -> void:
+	if not visible or Protocol.read_string(hint, "text") != _text_field.text:
+		return
+	_hint = hint
+	_hint_options.clear()
+	for option: Dictionary in Protocol.read_dict_array(hint, "options"):
+		_hint_options.append(option)
+	_hint_selected = 0
+	_render_hint()
+
+
+## Esconde a lista e a sugestão apagada.
+func _clear_hint() -> void:
+	_hint = {}
+	_hint_options.clear()
+	_hint_selected = 0
+	if _hint_popup != null:
+		_hint_popup.visible = false
+		_ghost.visible = false
+		set_process(false)
+
+
+## Desenha a linha de uso (a parte atual em destaque + exemplo), as sugestões e a sugestão apagada.
+func _render_hint() -> void:
+	if _hint.is_empty():
+		_clear_hint()
+		return
+	var params: Array = _hint.get("params", []) as Array
+	var active: int = Protocol.read_int(_hint, "active", -1)
+	var parts: PackedStringArray = PackedStringArray()
+	for index: int in params.size():
+		var label: String = _escape(str(params[index]))
+		parts.append("[color=#%s]%s[/color]" % [HINT_ACTIVE_COLOR.to_html(false), label] if index == active else label)
+	var example: String = Protocol.read_string(_hint, "example")
+	var usage: String = " ".join(parts) if not params.is_empty() else I18n.t("chat.admin_unknown")
+	_hint_usage.text = ""
+	_hint_usage.append_text(usage + ("   [color=#9a9a9a]%s[/color]" % _escape(I18n.t("chat.admin_example", {"example": example})) if not example.is_empty() else ""))
+
+	for child: Node in _hint_rows.get_children():
+		_hint_rows.remove_child(child)
+		child.queue_free()
+	for index: int in mini(_hint_options.size(), HINT_ROWS):
+		var option: Dictionary = _hint_options[index]
+		var row: Button = Button.new()
+		row.theme_type_variation = &"PixelButton"
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.focus_mode = Control.FOCUS_NONE
+		row.custom_minimum_size = Vector2(0.0, HINT_ROW_PX)
+		row.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+		var detail: String = Protocol.read_string(option, "label")
+		row.text = "%s    %s" % [Protocol.read_string(option, "value"), detail] if not detail.is_empty() else Protocol.read_string(option, "value")
+		PixelMenuPanel.mark_tab(row, index == _hint_selected)
+		row.pressed.connect(_accept_option.bind(index))
+		_hint_rows.add_child(row)
+	_hint_popup.visible = true
+	set_process(true)
+	_place_hint()
+	_update_ghost()
+
+
+## Põe a lista logo acima do campo, da mesma largura (a lista é solta da hierarquia, então vale a posição na tela).
+func _place_hint() -> void:
+	_hint_popup.reset_size()
+	var height: float = _hint_popup.get_combined_minimum_size().y
+	_hint_popup.size = Vector2(_text_field.size.x, height)
+	_hint_popup.global_position = _text_field.global_position - Vector2(0.0, height + 6.0)
+
+
+func _process(_delta: float) -> void:
+	if _hint_popup != null and _hint_popup.visible:
+		_place_hint()
+		_update_ghost()
+
+
+## A parte que está sendo digitada (do `start` do servidor até o fim do texto).
+func _hint_token() -> String:
+	var start: int = Protocol.read_int(_hint, "start")
+	return _text_field.text.substr(start)
+
+
+## Mostra, apagado, o que falta da sugestão marcada no fim do texto — só quando ela COMEÇA com o que foi digitado e o
+## cursor está no fim. O Tab completa isso.
+func _update_ghost() -> void:
+	_ghost.visible = false
+	if _hint.is_empty() or _hint_options.is_empty() or _text_field.caret_column != _text_field.text.length():
+		return
+	var value: String = Protocol.read_string(_hint_options[_hint_selected], "value")
+	var token: String = _hint_token()
+	if value.length() <= token.length() or not value.to_lower().begins_with(token.to_lower()):
+		return
+	var font: Font = _text_field.get_theme_font("font")
+	var font_size: int = _text_field.get_theme_font_size("font_size")
+	var box: StyleBox = _text_field.get_theme_stylebox("normal")
+	var typed: float = font.get_string_size(_text_field.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	var left: float = box.get_margin(SIDE_LEFT) + typed
+	if left > _text_field.size.x - box.get_margin(SIDE_RIGHT) - 20.0:
+		return
+	_ghost.text = value.substr(token.length())
+	_ghost.add_theme_font_override("font", font)
+	_ghost.add_theme_font_size_override("font_size", font_size)
+	_ghost.position = Vector2(left, (_text_field.size.y - _ghost.get_combined_minimum_size().y) * 0.5)
+	_ghost.visible = true
+
+
+## Troca SÓ a parte atual pela sugestão [param index] e deixa um espaço para a próxima parte (nunca o comando todo).
+func _accept_option(index: int) -> void:
+	if index < 0 or index >= _hint_options.size():
+		return
+	var start: int = Protocol.read_int(_hint, "start")
+	var value: String = Protocol.read_string(_hint_options[index], "value")
+	_text_field.text = _text_field.text.substr(0, start) + value + " "
+	_text_field.caret_column = _text_field.text.length()
+	_text_field.grab_focus()
+	_on_text_changed(_text_field.text)
+
+
+## Teclas do campo com a lista aberta: setas escolhem, Tab completa a parte, Enter completa se ainda falta terminar a
+## parte (ou se vem outra parte obrigatória), Esc fecha. Fora isso, o campo age normal (Enter envia).
+func _on_field_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or _hint.is_empty() or not _hint_popup.visible:
+		return
+	var count: int = mini(_hint_options.size(), HINT_ROWS)
+	match key.keycode:
+		KEY_DOWN, KEY_UP:
+			if count > 0:
+				_hint_selected = posmod(_hint_selected + (1 if key.keycode == KEY_DOWN else -1), count)
+				_render_hint()
+			_text_field.accept_event()
+		KEY_TAB:
+			_accept_option(_hint_selected)
+			_text_field.accept_event()
+		KEY_ENTER, KEY_KP_ENTER:
+			if count > 0 and _enter_completes():
+				_accept_option(_hint_selected)
+				_text_field.accept_event()
+		KEY_ESCAPE:
+			_clear_hint()
+			_text_field.accept_event()
+
+
+## O Enter completa (em vez de enviar) quando a sugestão marcada ainda não é o que está escrito, ou quando é, mas vem
+## outra parte obrigatória (`<...>`) depois dela.
+func _enter_completes() -> bool:
+	var value: String = Protocol.read_string(_hint_options[_hint_selected], "value")
+	if value.to_lower() != _hint_token().to_lower():
+		return true
+	var params: Array = _hint.get("params", []) as Array
+	var next: int = Protocol.read_int(_hint, "active", -1) + 1
+	return next > 0 and next < params.size() and str(params[next]).begins_with("<")
