@@ -9,6 +9,8 @@ extends RefCounted
 
 ## Pasta dos ícones de item.
 const ITEMS_DIR: String = "res://assets/icons/items/"
+## Prefixo do id da Sacola de horda. ATENÇÃO: HORDE_BAG_PREFIX em mmo-server/src/items/stackables.ts.
+const HORDE_BAG_PREFIX: String = "horde_bag_"
 ## Pasta dos ícones de habilidade.
 const ABILITIES_DIR: String = "res://assets/icons/abilities/"
 
@@ -29,6 +31,9 @@ static var _cache: Dictionary[String, Texture2D] = {}
 
 ## Ícone do item [param item_id], ou null.
 static func item(item_id: String) -> Texture2D:
+	# Sacola de horda ([JOGO-42]): um id por nível (`horde_bag_<N>`), uma imagem para todos.
+	if item_id.begins_with(HORDE_BAG_PREFIX):
+		return _load(ITEMS_DIR + "horde_bag.png")
 	return _load(ITEMS_DIR + item_id + ".png")
 
 

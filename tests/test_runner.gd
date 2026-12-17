@@ -34,6 +34,7 @@ const TESTS: PackedStringArray = [
 	"_test_audio",
 	"_test_protocol_version",
 	"_test_castle_state",
+	"_test_horde_client",
 	"_test_castle_controller",
 	"_test_tutorial_guide",
 	"_test_tickets_panel",
@@ -1184,6 +1185,36 @@ func _test_locale_currency() -> bool:
 
 
 ## Frase do servidor por chave nos dois idiomas; sem chave (servidor antigo), o message.
+## Horda ([JOGO-42]): o [HordeClient] lê as mensagens do servidor, guarda o estado e o fim da partida (que espera a cena
+## do lobby), e o item "bag" (Sacola de horda) é lido como empilhável.
+func _test_horde_client() -> bool:
+	var sent: Array[String] = []
+	var client: HordeClient = HordeClient.new(func(type: String, _data: Dictionary) -> void: sent.append(type))
+	var states: Array[HordeData.State] = []
+	client.state_changed.connect(func(state: HordeData.State) -> void: states.append(state))
+	_check(client.handle(Protocol.MSG_HORDE_STATE, {"phase": "wave", "wave": 7, "secondsLeft": 0, "monstersAlive": 14, "monstersTotal": 20, "myVote": null,
+			"members": [{"id": "a", "name": "A", "dead": false, "offline": false, "voted": false}, {"id": "b", "name": "B", "dead": true, "offline": true, "voted": true}]}), "horde_state é da Horda")
+	_check(states.size() == 1 and client.state.wave == 7 and client.state.monsters_alive == 14, "estado lido")
+	_check(client.state.is_dead("b") and not client.state.is_dead("a") and client.state.dead_count() == 1, "mortos do estado")
+	_check(client.state.my_vote == "", "sem voto = vazio")
+	_check(not client.handle("snapshot", {}), "mensagem de outro assunto não é da Horda")
+	client.handle(Protocol.MSG_HORDE_RESULT, {"outcome": "left", "wave": 10, "gold": 500, "xp": 12.5, "bags": 1, "level": 3})
+	var result: HordeData.Result = client.take_result()
+	_check(result != null and result.outcome == HordeData.OUTCOME_LEFT and result.wave == 10 and result.bags == 1, "fim da partida guardado")
+	_check(client.take_result() == null, "o fim só aparece uma vez")
+	client.on_welcome(true, {"horde": {"radius": 20.0}})
+	_check(is_equal_approx(client.radius, 20.0), "raio da arena do welcome")
+	client.on_welcome(false, {})
+	_check(client.state == null and client.radius == 0.0, "fora da Horda esquece a partida")
+	client.send_queue()
+	client.send_vote(HordeData.VOTE_LEAVE)
+	client.send_bag_open("u1")
+	_check(sent == ["horde_queue", "horde_vote", "horde_bag_open"], "pedidos enviados: " + str(sent))
+	var bag: InventoryState.Item = InventoryState.Item.from_dict({"uid": "u1", "itemId": "horde_bag_5", "name": "Sacola de horda +5", "kind": "bag", "count": 3, "maxStack": 99})
+	_check(bag.kind == "bag" and bag.is_stackable() and bag.count == 3 and bag.level == 5, "Sacola de horda é empilhável e mostra o +N (nível 5)")
+	return true
+
+
 func _test_server_text() -> bool:
 	var data: Dictionary = {"key": "srv.exit.soon_levels", "params": {"map": "campina", "min": 0, "max": 5}, "message": "Em breve: x"}
 	I18n.set_language("en", false)

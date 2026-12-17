@@ -462,16 +462,6 @@
    ],
    "pt": "{name} já está no seu grupo."
   },
-  "srv.group.full": {
-   "params": [],
-   "pt": "O grupo está cheio."
-  },
-  "srv.group.full_max": {
-   "params": [
-    "max"
-   ],
-   "pt": "O grupo está cheio (máximo {max})."
-  },
   "srv.group.in_group": {
    "params": [
     "name"
@@ -839,6 +829,44 @@
    ],
    "pt": "A tag [{tag}] já é de outra guilda."
   },
+  "srv.horde.already_queued": {
+   "params": [],
+   "pt": "Você (ou alguém do grupo) já está numa fila ou partida."
+  },
+  "srv.horde.bag_failed": {
+   "params": [],
+   "pt": "Não dá para abrir: libere espaço na mochila."
+  },
+  "srv.horde.bag_not_found": {
+   "params": [],
+   "pt": "Essa sacola não está na sua mochila."
+  },
+  "srv.horde.guest": {
+   "params": [],
+   "pt": "Crie uma conta para jogar a Horda."
+  },
+  "srv.horde.left_lobby": {
+   "params": [],
+   "pt": "Você saiu do lobby e saiu da fila da Horda."
+  },
+  "srv.horde.no_bag_space": {
+   "params": [
+    "name"
+   ],
+   "pt": "{name} está sem vaga na mochila. Libere 1 vaga para receber a Sacola de horda."
+  },
+  "srv.horde.not_in_lobby": {
+   "params": [],
+   "pt": "Entre na fila da Horda no lobby (todo o grupo precisa estar lá, vivo)."
+  },
+  "srv.horde.not_leader": {
+   "params": [],
+   "pt": "Só o líder do grupo entra na fila da Horda."
+  },
+  "srv.horde.not_pending": {
+   "params": [],
+   "pt": "Nenhuma partida esperando resposta."
+  },
   "srv.in_colosseum": {
    "params": [],
    "pt": "Isso não vale dentro do Coliseu."
@@ -846,6 +874,10 @@
   "srv.in_combat": {
    "params": [],
    "pt": "Você está em combate."
+  },
+  "srv.in_horde": {
+   "params": [],
+   "pt": "Isso não vale dentro da Horda."
   },
   "srv.invalid_amount": {
    "params": [],

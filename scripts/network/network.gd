@@ -87,6 +87,8 @@ signal consumable_used(card: int, resource: String, cooldown: float)
 signal chest_loot_received(chest_id: String, entries: Array[LootEntry])
 ## Um boneco/monstro está na zona (vem no welcome). [param state] é atualizado ao vivo.
 signal npc_added(npc_id: String, state: PlayerState)
+## Um NPC saiu da zona (os monstros da horda que acabou, [JOGO-42]): a cena apaga o boneco.
+signal npc_removed(npc_id: String)
 ## Evento de combate do tick (dano, morte, renascimento). Ver [constant Protocol.MSG_SNAPSHOT].
 signal combat_event(event: Dictionary)
 ## Chegaram os atributos pedidos por [method send_inspect] (tela de Atributos, mmo-docs [SOC-02]).
@@ -322,11 +324,15 @@ var tutorial_step: int = 9
 ## Receitas da Fornalha e da Bancada ([JOGO-34], do welcome).
 var recipes: Array[CraftRecipe] = []
 
-## Tipo da zona atual (do welcome): [constant ZONE_KIND_ZONE] ou [constant ZONE_KIND_ARENA] (Coliseu, [JOGO-28]).
+## Horda ([JOGO-42]): fila, estado da partida, votação e sacola (sinais e pedidos; ver [HordeClient]).
+var horde: HordeClient = null
+## Tipo da zona atual (do welcome): [constant ZONE_KIND_ZONE], [constant ZONE_KIND_ARENA] (Coliseu, [JOGO-28]) ou
+## [constant ZONE_KIND_HORDE] (Horda, [JOGO-42]).
 var zone_kind: String = ZONE_KIND_ZONE
 ## Tipos de zona do welcome.
 const ZONE_KIND_ZONE: String = "zone"
 const ZONE_KIND_ARENA: String = "arena"
+const ZONE_KIND_HORDE: String = "horde"
 ## Arena do Coliseu (só valem com [member zone_kind] = arena): raio do muro (m), meu time e a folga da barreira (m).
 var arena_radius: float = 0.0
 var arena_team: int = 0
@@ -339,6 +345,7 @@ var _pending_colosseum_result: ColosseumData.Result = null
 ## Cena da zona comum e da arena (a tela de login, a escolha de personagem e a própria zona abrem a certa).
 const ZONE_SCENE: String = "res://scenes/world/zone.tscn"
 const ARENA_SCENE: String = "res://scenes/world/arena.tscn"
+const HORDE_SCENE: String = "res://scenes/world/horde.tscn"
 
 ## Estimativa do tick atual do servidor (fracionário), avançada pelo tempo local e ajustada a cada snapshot.
 var _clock_tick: float = 0.0
@@ -393,6 +400,10 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if instance == self:
 		instance = null
+
+
+func _init() -> void:
+	horde = HordeClient.new(_send_if_connected)
 
 
 func _ready() -> void:
@@ -618,8 +629,15 @@ func take_colosseum_result() -> ColosseumData.Result:
 	return result
 
 
-## Cena da zona atual: a arena do Coliseu ou a zona comum.
+## true se estou na arena da Horda ([JOGO-42]).
+func is_horde() -> bool:
+	return zone_kind == ZONE_KIND_HORDE
+
+
+## Cena da zona atual: a arena do Coliseu, a da Horda ou a zona comum.
 func zone_scene() -> String:
+	if is_horde():
+		return HORDE_SCENE
 	return ARENA_SCENE if is_arena() else ZONE_SCENE
 
 
@@ -627,6 +645,9 @@ func zone_scene() -> String:
 ## time — a mesma conta do servidor ([method Movement.constrain_arena]). Zona com muro redondo (o lobby, [MUN-06]): só
 ## o muro; mapa com acampamentos: também as paredes ([method Movement.constrain_walls]). Sem nada disso devolve [param state].
 func constrain_arena(state: Movement.State) -> Movement.State:
+	# Arena da Horda ([JOGO-42]): só o muro redondo (sem barreira), a mesma conta do servidor (lado 0).
+	if is_horde():
+		return state if horde.radius <= 0.0 else Movement.constrain_arena(state, horde.radius, 0, 0.0)
 	if not is_arena():
 		var walled: Movement.State = state if wall_radius <= 0.0 else Movement.constrain_arena(state, wall_radius, 0, 0.0)
 		return walled if camp_walls == null else Movement.constrain_walls(walled, camp_walls)
@@ -1272,6 +1293,12 @@ func _read_gather_nodes(list: Array[Dictionary]) -> void:
 			gather_nodes.append(node)
 
 
+## Manda ao servidor só se já autenticou (os pedidos da Horda, [HordeClient]).
+func _send_if_connected(type: String, data: Dictionary) -> void:
+	if _authenticated and _socket != null:
+		_send(type, data)
+
+
 func _send(type: String, data: Dictionary) -> void:
 	_socket.send_text(Protocol.encode(type, data))
 	_last_send_ms = Time.get_ticks_msec()
@@ -1331,7 +1358,9 @@ func _handle_message(text: String) -> void:
 			# o que era da zona anterior some (a cena nova cria tudo de novo).
 			if _in_zone:
 				_reset_zone_state()
-			zone_kind = ZONE_KIND_ARENA if Protocol.read_string(data, "kind") == ZONE_KIND_ARENA else ZONE_KIND_ZONE
+			var kind: String = Protocol.read_string(data, "kind")
+			zone_kind = ZONE_KIND_ARENA if kind == ZONE_KIND_ARENA else (ZONE_KIND_HORDE if kind == ZONE_KIND_HORDE else ZONE_KIND_ZONE)
+			horde.on_welcome(zone_kind == ZONE_KIND_HORDE, data)
 			var arena: Dictionary = Protocol.read_dict(data, "arena")
 			arena_radius = Protocol.read_float(arena, "radius")
 			arena_team = Protocol.read_int(arena, "team")
@@ -1536,6 +1565,22 @@ func _handle_message(text: String) -> void:
 			bag_state_changed.emit(bags)
 		Protocol.MSG_BAG_NOTICE:
 			bag_notice.emit(Protocol.read_string(data, "kind"), ServerText.resolve(data))
+		Protocol.MSG_NPC_SYNC:
+			# Monstros da Horda nascem e somem depois do welcome ([JOGO-42]): entram como os do welcome (fora da vista até vir no snapshot).
+			for npc: Dictionary in Protocol.read_dict_array(data, "add"):
+				var added: PlayerState = PlayerState.from_snapshot(npc, int(_clock_tick))
+				if added != null and not _npcs.has(added.id):
+					added.in_view = false
+					_npcs[added.id] = added
+					npc_added.emit(added.id, added)
+			var removed: Variant = data.get("remove")
+			if removed is Array:
+				for removed_id: Variant in removed as Array:
+					if removed_id is String and _npcs.erase(removed_id):
+						npc_removed.emit(removed_id)
+		Protocol.MSG_HORDE_INFO, Protocol.MSG_HORDE_FOUND, Protocol.MSG_HORDE_ACCEPT_STATUS, Protocol.MSG_HORDE_CANCELLED, \
+		Protocol.MSG_HORDE_STATE, Protocol.MSG_HORDE_RESULT, Protocol.MSG_HORDE_BAG_RESULT:
+			horde.handle(type, data)
 		Protocol.MSG_COLOSSEUM_INFO:
 			colosseum_info_received.emit(ColosseumData.Info.from_dict(data))
 		Protocol.MSG_COLOSSEUM_FOUND:
@@ -1802,6 +1847,7 @@ func _on_closed() -> void:
 	premium = null
 	zone_kind = ZONE_KIND_ZONE
 	colosseum_state = null
+	horde.reset()
 	_npcs.clear()
 	chests.clear()
 	set_process(false)

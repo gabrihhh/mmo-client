@@ -39,10 +39,13 @@ func _init() -> void:
 	_count_label = PixelMenuPanel.make_label("", Color(1, 1, 1, 0.7))
 	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.add_child(_count_label)
+	# Sem limite de membros (plan-6): a lista rola.
+	var scroll: ScrollContainer = PixelMenuPanel.make_scroll()
+	body.add_child(scroll)
 	_list = VBoxContainer.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 12)
-	body.add_child(_list)
+	scroll.add_child(_list)
 	_leave = PixelMenuPanel.set_icon(PixelMenuPanel.make_button(I18n.t(LEAVE_TEXT)), "icon_exit", 40)
 	# Ação que não se desfaz sozinha (precisa de convite novo): texto avermelhado, trava contra toque duplo e
 	# confirmação com um segundo toque (antes saía no primeiro, fácil de tocar sem querer).
@@ -78,7 +81,7 @@ func show_group(group: GroupState, own_id: String) -> void:
 	if group == null:
 		_count_label.text = I18n.t("chat.not_in_group")
 		return
-	_count_label.text = I18n.t("group.count", {"n": group.members.size(), "max": GroupState.MAX_MEMBERS})
+	_count_label.text = I18n.t("group.count", {"n": group.members.size()})
 	for member: GroupState.Member in group.members:
 		var marks: PackedStringArray = PackedStringArray()
 		if member.id == group.leader_id:

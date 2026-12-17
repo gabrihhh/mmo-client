@@ -98,7 +98,11 @@ extends RefCounted
 ## [constant MSG_CASTLE_STATE], [constant MSG_BAG_STATE], [constant MSG_BAG_NOTICE] (servidor); [code]boxes[/code] no
 ## [code]sim.walls[/code] do welcome; erros [constant ERR_CASTLE_NO_GUILD] etc.
 ## v61: [code]nextPayoutIn[/code] no [constant MSG_CASTLE_STATE] (segundos até a próxima bolsa de 3 h do castelo; null = parado).
-const VERSION: int = 61
+## v62: Modo Horda ([JOGO-42]): horde_open/queue/leave/accept/decline/ready/vote/bag_open → horde_info/found/accept_status/
+## cancelled/state/result/bag_result; [code]kind[/code] "horde" com [code]horde: { radius }[/code] no welcome; item
+## [code]kind[/code] "bag" (Sacola de horda +N); categoria [code]horde[/code] no ranking; erros in_horde e horde_*; o grupo
+## não tem mais limite de membros.
+const VERSION: int = 62
 
 # --- Cliente → servidor ---
 ## Cria conta. data: { version, client, username, email, password }. As três mensagens de autenticação levam
@@ -227,6 +231,23 @@ const MSG_PREMIUM_RENAME: String = "premium_rename"
 const MSG_PREMIUM_PACK: String = "premium_pack"
 ## Pede o histórico de compras (sem payload; resposta [constant MSG_PREMIUM_HISTORY_LIST]).
 const MSG_PREMIUM_HISTORY: String = "premium_history"
+# Horda ([JOGO-42]). ATENÇÃO: ClientMessageType.Horde* em mmo-server/src/net/protocol.ts.
+## Abre o Menu → Eventos → Horda (sem payload; resposta [constant MSG_HORDE_INFO]).
+const MSG_HORDE_OPEN: String = "horde_open"
+## Entra na fila da Horda (sem payload): solo, ou o grupo inteiro se eu sou o líder; só no lobby.
+const MSG_HORDE_QUEUE: String = "horde_queue"
+## Sai da fila (sem payload; na janela de aceite cancela a partida de todos, sem punição).
+const MSG_HORDE_LEAVE: String = "horde_leave"
+## Aceita a partida encontrada (sem payload).
+const MSG_HORDE_ACCEPT: String = "horde_accept"
+## Recusa a partida encontrada (sem payload; cancela para todos, sem punição).
+const MSG_HORDE_DECLINE: String = "horde_decline"
+## A arena da Horda terminou de carregar aqui (sem payload): a contagem 5-1 começa quando todos mandam (30 s no máximo).
+const MSG_HORDE_READY: String = "horde_ready"
+## Voto da votação (hordas 5, 10, 15...): { choice: "stay"|"leave" }.
+const MSG_HORDE_VOTE: String = "horde_vote"
+## Abre uma Sacola de horda da mochila (só fora da arena): { uid }. Resposta: [constant MSG_HORDE_BAG_RESULT].
+const MSG_HORDE_BAG_OPEN: String = "horde_bag_open"
 # Coliseu ([JOGO-28]). ATENÇÃO: ClientMessageType.Colosseum* em mmo-server/src/net/protocol.ts.
 ## Abre o Menu → Coliseu (sem payload; resposta [constant MSG_COLOSSEUM_INFO]).
 const MSG_COLOSSEUM_OPEN: String = "colosseum_open"
@@ -438,6 +459,24 @@ const MSG_PREMIUM_HISTORY_LIST: String = "premium_history_list"
 const MSG_PREMIUM_PRICE_CHANGED: String = "premium_price_changed"
 ## Trocou o nome ([JOGO-38]): { username (o novo, também o login), nextRenameIn (s) }.
 const MSG_RENAME_RESULT: String = "rename_result"
+# Horda ([JOGO-42]). ATENÇÃO: ServerMessageType.Horde* e os payloads em mmo-server/src/net/protocol.ts.
+## Monstros que entraram/saíram da arena da Horda depois do welcome: { add: [NpcSnapshot], remove: [id] }.
+const MSG_NPC_SYNC: String = "npc_sync"
+## Tela da Horda: { queued, waiting }.
+const MSG_HORDE_INFO: String = "horde_info"
+## "Partida encontrada": { seconds, total }.
+const MSG_HORDE_FOUND: String = "horde_found"
+## Quantos aceitaram: { accepted, total }.
+const MSG_HORDE_ACCEPT_STATUS: String = "horde_accept_status"
+## A partida encontrada caiu (sem punição): { reason: "you_refused"|"other_refused"|"left" }.
+const MSG_HORDE_CANCELLED: String = "horde_cancelled"
+## Estado da partida: { phase: "loading"|"countdown"|"wave"|"vote"|"over", wave, secondsLeft, monstersAlive, monstersTotal,
+## myVote: "stay"|"leave"|null, members: [{ id, name, dead, offline, voted }] }.
+const MSG_HORDE_STATE: String = "horde_state"
+## Fim para você: { outcome: "left"|"wiped"|"cancelled", wave, gold, xp, bags, level }.
+const MSG_HORDE_RESULT: String = "horde_result"
+## O que a sacola aberta deu: { wave, items: [item], fragments }.
+const MSG_HORDE_BAG_RESULT: String = "horde_bag_result"
 # Coliseu ([JOGO-28]). ATENÇÃO: ServerMessageType.Colosseum* e os payloads em mmo-server/src/net/protocol.ts.
 ## Tela do Coliseu: { rating: {modo: n}, points, banSeconds, queued: modo|null, waiting: {modo: n}, rewardsToday, rewardsLimit }.
 const MSG_COLOSSEUM_INFO: String = "colosseum_info"
@@ -549,6 +588,7 @@ const ERR_BAG_BUSY: String = "bag_busy"
 const ERR_BAG_BLOCKED: String = "bag_blocked"
 ## Erros dos pedidos de grupo ([SOC-03]); viram aviso na tela (a mensagem vem pronta do servidor).
 const ERR_NOT_GROUP_LEADER: String = "not_group_leader"
+## (obsoleto: o grupo não tem mais limite desde o protocolo 62; o servidor não manda mais)
 const ERR_GROUP_FULL: String = "group_full"
 const ERR_INVALID_INVITE: String = "invalid_invite"
 const ERR_INVITE_NOT_FOUND: String = "invite_not_found"
@@ -573,6 +613,16 @@ const ERR_COLOSSEUM_HEALER_NOT_ALLOWED: String = "colosseum_healer_not_allowed"
 const ERR_COLOSSEUM_GUEST: String = "colosseum_guest"
 const ERR_COLOSSEUM_NOT_PENDING: String = "colosseum_not_pending"
 const ERR_COLOSSEUM_NOT_IN_PREP: String = "colosseum_not_in_prep"
+## Horda ([JOGO-42]): pedido que não vale dentro da partida; fila fora do lobby; já em fila; convidado; sem partida
+## encontrada/sem votação; não é o líder; alguém sem vaga na mochila; sacola que não abre.
+const ERR_IN_HORDE: String = "in_horde"
+const ERR_HORDE_NOT_IN_LOBBY: String = "horde_not_in_lobby"
+const ERR_HORDE_ALREADY_QUEUED: String = "horde_already_queued"
+const ERR_HORDE_GUEST: String = "horde_guest"
+const ERR_HORDE_NOT_PENDING: String = "horde_not_pending"
+const ERR_HORDE_NOT_LEADER: String = "horde_not_leader"
+const ERR_HORDE_NO_BAG_SPACE: String = "horde_no_bag_space"
+const ERR_HORDE_BAG_FAILED: String = "horde_bag_failed"
 const ERR_NOT_FRIENDS: String = "not_friends"
 ## Loja premium ([JOGO-27]): Diamantes a menos que o preço (a Loja leva aos pacotes).
 const ERR_NOT_ENOUGH_DIAMONDS: String = "not_enough_diamonds"

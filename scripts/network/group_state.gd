@@ -6,9 +6,6 @@ extends RefCounted
 ##
 ## ATENÇÃO: espelho de GroupView em mmo-server/src/net/protocol.ts.
 
-## Máximo de membros. ATENÇÃO: GROUP_MAX_MEMBERS em mmo-server/src/net/protocol.ts.
-const MAX_MEMBERS: int = 5
-
 
 ## Um membro do grupo.
 class Member:
@@ -64,6 +61,3 @@ func find_member(player_id: String) -> Member:
 	return null
 
 
-## true com o grupo cheio ([constant MAX_MEMBERS]).
-func is_full() -> bool:
-	return members.size() >= MAX_MEMBERS

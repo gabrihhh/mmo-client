@@ -14,6 +14,8 @@ const CATEGORY_GUILD_PVP: String = "guild_pvp"
 const CATEGORY_COLOSSEUM_1X1: String = "colosseum_1x1"
 const CATEGORY_COLOSSEUM_2X2: String = "colosseum_2x2"
 const CATEGORY_COLOSSEUM_3X3: String = "colosseum_3x3"
+## Horda ([JOGO-42]): uma linha por grupo (`name` = os nomes dos membros, `value` = a maior horda alcançada).
+const CATEGORY_HORDE: String = "horde"
 ## Períodos. ATENÇÃO: RANKING_PERIODS em mmo-server/src/progression/ranking.ts.
 const PERIOD_DAILY: String = "daily"
 const PERIOD_WEEKLY: String = "weekly"

@@ -17,7 +17,7 @@ const PODIUM_COLORS: Array[Color] = [Color(1.0, 0.84, 0.3), Color(0.85, 0.88, 0.
 const KEY_COLOR: Color = Color(1, 1, 1, 0.7)
 const VALUE_COLOR: Color = Color(1, 0.85, 0.6)
 ## Abas de cima: id → chave do texto ([I18n]; "guild" abre as sub-abas).
-const _TOP_TABS: Dictionary[String, String] = {"monsters": "ranking.monsters", "pvp": "ranking.pvp", "guild": "hud.guild", "colosseum": "hud.colosseum"}
+const _TOP_TABS: Dictionary[String, String] = {"monsters": "ranking.monsters", "pvp": "ranking.pvp", "guild": "hud.guild", "colosseum": "hud.colosseum", "horde": "hud.horde"}
 const _GUILD_TABS: Dictionary[String, String] = {"monsters": "ranking.monsters", "pvp": "ranking.pvp"}
 ## Sub-abas do Coliseu ([JOGO-28]): um ranking por modo.
 const _COLOSSEUM_TABS: Dictionary[String, String] = {
@@ -101,6 +101,8 @@ func _init() -> void:
 func current_category() -> String:
 	if _top == "colosseum":
 		return _colosseum_kind
+	if _top == "horde":
+		return RankingData.CATEGORY_HORDE
 	if _top != "guild":
 		return _top
 	return RankingData.CATEGORY_GUILD_MONSTERS if _guild_kind == "monsters" else RankingData.CATEGORY_GUILD_PVP
@@ -124,6 +126,9 @@ func show_ranking(ranking: RankingData, has_guild: bool) -> void:
 	if RankingData.is_colosseum(ranking.category):
 		# Global = pontos atuais do modo; diário/semanal = pontos ganhos no período ([JOGO-28]).
 		measure = I18n.t("ranking.points") if ranking.period == RankingData.PERIOD_GLOBAL else I18n.t("ranking.points_gained")
+	if ranking.category == RankingData.CATEGORY_HORDE:
+		# Uma linha por grupo: nomes dos membros e a maior horda (a melhor partida do grupo no período, [JOGO-42]).
+		measure = I18n.t("ranking.horde_measure")
 	_info.text = "%s · %s" % [measure, _reset_text(ranking.resets_in)]
 	if ranking.rows.is_empty():
 		_list.add_child(PixelMenuPanel.make_empty_state(I18n.t("ranking.empty"), "icon_list"))

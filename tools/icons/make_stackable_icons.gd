@@ -145,6 +145,26 @@ const RUBY: Array[String] = [
 	"................",
 ]
 
+## Sacola de horda ([JOGO-42]): saco de couro amarrado com um laço dourado e a marca da Horda.
+const HORDE_BAG: Array[String] = [
+	"................",
+	"................",
+	"...bb.bbbb.bb...",
+	"....bbbbbbbb....",
+	".....BeeeeB.....",
+	"......bbbb......",
+	"....bbbbbbbb....",
+	"...bbfbbbbbbB...",
+	"..bbfbbbbbbbbB..",
+	"..bbbbbeEebbbB..",
+	"..bbbbbEeEbbbB..",
+	"..bbbbbbbbbbBB..",
+	"...bbbbbbbbBB...",
+	"....BBBBBBBB....",
+	"................",
+	"................",
+]
+
 ## Fragmento de rubi (pedacinho de pedra).
 const FRAGMENT: Array[String] = [
 	"................",
@@ -178,6 +198,8 @@ func _init() -> void:
 	_save(_icon(RUBY, {"X": "u", "Y": "U", "Z": "c"}), "ruby_blue")
 	_save(_icon(RUBY, {"X": "e", "Y": "E", "Z": "f"}), "ruby_yellow")
 	_save(_icon(RUBY, {"X": "w", "Y": "V", "Z": "h"}), "ruby_white")
+	# Uma imagem só para toda Sacola de horda (`horde_bag_<N>`): [ItemIcons] usa esta para qualquer N.
+	_save(_icon(HORDE_BAG, {}), "horde_bag")
 	print("ícones da alquimia: ok -> ", OUT_DIR)
 	quit()
 

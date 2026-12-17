@@ -149,6 +149,13 @@ signal colosseum_queue_requested(mode: String)
 signal colosseum_leave_requested
 signal colosseum_answered(accept: bool)
 signal colosseum_leave_match_requested
+## Horda ([JOGO-42]): pedidos da tela da Horda, resposta da janela "Partida encontrada", voto e abrir a sacola.
+signal horde_open_requested
+signal horde_queue_requested
+signal horde_leave_requested
+signal horde_answered(accept: bool)
+signal horde_voted(choice: String)
+signal horde_bag_open_requested(uid: String)
 
 ## Quantas cartas de habilidade a HUD mostra ([JOGO-01]: 3 da arma + cabeça + peito + pés).
 const CARD_COUNT: int = 6
@@ -334,6 +341,19 @@ var _arena_mode: bool = false
 var _leave_match_armed: bool = false
 ## Tela de fim da partida (já na praça).
 var _colosseum_result_panel: ColosseumResultPanel = null
+## Menu → Eventos ([JOGO-42]): lista (Coliseu, Horda), painel da Horda, janela "Partida encontrada", fim da partida, aviso da
+## fila e a camada de tela da partida (faixa, contagem, votação). [member _arena_mode] fica falso na Horda (a mochila e as
+## poções continuam valendo); [member _horde_mode] liga o que muda.
+var _events_panel: EventsPanel = null
+var _horde_panel: HordePanel = null
+var _horde_found: HordeFoundPanel = null
+var _horde_result_panel: HordeResultPanel = null
+var _horde_chip: Button = null
+var _horde_hud: HordeHud = null
+var _horde_mode: bool = false
+## Fila da Horda: estou esperando e desde quando (relógio do aviso).
+var _horde_queued: bool = false
+var _horde_queued_since_ms: int = 0
 ## Fila do Coliseu ([JOGO-28]): aviso pequeno no topo enquanto espera ("Fila do Coliseu 1x1 · 0:42"); tocar reabre o
 ## painel (onde fica "Sair da fila"). Modo em que está na fila ("" = fora) e desde quando (relógio do aviso).
 var _queue_chip: Button = null
@@ -436,6 +456,9 @@ func _ready() -> void:
 	_item_detail.destroy_confirmed.connect(_on_item_destroy)
 	_item_detail.split_requested.connect(_on_item_split)
 	_item_detail.consumable_card_requested.connect(_on_item_to_card)
+	_item_detail.bag_open_requested.connect(func(item: InventoryState.Item) -> void:
+		horde_bag_open_requested.emit(item.uid)
+		_open_panel(_inventory_panel))
 	_menu_dimmer.gui_input.connect(_on_dimmer_input)
 	if InputActions.is_desktop():
 		_setup_desktop_layout()
@@ -902,6 +925,7 @@ func _build_social_panels() -> void:
 	_build_ranking_ui()
 	_build_premium_ui()
 	_build_colosseum_ui()
+	_build_horde_ui()
 	_build_tickets_ui()
 	_build_effect_bar()
 	_build_language_setting()
@@ -1775,16 +1799,18 @@ func _build_colosseum_ui() -> void:
 	_colosseum_panel = ColosseumPanel.new()
 	root.add_child(_colosseum_panel)
 	_colosseum_panel.close_pressed.connect(_open_panel.bind(null))
-	_colosseum_panel.back_pressed.connect(_open_panel.bind(_menu_panel))
+	_colosseum_panel.back_pressed.connect(func() -> void: _open_panel(_events_panel))
 	_colosseum_panel.open_requested.connect(colosseum_open_requested.emit)
 	_colosseum_panel.queue_requested.connect(func(mode: String) -> void: colosseum_queue_requested.emit(mode))
 	_colosseum_panel.leave_requested.connect(colosseum_leave_requested.emit)
 	_colosseum_button = _ranking_button.duplicate() as Button
-	_colosseum_button.name = "ColosseumButton"
-	I18n.bind(_colosseum_button, "hud.colosseum")
+	_colosseum_button.name = "EventsButton"
+	# O botão do Menu agora é "Eventos" ([JOGO-42]): abre a lista com o Coliseu e a Horda (o estande do Coliseu no lobby
+	# continua abrindo o painel do Coliseu direto).
+	I18n.bind(_colosseum_button, "hud.events")
 	PixelMenuPanel.set_icon(_colosseum_button, "icon_colosseum")
 	_premium_button.add_sibling(_colosseum_button)
-	_colosseum_button.pressed.connect(_open_panel.bind(_colosseum_panel))
+	_colosseum_button.pressed.connect(func() -> void: _open_panel(_events_panel))
 	_leave_match_button = _ranking_button.duplicate() as Button
 	_leave_match_button.name = "LeaveMatchButton"
 	_leave_match_button.text = I18n.t("hud.leave_match")
@@ -1936,6 +1962,8 @@ func _process_arena_bar() -> void:
 		_refresh_arena_bar()
 	elif not _queued_mode.is_empty():
 		_refresh_queue_chip()
+	if _horde_queued:
+		_refresh_horde_chip()
 
 
 ## Texto da faixa do placar: fase, round, placar (meu time primeiro), tempo e, morto, "assistindo o time".
@@ -1983,6 +2011,137 @@ func _on_leave_match_pressed() -> void:
 	_leave_match_armed = false
 	_open_panel(null)
 	colosseum_leave_match_requested.emit()
+
+
+## Horda ([JOGO-42]): monta o painel Eventos, o da Horda, a janela "Partida encontrada", o fim da partida, o aviso da fila e a camada
+## de tela da partida.
+func _build_horde_ui() -> void:
+	var root: Control = $Root
+	_events_panel = EventsPanel.new()
+	root.add_child(_events_panel)
+	_events_panel.close_pressed.connect(_open_panel.bind(null))
+	_events_panel.back_pressed.connect(_open_panel.bind(_menu_panel))
+	_events_panel.colosseum_chosen.connect(_open_panel.bind(_colosseum_panel))
+	_events_panel.horde_chosen.connect(func() -> void: _open_panel(_horde_panel))
+	_horde_panel = HordePanel.new()
+	root.add_child(_horde_panel)
+	_horde_panel.close_pressed.connect(_open_panel.bind(null))
+	_horde_panel.back_pressed.connect(_open_panel.bind(_events_panel))
+	_horde_panel.open_requested.connect(horde_open_requested.emit)
+	_horde_panel.queue_requested.connect(horde_queue_requested.emit)
+	_horde_panel.leave_requested.connect(horde_leave_requested.emit)
+	_horde_panel.set_group(_group, _own_id)
+	_horde_found = HordeFoundPanel.new()
+	root.add_child(_horde_found)
+	_horde_found.answered.connect(func(accept: bool) -> void: horde_answered.emit(accept))
+	_horde_result_panel = HordeResultPanel.new()
+	root.add_child(_horde_result_panel)
+	_horde_result_panel.close_pressed.connect(_open_panel.bind(null))
+	_horde_result_panel.back_pressed.connect(_open_panel.bind(null))
+	_horde_chip = PixelMenuPanel.make_button("")
+	PixelMenuPanel.set_icon(_horde_chip, "icon_colosseum", 28)
+	_horde_chip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_horde_chip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_horde_chip.offset_top = 340.0
+	_horde_chip.offset_left = -170.0
+	_horde_chip.offset_right = 170.0
+	_horde_chip.add_theme_font_size_override("font_size", PixelMenuPanel.MIN_FONT_PX)
+	_horde_chip.modulate = Color(1, 1, 1, 0.9)
+	_horde_chip.visible = false
+	_horde_chip.pressed.connect(_open_panel.bind(_horde_panel))
+	root.add_child(_horde_chip)
+	root.move_child(_horde_chip, _menu_dimmer.get_index())
+	_horde_hud = HordeHud.new()
+	root.add_child(_horde_hud)
+	root.move_child(_horde_hud, _menu_dimmer.get_index())
+	_horde_hud.voted.connect(func(choice: String) -> void: horde_voted.emit(choice))
+
+
+## Liga/desliga o modo da arena da Horda ([JOGO-42]): somem do Menu a Loja premium, o Grupo e os Eventos (o servidor recusaria
+## com `in_horde`); não há "Sair da partida" (só se sai pela votação). O Inventário, a mochila e as poções continuam.
+func set_horde_mode(on: bool) -> void:
+	_horde_mode = on
+	if on:
+		_premium_button.visible = false
+		_colosseum_button.visible = false
+		_group_button.visible = false
+		_horde_found.close()
+		_horde_queued = false
+	_horde_hud.set_active(on)
+	_refresh_horde_chip()
+
+
+## Horda: a tela da Horda chegou. Acabou de entrar na fila → fecha o painel e deixa só o aviso pequeno no topo.
+func show_horde_info(info: HordeData.Info) -> void:
+	_horde_panel.show_info(info)
+	if info.queued and not _horde_queued:
+		_horde_queued_since_ms = Time.get_ticks_msec()
+		if _horde_panel.visible:
+			_open_panel(null)
+	_horde_queued = info.queued
+	_refresh_horde_chip()
+
+
+## Aviso da fila da Horda: visível só esperando na fila, fora da partida.
+func _refresh_horde_chip() -> void:
+	if _horde_chip == null:
+		return
+	_horde_chip.visible = _horde_queued and not _horde_mode
+	if not _horde_chip.visible:
+		return
+	var seconds: int = (Time.get_ticks_msec() - _horde_queued_since_ms) / 1000
+	var text: String = I18n.t("hud.horde_queue", {"time": "%d:%02d" % [seconds / 60, seconds % 60]})
+	if _horde_chip.text != text:
+		_horde_chip.text = text
+
+
+## Horda: "Partida encontrada" (janela no alto; não pausa o jogo).
+func show_horde_found(seconds: int, total: int) -> void:
+	_horde_found.open(seconds, total)
+
+
+## Horda: quantos já aceitaram.
+func show_horde_accept_status(accepted: int, total: int) -> void:
+	_horde_found.set_accepted(accepted, total)
+
+
+## Horda: a partida encontrada caiu (sem punição); a fila acabou para todos.
+func show_horde_cancelled(reason: String) -> void:
+	_horde_found.close()
+	_horde_queued = false
+	_refresh_horde_chip()
+	var text: String = I18n.t("horde.cancelled_" + reason) if I18n.has("horde.cancelled_" + reason) else I18n.t("horde.cancelled_left")
+	show_toast(text)
+	_horde_panel.show_message(text, true)
+
+
+## Horda: recusa do servidor (fora do lobby, mochila cheia, já em fila...) aparece no painel, se aberto (o aviso na tela já vem do mundo).
+func show_horde_error(message: String) -> void:
+	_horde_panel.show_message(message)
+
+
+## Horda: estado novo da partida (fase, horda, monstros, votação).
+func set_horde_state(state: HordeData.State) -> void:
+	if state != null:
+		_horde_found.close()
+	_horde_hud.set_state(state)
+
+
+## Horda: fim da partida (o prêmio já entrou na conta): abre a tela de fim.
+func show_horde_result(result: HordeData.Result) -> void:
+	_horde_result_panel.show_result(result)
+	_open_panel(_horde_result_panel)
+
+
+## Horda: o que a Sacola aberta deu (os equipamentos já estão na mochila).
+func show_horde_bag(result: HordeData.BagResult) -> void:
+	var names: Array[String] = []
+	for item: Dictionary in result.items:
+		names.append(Protocol.read_string(item, "name"))
+	var text: String = I18n.t("horde.bag_opened", {"wave": result.wave, "n": result.items.size(), "fragments": result.fragments})
+	if not names.is_empty():
+		text += "\n" + ", ".join(names)
+	show_toast(text)
 
 
 ## Loja premium: estado novo (saldo, efeitos, catálogo).
@@ -2513,6 +2672,8 @@ func set_group(group: GroupState, own_id: String) -> void:
 	var joined: bool = _group == null and group != null
 	_group = group
 	_own_id = own_id
+	if _horde_panel != null:
+		_horde_panel.set_group(group, own_id)
 	_group_button.visible = group != null
 	_refresh_menu_height()
 	_group_panel.show_group(group, own_id)
@@ -2531,13 +2692,13 @@ func show_group_invite(from_id: String, from_name: String, expires_in: float) ->
 	_invite_panel.add_request(RequestPanel.KIND_GROUP, from_id, from_name, expires_in)
 
 
-## true se posso convidar [param player_id]: sem grupo, ou sou o líder com vaga e ele não é do grupo ([SOC-03]).
+## true se posso convidar [param player_id]: sem grupo, ou sou o líder e ele não é do grupo (sem limite de membros desde o plan-6) ([SOC-03]).
 func _can_invite(player_id: String) -> bool:
 	if player_id == _own_id:
 		return false
 	if _group == null:
 		return true
-	return _group.leader_id == _own_id and not _group.has(player_id) and not _group.is_full()
+	return _group.leader_id == _own_id and not _group.has(player_id)
 
 
 ## Tocou num membro no painel do Grupo: Atributos, Solicitar amizade (se ainda não é amigo) e, se sou o líder,
@@ -2933,7 +3094,7 @@ func is_any_panel_open() -> bool:
 ## Todos os painéis do menu (um aberto por vez). Os que só existem numa plataforma (Tickets só no celular, [SOC-10])
 ## entram só quando existem.
 func _all_panels() -> Array[PanelContainer]:
-	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _rename_panel, _colosseum_panel, _colosseum_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
+	var panels: Array[PanelContainer] = [_quit_panel, _menu_panel, _inventory_panel, _settings_panel, _item_detail, _map_panel, _nearby_panel, _actions_panel, _attributes_panel, _group_panel, _friends_panel, _guild_panel, _ranking_panel, _premium_panel, _rename_panel, _colosseum_panel, _colosseum_result_panel, _events_panel, _horde_panel, _horde_result_panel, _blacksmith_panel, _storage_panel, _market_panel, _chat_panel, _chest_panel, _trade_panel, _alchemy_panel, _key_bindings_panel]
 	if _tickets_panel != null:
 		panels.append(_tickets_panel)
 	return panels

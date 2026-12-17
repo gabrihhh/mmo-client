@@ -71,6 +71,7 @@ godot --path . -- --profile=2 --dev-user=Teste2   # 2ª janela no mesmo PC, outr
 godot --path . --headless --max-fps 60 -- --dev-user=Bot --bot-walk   # anda sozinho e mede correções ([INFRA-09])
 godot --path . -- --profile=luta --dev-user=Lutador --bot-fight      # luta sozinho de cajado (Mago): animações, projéteis ([JOGO-08])
 godot --path . -- --profile=espada --dev-user=Espada --bot-fight=espada   # idem de espada (Cavaleiro, anda até o boneco)
+godot --path . -- --profile=2 --dev-user=Teste2 --horde   # entra na fila da Horda sozinho no lobby e aceita ([JOGO-42]); duas janelas jogam uma partida
 godot --headless --path . --script res://tools/placeholders/make_character.gd   # gera o personagem ([ART-03])
 tools/publish_update.sh android                   # publica versão nova do jogo p/ celular ([INFRA-08])
 tools/build_apk.sh --install                      # gera o APK e instala no aparelho do adb ([CLI-06])

@@ -69,6 +69,7 @@ func _ready() -> void:
 	ItemModels.preload_all()
 	Network.instance.player_added.connect(_on_player_added)
 	Network.instance.player_removed.connect(_on_player_removed)
+	Network.instance.npc_removed.connect(_on_npc_removed)
 	# Outro welcome = o servidor trocou de zona (entrou/saiu da arena do Coliseu, [JOGO-28]): abre a cena certa.
 	Network.instance.joined_zone.connect(_on_zone_changed)
 	Network.instance.left_zone.connect(_on_left_zone)
@@ -232,11 +233,14 @@ func _ready() -> void:
 	Network.instance.colosseum_result_received.connect(_on_colosseum_result)
 	_hud.set_arena_mode(Network.instance.is_arena())
 	_hud.set_colosseum_state(Network.instance.colosseum_state)
+	_connect_horde()
 	# Fim de partida que chegou junto com o welcome da volta (antes desta cena existir).
 	_on_colosseum_result(null)
 	_start_colosseum_bot()
 	if Network.instance.is_arena():
 		_announce_arena_ready()
+	elif Network.instance.is_horde():
+		_announce_horde_ready()
 
 	_aim_preview = AimPreview.new()
 	_aim_preview.name = "AimPreview"
@@ -264,7 +268,7 @@ func _ready() -> void:
 	add_child(signs)
 	signs.setup(Network.instance.exits)
 	# Castelo das guildas e bolsas do mapa ([JOGO-29]): bandeira, baú, bolsas, círculos e o botão de ação.
-	if not Network.instance.is_arena():
+	if not Network.instance.is_arena() and not Network.instance.is_horde():
 		var castle: CastleController = CastleController.new()
 		castle.name = "Castle"
 		add_child(castle)
@@ -380,6 +384,92 @@ func _on_trade_notice(_code: String, message: String) -> void:
 
 ## Arena carregada ([JOGO-28]): uns quadros depois de montar a cena avisa o servidor, que começa a contagem 3-2-1
 ## quando todos avisarem (quem passa de 30 s sem avisar cancela a partida).
+## Liga a Horda ([JOGO-42]): pedidos da HUD → [HordeClient] e o que ele recebe → HUD. O fim da partida que chegou junto com o
+## welcome da volta (antes desta cena existir) aparece já aqui.
+func _connect_horde() -> void:
+	var horde: HordeClient = Network.instance.horde
+	_hud.horde_open_requested.connect(horde.send_open)
+	_hud.horde_queue_requested.connect(horde.send_queue)
+	_hud.horde_leave_requested.connect(horde.send_leave)
+	_hud.horde_answered.connect(horde.send_answer)
+	_hud.horde_voted.connect(horde.send_vote)
+	_hud.horde_bag_open_requested.connect(horde.send_bag_open)
+	horde.info_received.connect(_hud.show_horde_info)
+	horde.found.connect(_hud.show_horde_found)
+	horde.accept_status.connect(_hud.show_horde_accept_status)
+	horde.cancelled.connect(_hud.show_horde_cancelled)
+	horde.state_changed.connect(_hud.set_horde_state)
+	horde.result_received.connect(_on_horde_result)
+	horde.bag_opened.connect(_hud.show_horde_bag)
+	_hud.set_horde_mode(Network.instance.is_horde())
+	_hud.set_horde_state(horde.state)
+	_on_horde_result(null)
+	_start_horde_bot()
+
+
+## A arena da Horda abriu: avisa o servidor (a contagem 5-1 começa quando todos avisam).
+func _announce_horde_ready() -> void:
+	for _frame: int in range(3):
+		await get_tree().process_frame
+	if is_inside_tree():
+		Network.instance.horde.send_ready()
+
+
+## Fim da partida da Horda ([JOGO-42]): mostra a tela de fim — mas só no lobby (o resultado chega logo depois do welcome da
+## volta; se esta cena ainda é a da arena, fica guardado no [HordeClient] para o lobby mostrar).
+func _on_horde_result(_result: HordeData.Result) -> void:
+	if scene_file_path != Network.instance.zone_scene() or Network.instance.is_horde():
+		return
+	var pending: HordeData.Result = Network.instance.horde.take_result()
+	if pending != null:
+		print("[horde] fim da partida: %s, horda %d" % [pending.outcome, pending.wave])
+		_hud.show_horde_result(pending)
+
+
+## Dev/testes da Horda ([JOGO-42]): `-- --horde` entra na fila sozinho ao chegar no lobby e aceita a partida encontrada. Duas
+## janelas (em grupo: a segunda entra no grupo da primeira) jogam sem clicar.
+const HORDE_BOT_ARG: String = "--horde"
+
+
+func _start_horde_bot() -> void:
+	if not OS.get_cmdline_user_args().has(HORDE_BOT_ARG) or Network.instance.is_arena():
+		return
+	if Network.instance.is_horde():
+		# Dentro da arena só mostra no console quantos monstros o cliente conhece e já desenhou.
+		Network.instance.horde.state_changed.connect(_horde_bot_on_state)
+		return
+	# Métodos (não lambdas): o Godot desliga sozinho quando a cena é descartada na troca de zona.
+	Network.instance.horde.found.connect(_horde_bot_on_found)
+	Network.instance.horde.result_received.connect(_horde_bot_on_result)
+	get_tree().create_timer(1.0).timeout.connect(_horde_bot_queue)
+
+
+func _horde_bot_on_state(state: HordeData.State) -> void:
+	if state.phase == HordeData.PHASE_WAVE:
+		get_tree().create_timer(1.0).timeout.connect(_horde_bot_late_count)
+	print("[horde-bot] %s horda %d · servidor %d/%d monstros · cliente conhece %d, desenhados %d" % [state.phase, state.wave, state.monsters_alive, state.monsters_total, Network.instance.get_npcs().size(), _npcs.size()])
+
+
+func _horde_bot_late_count() -> void:
+	if is_inside_tree():
+		print("[horde-bot] 1 s depois: cliente conhece %d, desenhados %d" % [Network.instance.get_npcs().size(), _npcs.size()])
+
+
+func _horde_bot_queue() -> void:
+	if is_inside_tree():
+		print("[horde-bot] entrando na fila")
+		Network.instance.horde.send_queue()
+
+
+func _horde_bot_on_found(_seconds: int, _total: int) -> void:
+	Network.instance.horde.send_answer(true)
+
+
+func _horde_bot_on_result(result: HordeData.Result) -> void:
+	if result != null:
+		print("[horde-bot] resultado: %s horda %d" % [result.outcome, result.wave])
+
+
 func _announce_arena_ready() -> void:
 	for _frame: int in range(3):
 		await get_tree().process_frame
@@ -469,6 +559,14 @@ func _on_zone_changed(_player_id: String) -> void:
 	get_tree().change_scene_to_file.call_deferred(Network.instance.zone_scene())
 
 
+## Um NPC saiu da zona (monstros da horda que acabou, [JOGO-42]): apaga o boneco.
+func _on_npc_removed(npc_id: String) -> void:
+	if _npcs.has(npc_id):
+		var npc: RemotePlayer = _npcs[npc_id]
+		npc.queue_free()
+		_npcs.erase(npc_id)
+
+
 func _on_player_removed(player_id: String) -> void:
 	if _remote_players.has(player_id):
 		# Subscript de Dictionary tipado já devolve RemotePlayer (get() devolveria Variant).
@@ -524,7 +622,7 @@ func _process(delta: float) -> void:
 		_loading_screen = null
 		# Mundo na tela: diz onde você está (lobby ou qual mapa, [MUN-06]) e avisa se o mapa é acima do nível ([MUN-07]:
 		# só avisa, não bloqueia).
-		var arrival: String = ZoneCatalog.arrival_text() if not Network.instance.is_arena() else ""
+		var arrival: String = ZoneCatalog.arrival_text() if not Network.instance.is_arena() and not Network.instance.is_horde() else ""
 		if not arrival.is_empty():
 			var min_level: int = ZoneCatalog.integer("min_level")
 			if Network.instance.level < min_level:
@@ -975,6 +1073,8 @@ func _on_server_error(code: String, message: String) -> void:
 		_hud.show_premium_error(message)
 	elif code.begins_with("colosseum_"):
 		_hud.show_colosseum_error(message)
+	elif code.begins_with("horde_"):
+		_hud.show_horde_error(message)
 	if _local_player != null:
 		_local_player.cancel_prediction()
 
@@ -1067,7 +1167,7 @@ func _on_tutorial_changed(step: int, fresh: bool) -> void:
 func _update_tutorial(own: PlayerState) -> void:
 	var network: Network = Network.instance
 	var step: int = network.tutorial_step
-	if not TutorialGuide.is_active(step) or own.dead or network.is_arena():
+	if not TutorialGuide.is_active(step) or own.dead or network.is_arena() or network.is_horde():
 		if _tutorial_path != null:
 			_tutorial_path.set_target(null)
 		return

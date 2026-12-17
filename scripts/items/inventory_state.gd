@@ -76,7 +76,7 @@ class Item:
 			return name if count <= 1 else I18n.t("market.item_count", {"item": name, "count": count})
 		return name if level <= 0 else "%s +%d" % [name, level]
 
-	## Material ou poção: empilha, não se veste, não vai ao Ferreiro ([JOGO-34]).
+	## Material, poção ou Sacola de horda ("bag", [JOGO-42]): empilha, não se veste, não vai ao Ferreiro ([JOGO-34]).
 	func is_stackable() -> bool:
 		return kind != "equipment"
 
@@ -89,7 +89,7 @@ class Item:
 		item.set_name = Protocol.read_string(data, "set")
 		item.slot = Protocol.read_string(data, "slot")
 		var kind: String = Protocol.read_string(data, "kind")
-		item.kind = kind if kind in ["equipment", "material", "potion"] else "equipment"
+		item.kind = kind if kind in ["equipment", "material", "potion", "bag"] else "equipment"
 		item.count = maxi(1, Protocol.read_int(data, "count", 1))
 		item.max_stack = maxi(1, Protocol.read_int(data, "maxStack", 1))
 		item.bonus_hp = Protocol.read_float(data, "bonusHp")
@@ -105,6 +105,9 @@ class Item:
 		for ability: Dictionary in Protocol.read_dict_array(data, "abilities"):
 			item.abilities.append(AbilityView.from_dict(ability, item.slot))
 		item.level = Protocol.read_int(data, "level")
+		# Sacola de horda ([JOGO-42]): o N do id (`horde_bag_<N>`) vira o "+N" dourado do slot, como o nível das roupas.
+		if item.kind == "bag" and item.item_id.begins_with("horde_bag_"):
+			item.level = item.item_id.trim_prefix("horde_bag_").to_int()
 		item.rarity = ItemRarity.normalize(Protocol.read_string(data, "rarity"))
 		var attrs: Dictionary = Protocol.read_dict(data, "attrs")
 		for id: String in ItemAttributes.IDS:

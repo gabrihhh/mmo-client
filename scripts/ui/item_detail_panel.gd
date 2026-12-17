@@ -22,9 +22,11 @@ signal back_pressed
 signal split_requested(item: InventoryState.Item, amount: int)
 ## Apertou "Consumível 1"/"Consumível 2" numa poção ([JOGO-34]): [param card] = 0 ou 1.
 signal consumable_card_requested(item: InventoryState.Item, card: int)
+## Apertou "Abrir" numa Sacola de horda ([JOGO-42]): o servidor sorteia 5 prêmios (só fora da arena da Horda).
+signal bag_open_requested(item: InventoryState.Item)
 
 ## Rótulo do tipo de empilhável na ficha ([JOGO-34]).
-const KIND_LABELS: Dictionary[String, String] = {"material": "detail.kind_material", "potion": "detail.kind_potion"}
+const KIND_LABELS: Dictionary[String, String] = {"material": "detail.kind_material", "potion": "detail.kind_potion", "bag": "detail.kind_bag"}
 
 ## Cor da etiqueta de cada tipo de número.
 const STAT_COLORS: Dictionary[AbilityView.StatKind, Color] = {
@@ -113,6 +115,12 @@ func _show_buttons() -> void:
 			to_card.pressed.connect(func() -> void: consumable_card_requested.emit(_item, card))
 			cards.add_child(to_card)
 		_footer.add_child(cards)
+	if _item.kind == "bag":
+		# Sacola de horda: abre fora da arena (dentro da partida o servidor recusa; o botão já sai desligado).
+		var open: Button = _button(I18n.t("detail.open_bag"))
+		open.disabled = Network.instance != null and Network.instance.is_horde()
+		open.pressed.connect(func() -> void: bag_open_requested.emit(_item))
+		_footer.add_child(open)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	var action: Button = null
